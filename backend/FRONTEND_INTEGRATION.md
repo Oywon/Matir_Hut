@@ -21,7 +21,7 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 
 The OpenAPI document is authoritative for field types and status codes. Amounts use decimal strings in JSON. Dates use ISO 8601. A transaction creates inventory only after the assigned buyer confirms it. Disputes require a reason. A lot must be declared before stock movements can be recorded.
 
-Moderation cases can be opened by moderators or admins for disputed transactions. Transaction participants and reviewers may add text/reference evidence while the case is open. Moderators record a reasoned decision; only resolved cases can be appealed by a transaction participant. An appeal can be decided once by a moderator. Evidence endpoints store descriptions and references only; binary file upload/storage is not implemented.
+Moderation cases can be opened by moderators or admins for disputed transactions. Transaction participants and reviewers may add text/reference evidence while the case is open. Moderators record a reasoned decision; only resolved cases can be appealed by a transaction participant. An appeal can be decided once by a moderator. Evidence endpoints store descriptions and references only; binary file upload/storage is not implemented. Radar currently flags configured price outliers, more than five sales from one farmer in 24 hours, and declared lots past their release date with remaining stock. These are explainable screening rules and need human review.
 
 ## Data and errors
 

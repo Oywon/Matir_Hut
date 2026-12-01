@@ -21,11 +21,12 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added per-user token versions and `POST /auth/logout`, which revokes all previously issued access tokens. JWT validation requires subject and expiry claims.
 - Added migration and regression coverage for token revocation.
 - Added persisted failed-login throttling per hashed phone/address pair (10 failures per 15 minutes) and per client address (120 per 15 minutes), with one-day attempt retention and uniform credential errors for unknown accounts.
+- Expanded Radar with explainable 24-hour farmer transaction-burst and declared-stock past-release indicators; added rule tests.
 
 ## Current limitations and remaining work
 
 - Evidence packages currently support text/reference descriptions only; secure binary uploads, scanning, retention, and access controls remain unimplemented.
-- Radar currently screens configured price outliers only; velocity, stock discrepancies, calibration, and reviewed outcomes are pending.
+- Radar still needs additional discrepancy/calibration rules, case-linked review outcomes, thresholds informed by validated data, and broader evaluation.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - AI/RAG/MCP integrations, document ingestion, external adapters, OTP, session revocation, rate limiting, and account recovery remain pending.
 - Add and verify PostgreSQL concurrency/integration coverage, migration upgrade/downgrade checks, and security tests.
@@ -34,7 +35,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Verification status
 
-- `python -m pytest -q`: 15 passed.
+- `python -m pytest -q`: 16 passed.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.

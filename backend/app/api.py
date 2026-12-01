@@ -508,10 +508,11 @@ def radar_flags(
 ):
     """Explainable screening rules for human review; flags are not findings."""
     flags: list[dict] = []
+    now = datetime.now(timezone.utc)
     recent = db.scalars(
         select(SaleTransaction).where(
             SaleTransaction.status.in_(("pending", "confirmed", "disputed")),
-            SaleTransaction.created_at >= datetime.now(timezone.utc) - timedelta(days=30),
+            SaleTransaction.created_at >= now - timedelta(days=30),
         )
     ).all()
     for sale in recent:
@@ -536,7 +537,45 @@ def radar_flags(
                 "simulated_reference": config.simulated,
                 "requires_human_review": True,
             })
-    return {"method": "configured price threshold rules", "flags": flags, "automated_decision": False}
+
+    velocity = db.execute(
+        select(SaleTransaction.farmer_id, func.count(SaleTransaction.id))
+        .where(SaleTransaction.created_at >= now - timedelta(hours=24))
+        .group_by(SaleTransaction.farmer_id)
+        .having(func.count(SaleTransaction.id) > 5)
+    ).all()
+    for farmer_id, count in velocity:
+        flags.append({
+            "type": "high_transaction_velocity",
+            "entity_type": "user",
+            "entity_id": farmer_id,
+            "transaction_count_24h": count,
+            "explanation": "More than five sale records were submitted by this farmer in a rolling 24-hour period.",
+            "requires_human_review": True,
+        })
+
+    overdue_lots = db.scalars(
+        select(InventoryLot).where(
+            InventoryLot.purpose.is_not(None),
+            InventoryLot.expected_release_date < now,
+            InventoryLot.remaining_quantity_kg > 0,
+        )
+    ).all()
+    for lot in overdue_lots:
+        flags.append({
+            "type": "declared_stock_past_release_date",
+            "entity_type": "lot",
+            "entity_id": lot.id,
+            "remaining_quantity_kg": lot.remaining_quantity_kg,
+            "expected_release_date": lot.expected_release_date,
+            "explanation": "A declared release date has passed while the lot still has reported stock.",
+            "requires_human_review": True,
+        })
+    return {
+        "method": "configured price thresholds, 24-hour transaction counts, and declared stock release dates",
+        "flags": flags,
+        "automated_decision": False,
+    }
 
 
 def _case_payload(db: Session, case: ModerationCase) -> dict:

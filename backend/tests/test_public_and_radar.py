@@ -1,8 +1,10 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
+from sqlalchemy import select
+
 from app.core.db import SessionLocal
-from app.models import ProductionCost, User
+from app.models import InventoryLot, ProductionCost, User
 from app.security import hash_password
 
 
@@ -153,3 +155,41 @@ def test_login_throttles_repeated_bad_credentials(client):
     })
     assert blocked.status_code == 429
     assert blocked.headers["retry-after"] == "900"
+
+
+def test_radar_flags_transaction_bursts_and_overdue_declared_stock(client):
+    farmer = _register(client, "Farmer", "+8801700000441", "farmer")
+    buyer = _register(client, "Buyer", "+8801700000442", "buyer")
+    with SessionLocal() as db:
+        db.add(User(name="Moderator", phone="+8801700000443", role="moderator",
+                    password_hash=hash_password("SecureDemo!123")))
+        db.commit()
+    moderator_login = client.post("/api/v1/auth/login", json={
+        "phone": "+8801700000443", "password": "SecureDemo!123",
+    })
+    moderator = {"access_token": moderator_login.json()["access_token"]}
+
+    for _ in range(6):
+        response = client.post("/api/v1/transactions", headers=_auth(farmer), json={
+            "buyer_id": buyer["user"]["id"], "quantity_kg": "10", "price_per_kg": "40",
+            "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
+        })
+        assert response.status_code == 201
+
+    confirmed_sale = client.post("/api/v1/transactions", headers=_auth(farmer), json={
+        "buyer_id": buyer["user"]["id"], "quantity_kg": "15", "price_per_kg": "40",
+        "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
+    }).json()
+    assert client.post(f"/api/v1/transactions/{confirmed_sale['id']}/confirm", headers=_auth(buyer),
+                       json={"confirm": True}).status_code == 200
+    with SessionLocal() as db:
+        lot = db.scalar(select(InventoryLot))
+        lot.purpose = "storage"
+        lot.expected_release_date = datetime.now(timezone.utc) - timedelta(days=1)
+        db.commit()
+
+    response = client.get("/api/v1/moderation/radar", headers=_auth(moderator))
+    assert response.status_code == 200
+    flag_types = {flag["type"] for flag in response.json()["flags"]}
+    assert "high_transaction_velocity" in flag_types
+    assert "declared_stock_past_release_date" in flag_types
