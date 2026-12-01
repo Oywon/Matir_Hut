@@ -463,6 +463,24 @@ def notifications(db: Session = Depends(get_db), user: User = Depends(current_us
     ).all()
 
 
+@router.post("/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    notification = db.scalar(select(Notification).where(
+        Notification.id == notification_id,
+        Notification.user_id == user.id,
+    ))
+    if notification is None:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    if notification.read_at is None:
+        notification.read_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"id": notification.id, "read_at": notification.read_at}
+
+
 @router.get("/public/market-summary")
 def public_market_summary(
     district: str = Query(min_length=2, max_length=80),

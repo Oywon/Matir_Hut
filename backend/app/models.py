@@ -141,6 +141,10 @@ class Notification(Base):
     message: Mapped[str] = mapped_column(Text)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    webhook_attempts: Mapped[int] = mapped_column(default=0)
+    webhook_last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    webhook_delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    webhook_last_error: Mapped[str | None] = mapped_column(String(240), nullable=True)
 
 
 class ModerationCase(Base):

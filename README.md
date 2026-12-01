@@ -238,6 +238,7 @@ The current backend provides the following API functionality under `/api/v1`.
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/notifications` | Retrieve notifications for the authenticated user |
+| POST | `/notifications/{id}/read` | Mark one of the authenticated user's notifications as read |
 
 ### Moderation, public summary, and source retrieval
 
@@ -254,6 +255,8 @@ The current backend provides the following API functionality under `/api/v1`.
 | GET | `/assistant/answer` | Retrieve cited excerpts; optionally generate through configured local Ollama |
 
 The assistant defaults to retrieval-only. To enable optional local model generation, set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in `backend/.env` after installing/running Ollama locally. The API only uses published source excerpts and accepts generated text when its cited source IDs match retrieved citations. No paid provider is needed.
+
+For optional n8n delivery, set `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET`, then schedule `python -m app.dispatch_notifications` from `backend/`. Notifications remain database-only when these settings are empty. Production webhooks must use HTTPS and verify the HMAC signature.
 
 For complete request parameters, response schemas, and interactive testing, visit the Swagger documentation at:
 

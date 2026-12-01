@@ -16,6 +16,7 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 - `POST /transactions`, `GET /transactions`, `POST /transactions/{id}/confirm`
 - `GET /inventory/lots`, `POST /inventory/lots/{id}/declaration`, `POST /inventory/lots/{id}/movements`, `GET /inventory/lots/{id}/history`
 - `GET /notifications`
+- `POST /notifications/{id}/read`
 - `GET /public/market-summary?district=...&crop=onion`
 - `GET /moderation/radar` (moderator, authority, or admin)
 - `POST /moderation/cases`, `GET /moderation/cases`, `POST /moderation/cases/{id}/evidence`, `POST /moderation/cases/{id}/decision`
@@ -30,6 +31,8 @@ The OpenAPI document is authoritative for field types and status codes. Amounts 
 Moderation cases can be opened by moderators or admins for disputed transactions. Transaction participants and reviewers may add text/reference evidence while the case is open. Moderators record a reasoned decision; only resolved cases can be appealed by a transaction participant. An appeal can be decided once by a moderator. Evidence endpoints store descriptions and references only; binary file upload/storage is not implemented. Radar currently flags configured price outliers, more than five sales from one farmer in 24 hours, and declared lots past their release date with remaining stock. These are explainable screening rules and need human review.
 
 Knowledge documents are private drafts until an admin publishes them. Publishing requires a source URI and marks that the source was reviewed. Retrieval searches only published/verified documents and returns cited excerpts with their content hash and synthetic-data label. The assistant is retrieval-only by default. To enable optional local generation, configure `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in `backend/.env`; Ollama receives only the question and retrieved public excerpts. In Docker, the configured URL must be reachable from the API container (for a host-installed Ollama, use `http://host.docker.internal:11434`). Generated text is returned only when every sentence's source markers map to retrieved citations. Provider failure or invalid citations falls back to retrieval-only evidence. No paid model or external source integration is required.
+
+Optional n8n delivery uses `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET`; leave both unset to keep notifications in the database only. Run `python -m app.dispatch_notifications` from `backend/` on a scheduler to deliver pending notifications. Requests include an HMAC-SHA256 signature in `X-SwachchhoHat-Signature` and an `Idempotency-Key`; failed attempts retry after one minute up to eight times. Configure n8n to verify the signature and deduplicate by idempotency key. Production requires HTTPS for the webhook. The adapter sends notification content to that operator-configured endpoint.
 
 ## Data and errors
 
