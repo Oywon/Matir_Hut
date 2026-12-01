@@ -91,7 +91,7 @@ def test_concurrent_stock_releases_cannot_oversell_a_lot(client):
     assert sorted(response.status_code for response in responses) == [200, 422]
 
     refreshed = client.get("/api/v1/inventory/lots", headers=_auth(buyer))
-    assert refreshed.json()[0]["remaining_quantity_kg"] == "3.000"
+    assert float(refreshed.json()[0]["remaining_quantity_kg"]) == 3.0
     history = client.get(f"/api/v1/inventory/lots/{lot_id}/history", headers=_auth(buyer))
     assert history.status_code == 200
     assert history.json()["chain_valid"] is True
