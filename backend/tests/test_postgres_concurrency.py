@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from threading import Barrier
 
 import pytest
@@ -8,6 +9,18 @@ from app.core.db import SessionLocal, engine
 from app.models import AuditEvent, User
 from app.security import hash_password
 from app.services.audit import record_event, verify_entity_chain
+
+
+def _register(client, name: str, phone: str, role: str) -> dict:
+    response = client.post("/api/v1/auth/register", json={
+        "name": name, "phone": phone, "password": "ConcurrencyTest!123", "role": role,
+    })
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _auth(account: dict) -> dict[str, str]:
+    return {"Authorization": f"Bearer {account['access_token']}"}
 
 
 @pytest.mark.skipif(engine.dialect.name != "postgresql", reason="requires PostgreSQL row-lock semantics")
@@ -43,3 +56,42 @@ def test_concurrent_audit_appends_serialize_on_entity_row(client):
         )).all()
         assert len(events) == 2
         assert verify_entity_chain(db, "user", user_id)
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="requires PostgreSQL row-lock semantics")
+def test_concurrent_stock_releases_cannot_oversell_a_lot(client):
+    farmer = _register(client, "Stock farmer", "+8801700000321", "farmer")
+    buyer = _register(client, "Stock buyer", "+8801700000322", "buyer")
+    sale = client.post("/api/v1/transactions", headers=_auth(farmer), json={
+        "buyer_id": buyer["user"]["id"], "quantity_kg": "10", "price_per_kg": "40",
+        "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
+    })
+    assert sale.status_code == 201
+    confirmation = client.post(f"/api/v1/transactions/{sale.json()['id']}/confirm",
+                               headers=_auth(buyer), json={"confirm": True})
+    assert confirmation.status_code == 200
+    lots = client.get("/api/v1/inventory/lots", headers=_auth(buyer))
+    lot_id = lots.json()[0]["id"]
+    declaration = client.post(f"/api/v1/inventory/lots/{lot_id}/declaration", headers=_auth(buyer), json={
+        "purpose": "storage", "storage_location": "Concurrency test warehouse",
+        "expected_release_date": (date.today() + timedelta(days=1)).isoformat(),
+    })
+    assert declaration.status_code == 200
+
+    barrier = Barrier(2)
+
+    def release_stock():
+        barrier.wait(timeout=10)
+        return client.post(f"/api/v1/inventory/lots/{lot_id}/movements", headers=_auth(buyer), json={
+            "movement_type": "release", "quantity_kg": "7",
+        })
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _index: release_stock(), (1, 2)))
+    assert sorted(response.status_code for response in responses) == [200, 422]
+
+    refreshed = client.get("/api/v1/inventory/lots", headers=_auth(buyer))
+    assert refreshed.json()[0]["remaining_quantity_kg"] == "3.000"
+    history = client.get(f"/api/v1/inventory/lots/{lot_id}/history", headers=_auth(buyer))
+    assert history.status_code == 200
+    assert history.json()["chain_valid"] is True

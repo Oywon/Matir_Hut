@@ -23,6 +23,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added persisted failed-login throttling per hashed phone/address pair (10 failures per 15 minutes) and per client address (120 per 15 minutes), with one-day attempt retention and uniform credential errors for unknown accounts.
 - Expanded Radar with explainable 24-hour farmer transaction-burst and declared-stock past-release indicators; added rule tests.
 - Added a PostgreSQL CI matrix and a PostgreSQL-only concurrent audit append test. Test configuration can target a dedicated `TEST_DATABASE_URL` and never deletes a PostgreSQL database file path.
+- Added a PostgreSQL-only concurrent inventory release test that races two 7 kg releases against a 10 kg lot and verifies the remaining stock and audit chain.
 
 ## Current limitations and remaining work
 
@@ -30,13 +31,13 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Radar still needs additional discrepancy/calibration rules, case-linked review outcomes, thresholds informed by validated data, and broader evaluation.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - AI/RAG/MCP integrations, document ingestion, external adapters, OTP, session revocation, rate limiting, and account recovery remain pending.
-- Extend database integration coverage to transaction confirmation/movement races and verify migration downgrade on PostgreSQL.
+- Await the PostgreSQL CI result for the inventory release race; then extend the race tests to confirmation and verify migration downgrade on PostgreSQL.
 - Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
 ## Verification status
 
-- `python -m pytest -q`: 16 passed, 1 PostgreSQL-only test skipped on local SQLite.
+- `python -m pytest -q`: 16 passed, 2 PostgreSQL-only concurrency tests skipped on local SQLite.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.
