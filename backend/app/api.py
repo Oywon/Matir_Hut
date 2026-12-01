@@ -11,6 +11,7 @@ from app.models import (
     CaseAppeal,
     CaseEvidence,
     InventoryLot,
+    KnowledgeDocument,
     LoginAttempt,
     MarketObservation,
     ModerationCase,
@@ -31,6 +32,7 @@ from app.schemas import (
     ConfirmationRequest,
     DeclarationCreate,
     EvidenceCreate,
+    KnowledgeDocumentCreate,
     LoginRequest,
     MovementCreate,
     PriceRangeResponse,
@@ -41,6 +43,7 @@ from app.schemas import (
 )
 from app.security import create_access_token, current_user, hash_password, require_roles, verify_password
 from app.services.audit import record_event, verify_entity_chain
+from app.services.rag import retrieve_public_evidence
 
 
 router = APIRouter()
@@ -709,4 +712,86 @@ def decide_appeal(case_id: str, payload: AppealDecision, db: Session = Depends(g
     _notify(db, appeal.appellant_id, "Appeal decision recorded", f"A decision was recorded for appeal {appeal.id}.")
     db.commit()
     return appeal
+
+
+@router.post("/knowledge/documents", status_code=status.HTTP_201_CREATED)
+def add_knowledge_document(
+    payload: KnowledgeDocumentCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("moderator", "authority", "admin")),
+):
+    content = payload.content.strip()
+    document = KnowledgeDocument(
+        title=payload.title.strip(),
+        language=payload.language,
+        content=content,
+        content_sha256=hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        source_label=payload.source_label.strip(),
+        source_uri=payload.source_uri,
+        synthetic=payload.synthetic,
+        is_verified=False,
+        is_public=False,
+        created_by=user.id,
+    )
+    db.add(document)
+    db.flush()
+    record_event(
+        db,
+        entity_type="knowledge_document",
+        entity_id=document.id,
+        actor_id=user.id,
+        event_type="knowledge_document_ingested",
+        payload={"content_sha256": document.content_sha256, "source_label": document.source_label},
+    )
+    db.commit()
+    return document
+
+
+@router.post("/knowledge/documents/{document_id}/publish")
+def publish_knowledge_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin")),
+):
+    document = db.scalar(select(KnowledgeDocument).where(
+        KnowledgeDocument.id == document_id
+    ).with_for_update())
+    if document is None:
+        raise HTTPException(status_code=404, detail="Knowledge document not found")
+    if document.source_uri is None:
+        raise HTTPException(status_code=409, detail="A source URI is required before publication")
+    if document.is_public:
+        raise HTTPException(status_code=409, detail="Knowledge document is already published")
+    document.is_verified = True
+    document.is_public = True
+    document.verified_by = user.id
+    document.verified_at = datetime.now(timezone.utc)
+    record_event(
+        db,
+        entity_type="knowledge_document",
+        entity_id=document.id,
+        actor_id=user.id,
+        event_type="knowledge_document_published",
+        payload={"content_sha256": document.content_sha256, "source_uri": document.source_uri},
+    )
+    db.commit()
+    return {"id": document.id, "is_public": document.is_public, "is_verified": document.is_verified,
+            "verified_at": document.verified_at, "content_sha256": document.content_sha256}
+
+
+@router.get("/assistant/answer")
+def retrieve_answer_evidence(
+    question: str = Query(min_length=2, max_length=500),
+    top_k: int = Query(default=5, ge=1, le=5),
+    db: Session = Depends(get_db),
+):
+    citations = retrieve_public_evidence(db, question, limit=top_k)
+    return {
+        "mode": "retrieval_only",
+        "answer": None,
+        "message": "Review these source excerpts; no language model generated an answer." if citations
+                   else "No published, verified source passages matched this question.",
+        "evidence_count": len(citations),
+        "citations": citations,
+    }
 

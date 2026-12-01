@@ -131,3 +131,19 @@ class AppealDecision(BaseModel):
     upheld: bool
     reason: str = Field(min_length=10, max_length=4000)
 
+
+class KnowledgeDocumentCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=240)
+    language: Literal["bn", "en"] = "bn"
+    content: str = Field(min_length=20, max_length=40000)
+    source_label: str = Field(min_length=3, max_length=240)
+    source_uri: str | None = Field(default=None, max_length=1000)
+    synthetic: bool = False
+
+    @field_validator("source_uri")
+    @classmethod
+    def validate_source_uri(cls, value: str | None) -> str | None:
+        if value is not None and not value.lower().startswith(("https://", "http://")):
+            raise ValueError("Source URI must use HTTP or HTTPS")
+        return value
+

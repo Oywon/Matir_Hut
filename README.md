@@ -231,6 +231,20 @@ The current backend provides the following API functionality under `/api/v1`.
 |---|---|---|
 | GET | `/notifications` | Retrieve notifications for the authenticated user |
 
+### Moderation, public summary, and source retrieval
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/public/market-summary` | Return only market groups meeting the privacy threshold |
+| GET | `/moderation/radar` | Return explainable screening indicators for authorized reviewers |
+| POST / GET | `/moderation/cases` | Open disputed-transaction reviews and list moderator cases |
+| POST | `/moderation/cases/{id}/evidence` | Add text/reference evidence to an open case |
+| POST | `/moderation/cases/{id}/decision` | Record a reasoned moderator decision |
+| POST | `/moderation/cases/{id}/appeal` | Submit a participant appeal |
+| POST | `/knowledge/documents` | Add a private source document draft |
+| POST | `/knowledge/documents/{id}/publish` | Admin review and publication for retrieval |
+| GET | `/assistant/answer` | Retrieve cited source excerpts; no LLM-generated answer is currently returned |
+
 For complete request parameters, response schemas, and interactive testing, visit the Swagger documentation at:
 
 http://localhost:8000/api/docs

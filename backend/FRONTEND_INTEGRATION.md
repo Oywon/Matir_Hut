@@ -18,10 +18,14 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 - `GET /moderation/radar` (moderator, authority, or admin)
 - `POST /moderation/cases`, `GET /moderation/cases`, `POST /moderation/cases/{id}/evidence`, `POST /moderation/cases/{id}/decision`
 - `POST /moderation/cases/{id}/appeal`, `POST /moderation/cases/{id}/appeal/decision`
+- `POST /knowledge/documents`, `POST /knowledge/documents/{id}/publish` (admin verifies/publishes source-linked material)
+- `GET /assistant/answer?question=...&top_k=5` (retrieval-only, exact source excerpts)
 
 The OpenAPI document is authoritative for field types and status codes. Amounts use decimal strings in JSON. Dates use ISO 8601. A transaction creates inventory only after the assigned buyer confirms it. Disputes require a reason. A lot must be declared before stock movements can be recorded.
 
 Moderation cases can be opened by moderators or admins for disputed transactions. Transaction participants and reviewers may add text/reference evidence while the case is open. Moderators record a reasoned decision; only resolved cases can be appealed by a transaction participant. An appeal can be decided once by a moderator. Evidence endpoints store descriptions and references only; binary file upload/storage is not implemented. Radar currently flags configured price outliers, more than five sales from one farmer in 24 hours, and declared lots past their release date with remaining stock. These are explainable screening rules and need human review.
+
+Knowledge documents are private drafts until an admin publishes them. Publishing requires a source URI and marks that the source was reviewed. Retrieval searches only published/verified documents and returns cited excerpts with their content hash and synthetic-data label. The current assistant route is retrieval-only: it does not call a language model or generate an answer. No external source is fetched or invented by retrieval.
 
 ## Data and errors
 

@@ -193,3 +193,52 @@ def test_radar_flags_transaction_bursts_and_overdue_declared_stock(client):
     flag_types = {flag["type"] for flag in response.json()["flags"]}
     assert "high_transaction_velocity" in flag_types
     assert "declared_stock_past_release_date" in flag_types
+
+
+def test_retrieval_only_answers_cite_published_source_passages(client):
+    farmer = _register(client, "Farmer", "+8801700000221", "farmer")
+    with SessionLocal() as db:
+        db.add(User(name="Administrator", phone="+8801700000222", role="admin",
+                    password_hash=hash_password("SecureDemo!123")))
+        db.commit()
+    admin_login = client.post("/api/v1/auth/login", json={
+        "phone": "+8801700000222", "password": "SecureDemo!123",
+    })
+    admin = {"access_token": admin_login.json()["access_token"]}
+
+    created = client.post("/api/v1/knowledge/documents", headers=_auth(admin), json={
+        "title": "Example onion handling guidance", "language": "en",
+        "content": "Onion storage requires dry, ventilated space. Keep harvested onions away from moisture.",
+        "source_label": "Synthetic test source", "source_uri": "https://example.org/onion-storage",
+        "synthetic": True,
+    })
+    assert created.status_code == 201, created.text
+    document_id = created.json()["id"]
+    draft_answer = client.get("/api/v1/assistant/answer?question=onion%20storage")
+    assert draft_answer.status_code == 200
+    assert draft_answer.json()["citations"] == []
+
+    assert client.post(f"/api/v1/knowledge/documents/{document_id}/publish", headers=_auth(farmer)).status_code == 403
+    published = client.post(f"/api/v1/knowledge/documents/{document_id}/publish", headers=_auth(admin))
+    assert published.status_code == 200
+    answer = client.get("/api/v1/assistant/answer?question=onion%20storage")
+    body = answer.json()
+    assert body["mode"] == "retrieval_only"
+    assert body["answer"] is None
+    assert body["evidence_count"] == 1
+    assert body["citations"][0]["source_uri"] == "https://example.org/onion-storage"
+    assert body["citations"][0]["synthetic"] is True
+    assert "Onion storage requires dry" in body["citations"][0]["passage"]
+
+    bangla_document = client.post("/api/v1/knowledge/documents", headers=_auth(admin), json={
+        "title": "বাংলা সংরক্ষণ নির্দেশনা", "language": "bn",
+        "content": "পেঁয়াজ শুকনো ও বাতাস চলাচল করে এমন স্থানে সংরক্ষণ করুন। ভেজা জায়গা এড়িয়ে চলুন।",
+        "source_label": "কৃত্রিম পরীক্ষার উৎস", "source_uri": "https://example.org/bn/onion-storage",
+        "synthetic": True,
+    })
+    assert bangla_document.status_code == 201
+    assert client.post(f"/api/v1/knowledge/documents/{bangla_document.json()['id']}/publish",
+                       headers=_auth(admin)).status_code == 200
+    bangla_answer = client.get("/api/v1/assistant/answer?question=%E0%A6%AA%E0%A7%87%E0%A6%81%E0%A6%AF%E0%A6%BC%E0%A6%BE%E0%A6%9C%20%E0%A6%B8%E0%A6%82%E0%A6%B0%E0%A6%95%E0%A7%8D%E0%A6%B7%E0%A6%A3")
+    assert bangla_answer.status_code == 200
+    assert bangla_answer.json()["citations"][0]["language"] == "bn"

@@ -24,6 +24,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Expanded Radar with explainable 24-hour farmer transaction-burst and declared-stock past-release indicators; added rule tests.
 - Added a PostgreSQL CI matrix and a PostgreSQL-only concurrent audit append test. Test configuration can target a dedicated `TEST_DATABASE_URL` and never deletes a PostgreSQL database file path.
 - Added a PostgreSQL-only concurrent inventory release test that races two 7 kg releases against a 10 kg lot and verifies the remaining stock and audit chain.
+- Added source-tracked knowledge document drafts, admin publication, content hashes, and bilingual lexical RAG retrieval that returns exact source excerpts and labels synthetic content. The assistant makes no generated-answer claim while no LLM provider is configured.
 
 ## Current limitations and remaining work
 
