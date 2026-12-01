@@ -20,6 +20,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Removed implicit `create_all` from FastAPI startup so deployed schema evolution is handled through Alembic; corrected the Swagger URL in README.
 - Added per-user token versions and `POST /auth/logout`, which revokes all previously issued access tokens. JWT validation requires subject and expiry claims.
 - Added migration and regression coverage for token revocation.
+- Added persisted failed-login throttling per hashed phone/address pair (10 failures per 15 minutes) and per client address (120 per 15 minutes), with one-day attempt retention and uniform credential errors for unknown accounts.
 
 ## Current limitations and remaining work
 
@@ -33,7 +34,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Verification status
 
-- `python -m pytest -q`: 14 passed.
+- `python -m pytest -q`: 15 passed.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.

@@ -27,7 +27,7 @@ Moderation cases can be opened by moderators or admins for disputed transactions
 
 Seeded prices and demo accounts are synthetic and for local development only. Price guidance is cost-plus-margin arithmetic, not an official or validated forecast. Public aggregates suppress groups below five distinct confirmed transactions and farmers. Radar outputs are screening flags and never automatic findings.
 
-Expect standard HTTP errors: 401 for missing/invalid auth, 403 for role/ownership violations, 404 for missing records/configuration, 409 for conflicting state transitions, and 422 for invalid input or insufficient stock. Render `detail` as a user-facing error; do not rely on its exact prose.
+Expect standard HTTP errors: 401 for missing/invalid auth or incorrect credentials, 403 for role/ownership violations, 404 for missing records/configuration, 409 for conflicting state transitions, 422 for invalid input or insufficient stock, and 429 when login attempts exceed the configured rolling limits. A 429 login response includes `Retry-After`. Render `detail` as a user-facing error; do not rely on its exact prose.
 
 ## Local demonstration data
 

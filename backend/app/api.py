@@ -1,8 +1,9 @@
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+import hashlib
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select, update
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -10,6 +11,7 @@ from app.models import (
     CaseAppeal,
     CaseEvidence,
     InventoryLot,
+    LoginAttempt,
     MarketObservation,
     ModerationCase,
     Notification,
@@ -46,6 +48,34 @@ router = APIRouter()
 
 def _notify(db: Session, user_id: str, title: str, message: str) -> None:
     db.add(Notification(user_id=user_id, title=title, message=message))
+
+
+def _login_bucket_hash(scope: str, value: str) -> str:
+    return hashlib.sha256(f"login:{scope}:{value}".encode("utf-8")).hexdigest()
+
+
+def _login_buckets(phone: str, client_ip: str) -> tuple[str, str]:
+    normalized_phone = phone.strip().casefold()
+    ip_hash = _login_bucket_hash("ip", client_ip)
+    pair_hash = _login_bucket_hash("ip-phone", f"{client_ip}\0{normalized_phone}")
+    return ip_hash, pair_hash
+
+
+def _login_is_throttled(db: Session, buckets: tuple[str, str], now: datetime) -> bool:
+    window_start = now - timedelta(minutes=15)
+    counts = db.execute(
+        select(LoginAttempt.bucket_hash, func.count(LoginAttempt.id))
+        .where(LoginAttempt.bucket_hash.in_(buckets), LoginAttempt.attempted_at >= window_start)
+        .group_by(LoginAttempt.bucket_hash)
+    ).all()
+    attempts = dict(counts)
+    return attempts.get(buckets[0], 0) >= 120 or attempts.get(buckets[1], 0) >= 10
+
+
+def _record_login_failure(db: Session, buckets: tuple[str, str], now: datetime) -> None:
+    db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
+    db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
+    db.commit()
 
 
 def _expire_pending(db: Session, user: User) -> None:
@@ -101,9 +131,20 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/auth/login", response_model=AuthResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    client_ip = request.client.host if request.client else "unknown"
+    buckets = _login_buckets(payload.phone, client_ip)
+    if _login_is_throttled(db, buckets, now):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed login attempts. Try again after the 15-minute window.",
+            headers={"Retry-After": "900"},
+        )
     user = db.scalar(select(User).where(User.phone == payload.phone.strip()))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    password_valid = verify_password(payload.password, user.password_hash if user is not None else None)
+    if user is None or not password_valid:
+        _record_login_failure(db, buckets, now)
         raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
     return AuthResponse(access_token=create_access_token(user), user=UserResponse.model_validate(user))
 

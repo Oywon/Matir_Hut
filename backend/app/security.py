@@ -14,15 +14,19 @@ from app.models import User
 
 password_hasher = PasswordHasher()
 bearer_scheme = HTTPBearer(auto_error=False)
+_DUMMY_PASSWORD_HASH = password_hasher.hash("not-a-real-account-password")
 
 
 def hash_password(password: str) -> str:
     return password_hasher.hash(password)
 
 
-def verify_password(password: str, password_hash: str) -> bool:
+def verify_password(password: str, password_hash: str | None) -> bool:
+    missing_account = password_hash is None
+    password_hash = password_hash or _DUMMY_PASSWORD_HASH
     try:
-        return password_hasher.verify(password_hash, password)
+        valid = password_hasher.verify(password_hash, password)
+        return valid and not missing_account
     except (VerifyMismatchError, InvalidHashError):
         return False
 

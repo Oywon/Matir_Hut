@@ -139,3 +139,17 @@ def test_logout_revokes_all_previously_issued_access_tokens(client):
     })
     assert login.status_code == 200
     assert client.get("/api/v1/users/me", headers=_auth(login.json())).status_code == 200
+
+
+def test_login_throttles_repeated_bad_credentials(client):
+    for _ in range(10):
+        response = client.post("/api/v1/auth/login", json={
+            "phone": "+8801700000551", "password": "incorrect-password",
+        })
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Phone number or password is incorrect"
+    blocked = client.post("/api/v1/auth/login", json={
+        "phone": "+8801700000551", "password": "incorrect-password",
+    })
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"] == "900"
