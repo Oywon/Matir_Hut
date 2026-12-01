@@ -1,0 +1,33 @@
+# Backend completion progress
+
+Updated: 2026-12-02
+Branch: `feature/backend-completion`
+
+## Completed in this increment
+
+- Audited README, project status, FastAPI routes, SQLAlchemy models, security, audit service, seed data, and existing workflow tests.
+- Preserved the pre-existing local edits in `backend/app/core/config.py` and `backend/tests/test_workflows.py`.
+- Added per-entity writer serialization before reading/appending audit chains, plus monotonic event timestamps for deterministic chain ordering.
+- Added thresholded public market summaries (minimum five confirmed transactions and five distinct farmers per group).
+- Added an explainable price-threshold Radar screening endpoint restricted to moderator, authority, and admin roles. Flags explicitly require human review.
+- Added Alembic configuration and initial schema migration scaffolding.
+- Added a backend Docker image, PostgreSQL Compose service, and GitHub Actions backend workflow.
+- Added initial frontend integration documentation.
+- Added focused tests for public aggregation suppression, visibility at threshold, and Radar role/explanation behavior.
+
+## Current limitations and remaining work
+
+- Moderator case review, evidence packages, appeals, adjudication history, and decision notifications remain unimplemented.
+- Radar currently screens configured price outliers only; velocity, stock discrepancies, calibration, and reviewed outcomes are pending.
+- Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
+- AI/RAG/MCP integrations, document ingestion, external adapters, OTP, session revocation, rate limiting, and account recovery remain pending.
+- Add and verify PostgreSQL concurrency/integration coverage, migration upgrade/downgrade checks, and security tests.
+- Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
+- Commit, push, and open a pull request after reviewing the working tree and running the backend checks. Remote write access and GitHub credentials are not assumed.
+
+## Verification status
+
+- `python -m pytest -q`: 12 passed.
+- `alembic upgrade head` against a fresh SQLite database: passed.
+- Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.
+- PostgreSQL service and production deployment have not been run or verified.

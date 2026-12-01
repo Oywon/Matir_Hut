@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -393,4 +393,84 @@ def notifications(db: Session = Depends(get_db), user: User = Depends(current_us
     return db.scalars(
         select(Notification).where(Notification.user_id == user.id).order_by(Notification.created_at.desc()).limit(100)
     ).all()
+
+
+@router.get("/public/market-summary")
+def public_market_summary(
+    district: str = Query(min_length=2, max_length=80),
+    crop: str = Query(default="onion", min_length=2, max_length=80),
+    db: Session = Depends(get_db),
+):
+    """Publish coarse aggregates only when at least five distinct sales exist."""
+    rows = db.execute(
+        select(
+            SaleTransaction.upazila,
+            func.count(SaleTransaction.id),
+            func.count(func.distinct(SaleTransaction.farmer_id)),
+            func.avg(SaleTransaction.price_per_kg),
+            func.sum(SaleTransaction.quantity_kg),
+        )
+        .where(
+            SaleTransaction.status == "confirmed",
+            SaleTransaction.district == district,
+            SaleTransaction.crop == crop,
+        )
+        .group_by(SaleTransaction.upazila)
+    ).all()
+    summaries = [
+        {
+            "upazila": upazila,
+            "transaction_count": count,
+            "average_price_per_kg": average_price,
+            "total_quantity_kg": total_quantity,
+        }
+        for upazila, count, farmer_count, average_price, total_quantity in rows
+        if count >= 5 and farmer_count >= 5
+    ]
+    return {
+        "district": district,
+        "crop": crop,
+        "privacy_threshold": 5,
+        "suppressed": not summaries,
+        "groups": summaries,
+        "source": "User-confirmed transactions; not an official market survey",
+    }
+
+
+@router.get("/moderation/radar")
+def radar_flags(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("moderator", "authority", "admin")),
+):
+    """Explainable screening rules for human review; flags are not findings."""
+    flags: list[dict] = []
+    recent = db.scalars(
+        select(SaleTransaction).where(
+            SaleTransaction.status.in_(("pending", "confirmed", "disputed")),
+            SaleTransaction.created_at >= datetime.now(timezone.utc) - timedelta(days=30),
+        )
+    ).all()
+    for sale in recent:
+        config = db.scalar(
+            select(ProductionCost).where(
+                ProductionCost.crop == sale.crop,
+                ProductionCost.district == sale.district,
+                ProductionCost.upazila == sale.upazila,
+            )
+        )
+        if config is None:
+            continue
+        reference = config.cost_per_kg * (Decimal("1") + config.margin_rate)
+        if sale.price_per_kg < reference * Decimal("0.5") or sale.price_per_kg > reference * Decimal("2"):
+            flags.append({
+                "type": "price_outlier",
+                "entity_type": "transaction",
+                "entity_id": sale.id,
+                "explanation": "Reported price is below 50% or above 200% of the configured cost-plus-margin reference.",
+                "observed_price_per_kg": sale.price_per_kg,
+                "reference_price_per_kg": reference.quantize(Decimal("0.01")),
+                "simulated_reference": config.simulated,
+                "requires_human_review": True,
+            })
+    return {"method": "configured price threshold rules", "flags": flags, "automated_decision": False}
 

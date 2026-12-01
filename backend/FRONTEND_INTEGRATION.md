@@ -1,0 +1,30 @@
+# Frontend integration guide
+
+## Local setup
+
+Run the backend from `backend/` with `uvicorn app.main:app --reload`. The API is rooted at `/api/v1`; Swagger UI is at `/api/docs` and the OpenAPI document is at `/api/openapi.json`. The Vite app can call same-origin `/api/v1` through its configured development proxy.
+
+For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authorization: Bearer <access_token>` on protected requests. Tokens expire after the configured `ACCESS_TOKEN_EXPIRE_MINUTES`; there is currently no refresh or revocation endpoint. Public fair-range and market-summary reads do not require a token.
+
+## Current API groups
+
+- `GET /health`
+- `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /buyers`
+- `GET /prices/fair-range?district=...&upazila=...&crop=onion`
+- `POST /transactions`, `GET /transactions`, `POST /transactions/{id}/confirm`
+- `GET /inventory/lots`, `POST /inventory/lots/{id}/declaration`, `POST /inventory/lots/{id}/movements`, `GET /inventory/lots/{id}/history`
+- `GET /notifications`
+- `GET /public/market-summary?district=...&crop=onion`
+- `GET /moderation/radar` (moderator, authority, or admin)
+
+The OpenAPI document is authoritative for field types and status codes. Amounts use decimal strings in JSON. Dates use ISO 8601. A transaction creates inventory only after the assigned buyer confirms it. Disputes require a reason. A lot must be declared before stock movements can be recorded.
+
+## Data and errors
+
+Seeded prices and demo accounts are synthetic and for local development only. Price guidance is cost-plus-margin arithmetic, not an official or validated forecast. Public aggregates suppress groups below five distinct confirmed transactions and farmers. Radar outputs are screening flags and never automatic findings.
+
+Expect standard HTTP errors: 401 for missing/invalid auth, 403 for role/ownership violations, 404 for missing records/configuration, 409 for conflicting state transitions, and 422 for invalid input or insufficient stock. Render `detail` as a user-facing error; do not rely on its exact prose.
+
+## Local demonstration data
+
+From `backend/`, run `python -m app.seed`; it creates synthetic data and development-only demo accounts described in the root README. Never use those credentials in deployed environments.
