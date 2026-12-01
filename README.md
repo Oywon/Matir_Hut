@@ -104,9 +104,10 @@ Create the environment configuration file:
 Copy-Item .env.example .env
 ```
 
-Initialize the development database and seed the demo data:
+Apply the schema migrations, then seed synthetic development accounts and data:
 
 ```powershell
+alembic upgrade head
 python -m app.seed
 ```
 
@@ -232,7 +233,9 @@ The current backend provides the following API functionality under `/api/v1`.
 
 For complete request parameters, response schemas, and interactive testing, visit the Swagger documentation at:
 
-http://localhost:8000/docs
+http://localhost:8000/api/docs
+
+The public dashboard summary is available at `GET /api/v1/public/market-summary`. Moderator Radar screening and dispute review endpoints are documented in the same OpenAPI reference. See [`backend/FRONTEND_INTEGRATION.md`](./backend/FRONTEND_INTEGRATION.md) for the current endpoint groups and workflow notes.
 
 ---
 

@@ -5,13 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router
 from app.core.config import settings
-from app.core.db import Base, engine
-from app import models
-
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
     yield
 
 

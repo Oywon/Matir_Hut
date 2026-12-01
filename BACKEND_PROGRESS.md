@@ -17,6 +17,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added focused tests for public aggregation suppression, visibility at threshold, and Radar role/explanation behavior.
 - Added moderator case opening for disputed transactions, participant evidence references, one-time case decisions, participant appeals, appeal decisions, and notifications. Every case transition appends to its audit chain.
 - Added a second Alembic revision for moderation cases, evidence, and appeals.
+- Removed implicit `create_all` from FastAPI startup so deployed schema evolution is handled through Alembic; corrected the Swagger URL in README.
 
 ## Current limitations and remaining work
 
@@ -32,6 +33,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 - `python -m pytest -q`: 13 passed.
 - `alembic upgrade head` against a fresh SQLite database: passed.
+- `alembic upgrade head` from initial to moderation revision: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.
 - Commit `4caf21b` was pushed to `feature/backend-completion`, and PR #1 was opened against `main`.
 - PostgreSQL service and production deployment have not been run or verified.
