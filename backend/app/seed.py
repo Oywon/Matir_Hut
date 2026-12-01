@@ -1,14 +1,22 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+import os
+import secrets
 
 from sqlalchemy import select
 
 from app.core.db import Base, SessionLocal, engine
+from app.core.config import settings
 from app.models import MarketObservation, ProductionCost, User
 from app.security import hash_password
 
 
 def seed() -> None:
+    if settings.app_env != "development":
+        raise RuntimeError("Synthetic demo seeding is allowed only when APP_ENV=development")
+    demo_password = os.getenv("DEMO_PASSWORD") or secrets.token_urlsafe(18)
+    if len(demo_password) < 10:
+        raise ValueError("DEMO_PASSWORD must contain at least 10 characters")
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         demo_accounts = [
@@ -19,12 +27,14 @@ def seed() -> None:
             ("Admin Demo", "+8801700000005", "admin"),
         ]
         users: dict[str, User] = {}
+        newly_created: list[str] = []
         for name, phone, role in demo_accounts:
             user = db.scalar(select(User).where(User.phone == phone))
             if user is None:
-                user = User(name=name, phone=phone, role=role, password_hash=hash_password("DemoOnly!234"))
+                user = User(name=name, phone=phone, role=role, password_hash=hash_password(demo_password))
                 db.add(user)
                 db.flush()
+                newly_created.append(phone)
             users[role] = user
 
         config = db.scalar(
@@ -63,6 +73,14 @@ def seed() -> None:
                 ]
             )
         db.commit()
+    if newly_created:
+        print("Development-only synthetic demo accounts created:")
+        for phone in newly_created:
+            print(f"  phone: {phone}")
+        print(f"  password: {demo_password}")
+        print("Do not reuse these credentials or run the seeder in production.")
+    else:
+        print("Synthetic demo accounts already exist; their credentials were not changed.")
 
 
 if __name__ == "__main__":
