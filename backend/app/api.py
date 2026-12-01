@@ -7,8 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models import (
+    CaseAppeal,
+    CaseEvidence,
     InventoryLot,
     MarketObservation,
+    ModerationCase,
     Notification,
     ProductionCost,
     SaleTransaction,
@@ -17,10 +20,15 @@ from app.models import (
     new_id,
 )
 from app.schemas import (
+    AppealCreate,
+    AppealDecision,
     AuthResponse,
     BuyerOption,
+    CaseCreate,
+    CaseDecision,
     ConfirmationRequest,
     DeclarationCreate,
+    EvidenceCreate,
     LoginRequest,
     MovementCreate,
     PriceRangeResponse,
@@ -473,4 +481,137 @@ def radar_flags(
                 "requires_human_review": True,
             })
     return {"method": "configured price threshold rules", "flags": flags, "automated_decision": False}
+
+
+def _case_payload(db: Session, case: ModerationCase) -> dict:
+    return {
+        "id": case.id,
+        "transaction_id": case.transaction_id,
+        "title": case.title,
+        "summary": case.summary,
+        "status": case.status,
+        "decision": case.decision,
+        "decision_reason": case.decision_reason,
+        "reviewed_by": case.reviewed_by,
+        "reviewed_at": case.reviewed_at,
+        "created_at": case.created_at,
+        "evidence": db.scalars(select(CaseEvidence).where(CaseEvidence.case_id == case.id)
+                                .order_by(CaseEvidence.created_at, CaseEvidence.id)).all(),
+        "appeal": db.scalar(select(CaseAppeal).where(CaseAppeal.case_id == case.id)),
+    }
+
+
+@router.post("/moderation/cases", status_code=status.HTTP_201_CREATED)
+def open_case(payload: CaseCreate, db: Session = Depends(get_db),
+              user: User = Depends(require_roles("moderator", "admin"))):
+    transaction = db.scalar(select(SaleTransaction).where(
+        SaleTransaction.id == payload.transaction_id
+    ).with_for_update())
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    if transaction.status != "disputed":
+        raise HTTPException(status_code=409, detail="Only disputed transactions can be referred for moderation")
+    if db.scalar(select(ModerationCase).where(ModerationCase.transaction_id == transaction.id)):
+        raise HTTPException(status_code=409, detail="A moderation case already exists for this transaction")
+    case = ModerationCase(transaction_id=transaction.id, opened_by=user.id,
+                          title=payload.title.strip(), summary=payload.summary.strip(), status="open")
+    db.add(case)
+    db.flush()
+    record_event(db, entity_type="case", entity_id=case.id, actor_id=user.id,
+                 event_type="case_opened", payload={"transaction_id": transaction.id})
+    for participant in (transaction.farmer_id, transaction.buyer_id):
+        _notify(db, participant, "Moderation case opened", f"A review was opened for sale {transaction.id}.")
+    db.commit()
+    return _case_payload(db, case)
+
+
+@router.get("/moderation/cases")
+def list_cases(db: Session = Depends(get_db),
+               _user: User = Depends(require_roles("moderator", "admin"))):
+    cases = db.scalars(select(ModerationCase).order_by(ModerationCase.created_at.desc())).all()
+    return [_case_payload(db, case) for case in cases]
+
+
+@router.post("/moderation/cases/{case_id}/evidence", status_code=status.HTTP_201_CREATED)
+def add_case_evidence(case_id: str, payload: EvidenceCreate, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)):
+    case = db.scalar(select(ModerationCase).where(ModerationCase.id == case_id).with_for_update())
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    transaction = db.get(SaleTransaction, case.transaction_id)
+    if user.role not in {"moderator", "admin"} and user.id not in {transaction.farmer_id, transaction.buyer_id}:
+        raise HTTPException(status_code=403, detail="Only transaction participants can submit evidence")
+    if case.status not in {"open", "reviewing"}:
+        raise HTTPException(status_code=409, detail="Evidence submission is closed for this case")
+    evidence = CaseEvidence(case_id=case.id, submitted_by=user.id,
+                            evidence_type=payload.evidence_type, description=payload.description.strip())
+    db.add(evidence)
+    db.flush()
+    record_event(db, entity_type="case", entity_id=case.id, actor_id=user.id,
+                 event_type="evidence_submitted", payload={"evidence_id": evidence.id})
+    db.commit()
+    return evidence
+
+
+@router.post("/moderation/cases/{case_id}/decision")
+def decide_case(case_id: str, payload: CaseDecision, db: Session = Depends(get_db),
+                user: User = Depends(require_roles("moderator", "admin"))):
+    case = db.scalar(select(ModerationCase).where(ModerationCase.id == case_id).with_for_update())
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    if case.status not in {"open", "reviewing"}:
+        raise HTTPException(status_code=409, detail="Case has already been decided")
+    case.status = "reviewing" if payload.decision == "needs_more_information" else "resolved"
+    case.decision = payload.decision
+    case.decision_reason = payload.reason.strip()
+    case.reviewed_by = user.id
+    case.reviewed_at = datetime.now(timezone.utc)
+    record_event(db, entity_type="case", entity_id=case.id, actor_id=user.id,
+                 event_type="case_decided", payload={"decision": case.decision, "reason": case.decision_reason})
+    transaction = db.get(SaleTransaction, case.transaction_id)
+    for participant in (transaction.farmer_id, transaction.buyer_id):
+        _notify(db, participant, "Moderation decision recorded", f"A decision was recorded for case {case.id}.")
+    db.commit()
+    return _case_payload(db, case)
+
+
+@router.post("/moderation/cases/{case_id}/appeal", status_code=status.HTTP_201_CREATED)
+def appeal_case(case_id: str, payload: AppealCreate, db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
+    case = db.scalar(select(ModerationCase).where(ModerationCase.id == case_id).with_for_update())
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    transaction = db.get(SaleTransaction, case.transaction_id)
+    if user.id not in {transaction.farmer_id, transaction.buyer_id}:
+        raise HTTPException(status_code=403, detail="Only transaction participants can appeal")
+    if case.status != "resolved":
+        raise HTTPException(status_code=409, detail="Only resolved cases can be appealed")
+    if db.scalar(select(CaseAppeal).where(CaseAppeal.case_id == case.id)):
+        raise HTTPException(status_code=409, detail="An appeal has already been submitted for this case")
+    appeal = CaseAppeal(case_id=case.id, appellant_id=user.id, reason=payload.reason.strip(), status="pending")
+    db.add(appeal)
+    db.flush()
+    record_event(db, entity_type="case", entity_id=case.id, actor_id=user.id,
+                 event_type="appeal_submitted", payload={"appeal_id": appeal.id})
+    db.commit()
+    return appeal
+
+
+@router.post("/moderation/cases/{case_id}/appeal/decision")
+def decide_appeal(case_id: str, payload: AppealDecision, db: Session = Depends(get_db),
+                  user: User = Depends(require_roles("moderator", "admin"))):
+    appeal = db.scalar(select(CaseAppeal).where(CaseAppeal.case_id == case_id).with_for_update())
+    if appeal is None:
+        raise HTTPException(status_code=404, detail="Appeal not found")
+    if appeal.status != "pending":
+        raise HTTPException(status_code=409, detail="Appeal has already been decided")
+    appeal.status = "upheld" if payload.upheld else "rejected"
+    appeal.decision_reason = payload.reason.strip()
+    appeal.reviewed_by = user.id
+    appeal.reviewed_at = datetime.now(timezone.utc)
+    record_event(db, entity_type="case", entity_id=case_id, actor_id=user.id,
+                 event_type="appeal_decided", payload={"status": appeal.status, "reason": appeal.decision_reason})
+    _notify(db, appeal.appellant_id, "Appeal decision recorded", f"A decision was recorded for appeal {appeal.id}.")
+    db.commit()
+    return appeal
 

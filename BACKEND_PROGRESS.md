@@ -15,10 +15,12 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added a backend Docker image, PostgreSQL Compose service, and GitHub Actions backend workflow.
 - Added initial frontend integration documentation.
 - Added focused tests for public aggregation suppression, visibility at threshold, and Radar role/explanation behavior.
+- Added moderator case opening for disputed transactions, participant evidence references, one-time case decisions, participant appeals, appeal decisions, and notifications. Every case transition appends to its audit chain.
+- Added a second Alembic revision for moderation cases, evidence, and appeals.
 
 ## Current limitations and remaining work
 
-- Moderator case review, evidence packages, appeals, adjudication history, and decision notifications remain unimplemented.
+- Evidence packages currently support text/reference descriptions only; secure binary uploads, scanning, retention, and access controls remain unimplemented.
 - Radar currently screens configured price outliers only; velocity, stock discrepancies, calibration, and reviewed outcomes are pending.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - AI/RAG/MCP integrations, document ingestion, external adapters, OTP, session revocation, rate limiting, and account recovery remain pending.
@@ -28,7 +30,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Verification status
 
-- `python -m pytest -q`: 12 passed.
+- `python -m pytest -q`: 13 passed.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.
 - Commit `4caf21b` was pushed to `feature/backend-completion`, and PR #1 was opened against `main`.

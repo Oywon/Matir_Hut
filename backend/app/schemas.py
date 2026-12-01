@@ -106,3 +106,28 @@ class PriceRangeResponse(BaseModel):
     simulated: bool
     updated_at: datetime
 
+
+class CaseCreate(BaseModel):
+    transaction_id: str
+    title: str = Field(min_length=3, max_length=160)
+    summary: str = Field(min_length=10, max_length=4000)
+
+
+class EvidenceCreate(BaseModel):
+    evidence_type: Literal["text", "reference"] = "text"
+    description: str = Field(min_length=3, max_length=4000)
+
+
+class CaseDecision(BaseModel):
+    decision: Literal["upheld", "dismissed", "needs_more_information"]
+    reason: str = Field(min_length=10, max_length=4000)
+
+
+class AppealCreate(BaseModel):
+    reason: str = Field(min_length=10, max_length=4000)
+
+
+class AppealDecision(BaseModel):
+    upheld: bool
+    reason: str = Field(min_length=10, max_length=4000)
+

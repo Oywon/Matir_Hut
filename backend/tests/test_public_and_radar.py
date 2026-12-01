@@ -70,3 +70,57 @@ def test_radar_requires_privileged_role_and_explains_flags(client):
     assert flag["entity_id"] == sale.json()["id"]
     assert flag["requires_human_review"] is True
     assert response.json()["automated_decision"] is False
+
+
+def test_dispute_case_evidence_decision_and_appeal_lifecycle(client):
+    farmer = _register(client, "Farmer", "+8801700000771", "farmer")
+    buyer = _register(client, "Buyer", "+8801700000772", "buyer")
+    with SessionLocal() as db:
+        db.add(User(name="Moderator", phone="+8801700000773", role="moderator",
+                    password_hash=hash_password("SecureDemo!123")))
+        db.commit()
+    moderator_login = client.post("/api/v1/auth/login", json={
+        "phone": "+8801700000773", "password": "SecureDemo!123",
+    })
+    moderator = {"access_token": moderator_login.json()["access_token"]}
+    sale = client.post("/api/v1/transactions", headers=_auth(farmer), json={
+        "buyer_id": buyer["user"]["id"], "quantity_kg": "10", "price_per_kg": "40",
+        "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
+    }).json()
+    dispute = client.post(f"/api/v1/transactions/{sale['id']}/confirm", headers=_auth(buyer),
+                          json={"confirm": False, "reason": "Weight is disputed"})
+    assert dispute.status_code == 200
+
+    opened = client.post("/api/v1/moderation/cases", headers=_auth(moderator), json={
+        "transaction_id": sale["id"], "title": "Weight review", "summary": "Buyer disputes the reported sale weight.",
+    })
+    assert opened.status_code == 201, opened.text
+    case_id = opened.json()["id"]
+    evidence = client.post(f"/api/v1/moderation/cases/{case_id}/evidence", headers=_auth(farmer), json={
+        "evidence_type": "text", "description": "Weighing slip reference: demo-001",
+    })
+    assert evidence.status_code == 201
+    followup = client.post(f"/api/v1/moderation/cases/{case_id}/decision", headers=_auth(moderator), json={
+        "decision": "needs_more_information", "reason": "Please provide the weighing slip reference.",
+    })
+    assert followup.status_code == 200
+    assert followup.json()["status"] == "reviewing"
+    extra_evidence = client.post(f"/api/v1/moderation/cases/{case_id}/evidence", headers=_auth(buyer), json={
+        "evidence_type": "reference", "description": "Buyer-side scale calibration record reference.",
+    })
+    assert extra_evidence.status_code == 201
+    decision = client.post(f"/api/v1/moderation/cases/{case_id}/decision", headers=_auth(moderator), json={
+        "decision": "upheld", "reason": "The submitted record supports the reported quantity.",
+    })
+    assert decision.status_code == 200
+    assert decision.json()["status"] == "resolved"
+    appeal = client.post(f"/api/v1/moderation/cases/{case_id}/appeal", headers=_auth(farmer), json={
+        "reason": "Please review the weighing record again with the buyer present.",
+    })
+    assert appeal.status_code == 201
+    appeal_decision = client.post(f"/api/v1/moderation/cases/{case_id}/appeal/decision",
+                                  headers=_auth(moderator), json={
+        "upheld": False, "reason": "The appeal adds no new evidence to change the decision.",
+    })
+    assert appeal_decision.status_code == 200
+    assert appeal_decision.json()["status"] == "rejected"
