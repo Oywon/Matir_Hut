@@ -13,8 +13,8 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    phone: str
-    password: str
+    phone: str = Field(min_length=7, max_length=32)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class UserResponse(BaseModel):
