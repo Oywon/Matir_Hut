@@ -30,16 +30,16 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Radar still needs additional discrepancy/calibration rules, case-linked review outcomes, thresholds informed by validated data, and broader evaluation.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - AI/RAG/MCP integrations, document ingestion, external adapters, OTP, session revocation, rate limiting, and account recovery remain pending.
-- The PostgreSQL CI job and concurrent append test are configured but have not yet run in GitHub; verify the remote job result.
 - Extend database integration coverage to transaction confirmation/movement races and verify migration downgrade on PostgreSQL.
 - Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
 ## Verification status
 
-- `python -m pytest -q`: 16 passed.
+- `python -m pytest -q`: 16 passed, 1 PostgreSQL-only test skipped on local SQLite.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.
 - Commit `4caf21b` was pushed to `feature/backend-completion`, and PR #1 was opened against `main`.
-- PostgreSQL service is configured in CI; the concurrency test is skipped on SQLite. Production deployment has not been run or verified.
+- GitHub Actions on commit `d837871` passed both SQLite and PostgreSQL jobs, including the PostgreSQL concurrent audit append test.
+- Production deployment has not been run or verified.
