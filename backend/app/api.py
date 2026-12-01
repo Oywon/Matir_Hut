@@ -117,9 +117,10 @@ def health():
 
 @router.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
-    if db.scalar(select(User).where(User.phone == payload.phone)):
+    phone = payload.phone.strip()
+    if db.scalar(select(User).where(User.phone == phone)):
         raise HTTPException(status_code=409, detail="A user with this phone number already exists")
-    user = User(name=payload.name.strip(), phone=payload.phone.strip(), password_hash=hash_password(payload.password), role=payload.role)
+    user = User(name=payload.name.strip(), phone=phone, password_hash=hash_password(payload.password), role=payload.role)
     db.add(user)
     db.flush()
     record_event(

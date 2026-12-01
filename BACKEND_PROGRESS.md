@@ -53,6 +53,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `5d5a90d` passed SQLite and exposed a PostgreSQL-only assertion-format mismatch in the inventory race test; the API returned the correct numeric remaining quantity (`3.0`). The assertion now compares numeric values, and CI must rerun before treating that race test as verified.
 - Added a PostgreSQL-only competing-confirmation test asserting one successful confirmation, one conflict, exactly one inventory lot, and a valid transaction audit chain.
 - Hardened the synthetic demo seeder to refuse non-development environments and generate a one-time random password unless a development-only `DEMO_PASSWORD` is supplied; existing demo account passwords are not reset.
+- Fixed registration duplicate checks to use the trimmed phone value that is persisted, with a regression test for whitespace variants that previously could surface as a database error.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses, but Docker is not installed in the local environment, so containers were not built or started.
