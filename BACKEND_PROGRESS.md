@@ -37,7 +37,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
 - Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
-- Extend the PostgreSQL race tests to transaction confirmation and verify migration downgrade on PostgreSQL.
+- Verify the new concurrent transaction confirmation test and inventory race test on GitHub PostgreSQL CI; verify migration downgrade on PostgreSQL.
 - Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
@@ -51,6 +51,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Commit `4caf21b` was pushed to `feature/backend-completion`, and PR #1 was opened against `main`.
 - GitHub Actions on commit `d837871` passed both SQLite and PostgreSQL jobs, including the PostgreSQL concurrent audit append test.
 - GitHub Actions on `5d5a90d` passed SQLite and exposed a PostgreSQL-only assertion-format mismatch in the inventory race test; the API returned the correct numeric remaining quantity (`3.0`). The assertion now compares numeric values, and CI must rerun before treating that race test as verified.
+- Added a PostgreSQL-only competing-confirmation test asserting one successful confirmation, one conflict, exactly one inventory lot, and a valid transaction audit chain.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses, but Docker is not installed in the local environment, so containers were not built or started.

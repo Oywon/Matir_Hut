@@ -95,3 +95,32 @@ def test_concurrent_stock_releases_cannot_oversell_a_lot(client):
     history = client.get(f"/api/v1/inventory/lots/{lot_id}/history", headers=_auth(buyer))
     assert history.status_code == 200
     assert history.json()["chain_valid"] is True
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="requires PostgreSQL row-lock semantics")
+def test_concurrent_transaction_confirmations_create_one_inventory_lot(client):
+    farmer = _register(client, "Confirm farmer", "+8801700000341", "farmer")
+    buyer = _register(client, "Confirm buyer", "+8801700000342", "buyer")
+    sale = client.post("/api/v1/transactions", headers=_auth(farmer), json={
+        "buyer_id": buyer["user"]["id"], "quantity_kg": "8", "price_per_kg": "42",
+        "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
+    })
+    assert sale.status_code == 201
+    transaction_id = sale.json()["id"]
+    barrier = Barrier(2)
+
+    def confirm_sale():
+        barrier.wait(timeout=10)
+        return client.post(f"/api/v1/transactions/{transaction_id}/confirm",
+                           headers=_auth(buyer), json={"confirm": True})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _index: confirm_sale(), (1, 2)))
+    assert sorted(response.status_code for response in responses) == [200, 409]
+
+    with SessionLocal() as db:
+        lots = db.scalars(select(InventoryLot).where(
+            InventoryLot.transaction_id == transaction_id,
+        )).all()
+        assert len(lots) == 1
+        assert verify_entity_chain(db, "transaction", transaction_id)
