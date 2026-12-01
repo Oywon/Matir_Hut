@@ -2,6 +2,7 @@
 
 Updated: 2026-12-02
 Branch: `feature/backend-completion`
+Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Completed in this increment
 
@@ -23,11 +24,12 @@ Branch: `feature/backend-completion`
 - AI/RAG/MCP integrations, document ingestion, external adapters, OTP, session revocation, rate limiting, and account recovery remain pending.
 - Add and verify PostgreSQL concurrency/integration coverage, migration upgrade/downgrade checks, and security tests.
 - Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
-- Commit, push, and open a pull request after reviewing the working tree and running the backend checks. Remote write access and GitHub credentials are not assumed.
+- Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
 ## Verification status
 
 - `python -m pytest -q`: 12 passed.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.
+- Commit `4caf21b` was pushed to `feature/backend-completion`, and PR #1 was opened against `main`.
 - PostgreSQL service and production deployment have not been run or verified.
