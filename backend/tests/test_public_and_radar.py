@@ -195,7 +195,12 @@ def test_radar_flags_transaction_bursts_and_overdue_declared_stock(client):
     assert "declared_stock_past_release_date" in flag_types
 
 
-def test_retrieval_only_answers_cite_published_source_passages(client):
+def test_retrieval_only_answers_cite_published_source_passages(client, monkeypatch):
+    from app.services.llm import _local_model_settings
+
+    monkeypatch.setenv("OLLAMA_BASE_URL", "")
+    monkeypatch.setenv("OLLAMA_MODEL", "")
+    _local_model_settings.cache_clear()
     farmer = _register(client, "Farmer", "+8801700000221", "farmer")
     with SessionLocal() as db:
         db.add(User(name="Administrator", phone="+8801700000222", role="admin",

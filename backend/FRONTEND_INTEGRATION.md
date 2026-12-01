@@ -4,6 +4,8 @@
 
 Run the backend from `backend/` with `uvicorn app.main:app --reload`. The API is rooted at `/api/v1`; Swagger UI is at `/api/docs` and the OpenAPI document is at `/api/openapi.json`. The Vite app can call same-origin `/api/v1` through its configured development proxy.
 
+The read-only MCP server runs separately with `python -m app.mcp_server` and listens at `http://127.0.0.1:8766/mcp`. It exposes `get_fair_price_range`, `get_public_market_summary`, and `search_verified_sources`. All tools carry read-only annotations and query only price guidance, privacy-filtered aggregates, or published source documents. `docker compose up --build` starts MCP alongside the API and PostgreSQL. For a public hostname, set `MCP_ALLOWED_HOSTS` to exact `host:port` values and `MCP_ALLOWED_ORIGINS` to trusted browser origins.
+
 For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authorization: Bearer <access_token>` on protected requests. Tokens expire after the configured `ACCESS_TOKEN_EXPIRE_MINUTES`. `POST /auth/logout` revokes all previously issued access tokens for the authenticated user; sign in again for a replacement token. There is no refresh-token endpoint. Public fair-range and market-summary reads do not require a token.
 
 ## Current API groups
@@ -21,11 +23,13 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 - `POST /knowledge/documents`, `POST /knowledge/documents/{id}/publish` (admin verifies/publishes source-linked material)
 - `GET /assistant/answer?question=...&top_k=5` (retrieval-only, exact source excerpts)
 
+MCP clients connect to the Streamable HTTP server at `http://localhost:8766/mcp`. MCP is a separate process from the REST API.
+
 The OpenAPI document is authoritative for field types and status codes. Amounts use decimal strings in JSON. Dates use ISO 8601. A transaction creates inventory only after the assigned buyer confirms it. Disputes require a reason. A lot must be declared before stock movements can be recorded.
 
 Moderation cases can be opened by moderators or admins for disputed transactions. Transaction participants and reviewers may add text/reference evidence while the case is open. Moderators record a reasoned decision; only resolved cases can be appealed by a transaction participant. An appeal can be decided once by a moderator. Evidence endpoints store descriptions and references only; binary file upload/storage is not implemented. Radar currently flags configured price outliers, more than five sales from one farmer in 24 hours, and declared lots past their release date with remaining stock. These are explainable screening rules and need human review.
 
-Knowledge documents are private drafts until an admin publishes them. Publishing requires a source URI and marks that the source was reviewed. Retrieval searches only published/verified documents and returns cited excerpts with their content hash and synthetic-data label. The current assistant route is retrieval-only: it does not call a language model or generate an answer. No external source is fetched or invented by retrieval.
+Knowledge documents are private drafts until an admin publishes them. Publishing requires a source URI and marks that the source was reviewed. Retrieval searches only published/verified documents and returns cited excerpts with their content hash and synthetic-data label. The assistant is retrieval-only by default. To enable optional local generation, configure `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in `backend/.env`; Ollama receives only the question and retrieved public excerpts. In Docker, the configured URL must be reachable from the API container (for a host-installed Ollama, use `http://host.docker.internal:11434`). Generated text is returned only when every sentence's source markers map to retrieved citations. Provider failure or invalid citations falls back to retrieval-only evidence. No paid model or external source integration is required.
 
 ## Data and errors
 

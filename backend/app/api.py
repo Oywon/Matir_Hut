@@ -43,6 +43,7 @@ from app.schemas import (
 )
 from app.security import create_access_token, current_user, hash_password, require_roles, verify_password
 from app.services.audit import record_event, verify_entity_chain
+from app.services.llm import generate_grounded_answer
 from app.services.rag import retrieve_public_evidence
 
 
@@ -780,12 +781,15 @@ def publish_knowledge_document(
 
 
 @router.get("/assistant/answer")
-def retrieve_answer_evidence(
+async def retrieve_answer_evidence(
     question: str = Query(min_length=2, max_length=500),
     top_k: int = Query(default=5, ge=1, le=5),
     db: Session = Depends(get_db),
 ):
     citations = retrieve_public_evidence(db, question, limit=top_k)
+    generated = await generate_grounded_answer(question, citations)
+    if generated is not None:
+        return generated
     return {
         "mode": "retrieval_only",
         "answer": None,

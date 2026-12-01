@@ -19,10 +19,34 @@ services:
       DATABASE_URL: postgresql://swachchhohat:${POSTGRES_PASSWORD}@db:5432/swachchhohat
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-20}
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
       db:
+        condition: service_healthy
+  mcp:
+    build: .
+    command: ["python", "-m", "app.mcp_server"]
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql://swachchhohat:${POSTGRES_PASSWORD}@db:5432/swachchhohat
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell}
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8766
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost:8766,127.0.0.1:8766,mcp:8766}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - "8766:8766"
+    depends_on:
+      api:
         condition: service_healthy
 volumes:
   postgres_data:

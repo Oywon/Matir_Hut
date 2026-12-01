@@ -25,23 +25,30 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added a PostgreSQL CI matrix and a PostgreSQL-only concurrent audit append test. Test configuration can target a dedicated `TEST_DATABASE_URL` and never deletes a PostgreSQL database file path.
 - Added a PostgreSQL-only concurrent inventory release test that races two 7 kg releases against a 10 kg lot and verifies the remaining stock and audit chain.
 - Added source-tracked knowledge document drafts, admin publication, content hashes, and bilingual lexical RAG retrieval that returns exact source excerpts and labels synthetic content. The assistant makes no generated-answer claim while no LLM provider is configured.
+- Added a separate Streamable HTTP MCP server with three explicitly read-only tools for price guidance, privacy-filtered summaries, and published source retrieval; added a Docker Compose service and client integration tests.
+- Added optional local Ollama answer generation over retrieved public excerpts, with structured output and citation-ID validation. The default remains retrieval-only when no local model is configured.
+- Updated FastAPI to a Starlette-compatible release range for the MCP SDK and documented optional Ollama settings in `.env.example`.
 
 ## Current limitations and remaining work
 
 - Evidence packages currently support text/reference descriptions only; secure binary uploads, scanning, retention, and access controls remain unimplemented.
 - Radar still needs additional discrepancy/calibration rules, case-linked review outcomes, thresholds informed by validated data, and broader evaluation.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
-- AI/RAG/MCP integrations, document ingestion, external adapters, OTP, session revocation, rate limiting, and account recovery remain pending.
+- Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
+- Optional n8n/SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
 - Await the PostgreSQL CI result for the inventory release race; then extend the race tests to confirmation and verify migration downgrade on PostgreSQL.
 - Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
 ## Verification status
 
-- `python -m pytest -q`: 16 passed, 2 PostgreSQL-only concurrency tests skipped on local SQLite.
+- `python -m pytest -q`: 20 passed, 2 PostgreSQL-only concurrency tests skipped on local SQLite.
+- `python -m pip check`: no broken requirements.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
 - Live Uvicorn smoke check: `/api/v1/health`, `/api/docs`, `/api/openapi.json`, and threshold-suppressed public summary returned successfully.
 - Commit `4caf21b` was pushed to `feature/backend-completion`, and PR #1 was opened against `main`.
 - GitHub Actions on commit `d837871` passed both SQLite and PostgreSQL jobs, including the PostgreSQL concurrent audit append test.
+- Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
+- Docker Compose YAML parses, but Docker is not installed in the local environment, so containers were not built or started.
 - Production deployment has not been run or verified.

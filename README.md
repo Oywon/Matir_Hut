@@ -123,6 +123,14 @@ The backend will be available at:
 - **Interactive API Documentation:** http://localhost:8000/api/docs
 - **Alternative API Documentation:** http://localhost:8000/api/redoc
 
+To start the optional read-only MCP server in another terminal, activate the same environment and run:
+
+```powershell
+python -m app.mcp_server
+```
+
+MCP clients connect to `http://localhost:8766/mcp`. The server exposes only fair-price guidance, thresholded public market summaries, and excerpts from admin-published sources. Alternatively, `docker compose up --build` from `backend/` starts PostgreSQL, the REST API, and MCP together.
+
 ### 3. Frontend Setup
 
 Open a separate PowerShell window and navigate to the project root:
@@ -243,7 +251,9 @@ The current backend provides the following API functionality under `/api/v1`.
 | POST | `/moderation/cases/{id}/appeal` | Submit a participant appeal |
 | POST | `/knowledge/documents` | Add a private source document draft |
 | POST | `/knowledge/documents/{id}/publish` | Admin review and publication for retrieval |
-| GET | `/assistant/answer` | Retrieve cited source excerpts; no LLM-generated answer is currently returned |
+| GET | `/assistant/answer` | Retrieve cited excerpts; optionally generate through configured local Ollama |
+
+The assistant defaults to retrieval-only. To enable optional local model generation, set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in `backend/.env` after installing/running Ollama locally. The API only uses published source excerpts and accepts generated text when its cited source IDs match retrieved citations. No paid provider is needed.
 
 For complete request parameters, response schemas, and interactive testing, visit the Swagger documentation at:
 
