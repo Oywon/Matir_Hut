@@ -124,3 +124,18 @@ def test_dispute_case_evidence_decision_and_appeal_lifecycle(client):
     })
     assert appeal_decision.status_code == 200
     assert appeal_decision.json()["status"] == "rejected"
+
+
+def test_logout_revokes_all_previously_issued_access_tokens(client):
+    account = _register(client, "Farmer", "+8801700000661", "farmer")
+    original_token = _auth(account)
+    assert client.get("/api/v1/users/me", headers=original_token).status_code == 200
+    logout = client.post("/api/v1/auth/logout", headers=original_token)
+    assert logout.status_code == 204
+    assert client.get("/api/v1/users/me", headers=original_token).status_code == 401
+
+    login = client.post("/api/v1/auth/login", json={
+        "phone": "+8801700000661", "password": "SecureDemo!123",
+    })
+    assert login.status_code == 200
+    assert client.get("/api/v1/users/me", headers=_auth(login.json())).status_code == 200

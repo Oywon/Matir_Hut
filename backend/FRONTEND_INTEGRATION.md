@@ -4,12 +4,12 @@
 
 Run the backend from `backend/` with `uvicorn app.main:app --reload`. The API is rooted at `/api/v1`; Swagger UI is at `/api/docs` and the OpenAPI document is at `/api/openapi.json`. The Vite app can call same-origin `/api/v1` through its configured development proxy.
 
-For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authorization: Bearer <access_token>` on protected requests. Tokens expire after the configured `ACCESS_TOKEN_EXPIRE_MINUTES`; there is currently no refresh or revocation endpoint. Public fair-range and market-summary reads do not require a token.
+For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authorization: Bearer <access_token>` on protected requests. Tokens expire after the configured `ACCESS_TOKEN_EXPIRE_MINUTES`. `POST /auth/logout` revokes all previously issued access tokens for the authenticated user; sign in again for a replacement token. There is no refresh-token endpoint. Public fair-range and market-summary reads do not require a token.
 
 ## Current API groups
 
 - `GET /health`
-- `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /buyers`
+- `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /users/me`, `GET /buyers`
 - `GET /prices/fair-range?district=...&upazila=...&crop=onion`
 - `POST /transactions`, `GET /transactions`, `POST /transactions/{id}/confirm`
 - `GET /inventory/lots`, `POST /inventory/lots/{id}/declaration`, `POST /inventory/lots/{id}/movements`, `GET /inventory/lots/{id}/history`

@@ -108,6 +108,21 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     return AuthResponse(access_token=create_access_token(user), user=UserResponse.model_validate(user))
 
 
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Revoke all access tokens issued before this logout."""
+    user.token_version += 1
+    record_event(
+        db,
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        event_type="sessions_revoked",
+        payload={"token_version": user.token_version},
+    )
+    db.commit()
+
+
 @router.get("/users/me", response_model=UserResponse)
 def me(user: User = Depends(current_user)):
     return user
