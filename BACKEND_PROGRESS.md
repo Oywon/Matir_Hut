@@ -8,6 +8,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 - Added participant/reviewer-scoped PDF/JPEG/PNG evidence uploads with 10 MiB cap, filename normalization, media signature checks, private S3-compatible object storage, AES-256 server-side encryption request, short-lived attachment URLs, evidence metadata in checksum-covered packages, and cleanup on database failure.
 - Added signed SMS webhook delivery for password recovery. OTP values are held only as keyed hashes, expire in ten minutes, permit five attempts, are one-use, use enumeration-resistant request responses, and revoke all previous access tokens on reset.
+- New recovery requests invalidate older outstanding codes; a regression test covers stale-code rejection.
 - Added Alembic revisions for file evidence metadata and recovery challenges, Compose/environment placeholders, recovery/storage configuration guidance, frontend integration notes, and focused route tests.
 - Local full test suite after these additions: 40 passed, 4 PostgreSQL-only tests skipped on SQLite. Fresh SQLite migration upgrade, one-revision downgrade, and re-upgrade passed.
 

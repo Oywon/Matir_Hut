@@ -206,7 +206,7 @@ def request_password_reset(payload: PasswordResetRequest, request: Request,
                             headers={"Retry-After": "3600"})
     db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
     db.commit()
-    user = db.scalar(select(User).where(User.phone == phone))
+    user = db.scalar(select(User).where(User.phone == phone).with_for_update())
     if user is not None:
         code = f"{secrets.randbelow(1_000_000):06d}"
         challenge_id = new_id()
@@ -215,6 +215,10 @@ def request_password_reset(payload: PasswordResetRequest, request: Request,
         except SmsDeliveryUnavailable:
             # Keep the same response for configured delivery failures and unknown accounts.
             return {"message": "If the account exists, recovery instructions will be sent."}
+        db.execute(update(PasswordResetChallenge).where(
+            PasswordResetChallenge.user_id == user.id,
+            PasswordResetChallenge.consumed_at.is_(None),
+        ).values(consumed_at=now).execution_options(synchronize_session=False))
         db.add(PasswordResetChallenge(
             id=challenge_id,
             phone_hash=phone_hash,

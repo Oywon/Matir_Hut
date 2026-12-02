@@ -2,9 +2,11 @@ from app import api
 
 
 def test_password_recovery_uses_uniform_request_and_revokes_existing_tokens(client, monkeypatch):
-    delivered = {}
+    deliveries = []
     monkeypatch.setattr(api, "deliver_password_reset_code",
-                        lambda **kwargs: delivered.update(kwargs))
+                        lambda **kwargs: deliveries.append(kwargs))
+    codes = iter((1, 2))
+    monkeypatch.setattr(api.secrets, "randbelow", lambda _bound: next(codes))
     registered = client.post("/api/v1/auth/register", json={
         "name": "Recovery farmer", "phone": "+8801700000711",
         "password": "OldPassword!123", "role": "farmer",
@@ -14,9 +16,16 @@ def test_password_recovery_uses_uniform_request_and_revokes_existing_tokens(clie
     unknown = client.post("/api/v1/auth/password-reset/request", json={"phone": "+8801700000712"})
     assert existing.status_code == unknown.status_code == 202
     assert existing.json() == unknown.json()
-    assert "code" in delivered
+    assert "code" in deliveries[0]
+    client.post("/api/v1/auth/password-reset/request", json={"phone": "+8801700000711"})
+    stale_code, active_code = deliveries[0]["code"], deliveries[1]["code"]
+    stale = client.post("/api/v1/auth/password-reset/confirm", json={
+        "phone": "+8801700000711", "code": stale_code,
+        "new_password": "NewPassword!456",
+    })
+    assert stale.status_code == 400
     reset = client.post("/api/v1/auth/password-reset/confirm", json={
-        "phone": "+8801700000711", "code": delivered["code"],
+        "phone": "+8801700000711", "code": active_code,
         "new_password": "NewPassword!456",
     })
     assert reset.status_code == 200, reset.text
@@ -26,7 +35,7 @@ def test_password_recovery_uses_uniform_request_and_revokes_existing_tokens(clie
     })
     assert new_login.status_code == 200
     replay = client.post("/api/v1/auth/password-reset/confirm", json={
-        "phone": "+8801700000711", "code": delivered["code"],
+        "phone": "+8801700000711", "code": active_code,
         "new_password": "AnotherPassword!789",
     })
     assert replay.status_code == 400
