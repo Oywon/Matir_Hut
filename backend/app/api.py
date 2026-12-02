@@ -1,6 +1,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import hashlib
+import hmac
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -10,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.core.config import settings
 from app.models import (
     CaseAppeal,
     CaseEvidence,
@@ -59,7 +61,11 @@ def _notify(db: Session, user_id: str, title: str, message: str) -> None:
 
 
 def _login_bucket_hash(scope: str, value: str) -> str:
-    return hashlib.sha256(f"login:{scope}:{value}".encode("utf-8")).hexdigest()
+    return hmac.new(
+        settings.secret_key.encode("utf-8"),
+        f"login:{scope}:{value}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
 
 
 def _login_buckets(phone: str, client_ip: str) -> tuple[str, str]:

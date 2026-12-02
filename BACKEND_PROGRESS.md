@@ -42,7 +42,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Verification status
 
-- `python -m pytest -q`: 34 passed, 4 PostgreSQL-only concurrency tests skipped on local SQLite.
+- `python -m pytest -q`: 35 passed, 4 PostgreSQL-only concurrency tests skipped on local SQLite.
 - `python -m pip check`: no broken requirements.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
@@ -57,6 +57,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Hardened the synthetic demo seeder to refuse non-development environments and generate a one-time random password unless a development-only `DEMO_PASSWORD` is supplied; existing demo account passwords are not reset.
 - Fixed registration duplicate checks to use the trimmed phone value that is persisted, with a regression test for whitespace variants that previously could surface as a database error.
 - Bounded login phone and password input lengths to reject oversized credentials before password hashing work; added request validation coverage.
+- Keyed login throttle bucket identifiers with the application secret to prevent offline guessing of phone/IP hashes from the database.
 - Added a moderator/admin-only evidence package endpoint containing case and transaction details, submitted evidence, appeal state, and both audit chains with integrity flags; tests cover authorization and valid chain export.
 - Evidence package responses include a deterministic SHA-256 checksum over the exported JSON content.
 - Evidence-package exports preserve malformed audit payload bytes and report invalid chain status instead of failing with a server error.
@@ -83,7 +84,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `f09516e` passed both SQLite and PostgreSQL test jobs and the Docker image build after the database readiness probe was added.
 - GitHub Actions on `58358b2` passed SQLite and PostgreSQL test jobs, the PostgreSQL migration downgrade/re-upgrade round trip, and the Docker image build.
 - GitHub Actions on `844ae48` passed SQLite, PostgreSQL (including the migration round trip), and the full Compose smoke test for PostgreSQL, API, and MCP.
-- `python -m pytest -q` after current code changes: 34 passed, 4 PostgreSQL-only skipped on local SQLite.
+- `python -m pytest -q` after current code changes: 35 passed, 4 PostgreSQL-only skipped on local SQLite.
 - Local SQLite `upgrade head → downgrade base → upgrade head` migration round trip passed.
 - Docker Compose was exercised by GitHub CI; it is not installed locally.
 - Production deployment has not been run or verified.
