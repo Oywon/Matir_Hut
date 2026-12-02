@@ -70,6 +70,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added request IDs and privacy-conscious request completion logs; bodies, headers, query parameters, and phone values are omitted.
 - Replaced the Docker image-only CI check with a disposable Compose smoke test that starts PostgreSQL, API, and MCP services and probes health/readiness/OpenAPI endpoints; first run pending.
 - Refreshed the root README endpoint table for logout, inventory, moderation evidence/appeal decisions, maintenance, readiness, and public aggregation privacy behavior.
+- Added transaction, confirmation/dispute, and inventory request examples to the frontend integration guide.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses. Docker is not installed locally, so Compose services were not started.

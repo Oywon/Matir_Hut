@@ -30,6 +30,28 @@ MCP clients connect to the Streamable HTTP server at `http://localhost:8766/mcp`
 
 The OpenAPI document is authoritative for field types and status codes. Amounts use decimal strings in JSON. Dates use ISO 8601. A transaction creates inventory only after the assigned buyer confirms it. Disputes require a reason. A lot must be declared before stock movements can be recorded.
 
+## Transaction screen example
+
+1. Authenticate with `POST /api/v1/auth/login` using `{ "phone": "+8801700000001", "password": "<development password>" }`. Keep the returned `access_token` in the frontend's existing auth mechanism and send it as `Authorization: Bearer <token>`.
+2. A farmer submits a sale with `POST /api/v1/transactions`:
+
+   ```json
+   {
+     "buyer_id": "<buyer-user-id>",
+     "crop": "onion",
+     "quantity_kg": "120.500",
+     "price_per_kg": "45.00",
+     "district": "Faridpur",
+     "upazila": "Faridpur Sadar",
+     "sale_date": "2026-12-02",
+     "notes": "Optional note"
+   }
+   ```
+
+   A `201` response has `status: "pending"`. The buyer assigned in `buyer_id` is the only buyer who can respond.
+3. The assigned buyer calls `POST /api/v1/transactions/{id}/confirm` with `{ "confirm": true }`. A `200` response with `status: "confirmed"` means a verified inventory lot is created. To dispute, send `{ "confirm": false, "reason": "..." }`; the reason is required and the response status becomes `disputed`.
+4. The buyer fetches `GET /api/v1/inventory/lots`, then declares the lot with `POST /api/v1/inventory/lots/{id}/declaration`, for example `{ "purpose": "storage", "storage_location": "Faridpur warehouse", "expected_release_date": "2026-12-10" }`. Once declared, releases or losses can be recorded with `POST /api/v1/inventory/lots/{id}/movements`, for example `{ "movement_type": "release", "quantity_kg": "20.000", "note": "Market dispatch" }`.
+
 Moderation cases can be opened by moderators or admins for disputed transactions. Transaction participants and reviewers may add text/reference evidence while the case is open. Moderators record a reasoned decision; only resolved cases can be appealed by a transaction participant. An appeal can be decided once by a moderator. Evidence endpoints store descriptions and references only; binary file upload/storage is not implemented. Moderator/admin evidence packages include case and transaction details, evidence, appeal state, audit-chain verification, and a deterministic SHA-256 checksum over the exported JSON. Radar flags configured price outliers, more than five sales from one farmer in 24 hours, repeated identical sale terms between counterparties, and declared lots past their release date with remaining stock. These are explainable screening rules and need human review.
 
 Knowledge documents are private drafts until an admin publishes them. Publishing requires a source URI and marks that the source was reviewed. Retrieval searches only published/verified documents and returns cited excerpts with their content hash and synthetic-data label. The assistant is retrieval-only by default. To enable optional local generation, configure `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in `backend/.env`; Ollama receives only the question and retrieved public excerpts. In Docker, the configured URL must be reachable from the API container (for a host-installed Ollama, use `http://host.docker.internal:11434`). Generated text is returned only when every sentence's source markers map to retrieved citations. Provider failure or invalid citations falls back to retrieval-only evidence. No paid model or external source integration is required.
