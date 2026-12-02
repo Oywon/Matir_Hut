@@ -47,6 +47,7 @@ from app.security import create_access_token, current_user, hash_password, requi
 from app.services.audit import record_event, verify_entity_chain
 from app.services.llm import generate_grounded_answer
 from app.services.rag import retrieve_public_evidence
+from app.services.workflows import expire_pending_transactions
 
 
 router = APIRouter()
@@ -85,30 +86,7 @@ def _record_login_failure(db: Session, buckets: tuple[str, str], now: datetime) 
 
 
 def _expire_pending(db: Session, user: User) -> None:
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=48)
-    query = select(SaleTransaction).where(
-        SaleTransaction.status == "pending",
-        SaleTransaction.created_at <= cutoff,
-    )
-    if user.role == "farmer":
-        query = query.where(SaleTransaction.farmer_id == user.id)
-    elif user.role == "buyer":
-        query = query.where(SaleTransaction.buyer_id == user.id)
-    else:
-        return
-    for transaction in db.scalars(query).all():
-        transaction.status = "unconfirmed"
-        record_event(
-            db,
-            entity_type="transaction",
-            entity_id=transaction.id,
-            actor_id=None,
-            event_type="expired_unconfirmed",
-            payload={"status": "unconfirmed", "reason": "No buyer response within 48 hours"},
-        )
-        _notify(db, transaction.farmer_id, "Transaction unconfirmed", f"Sale {transaction.id} was not confirmed within 48 hours.")
-        _notify(db, transaction.buyer_id, "Transaction response overdue", f"Sale {transaction.id} is now marked unconfirmed.")
-    if db.dirty or db.new:
+    if expire_pending_transactions(db, user=user):
         db.commit()
 
 
@@ -296,6 +274,16 @@ def list_transactions(db: Session = Depends(get_db), user: User = Depends(curren
     elif user.role not in {"moderator", "admin"}:
         raise HTTPException(status_code=403, detail="Insufficient role")
     return db.scalars(query.order_by(SaleTransaction.created_at.desc())).all()
+
+
+@router.post("/maintenance/transactions/expire-pending")
+def expire_overdue_transactions(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("admin")),
+):
+    expired_count = expire_pending_transactions(db)
+    db.commit()
+    return {"expired_count": expired_count}
 
 
 @router.post("/transactions/{transaction_id}/confirm", response_model=SaleResponse)

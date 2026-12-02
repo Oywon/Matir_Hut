@@ -57,6 +57,8 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Bounded login phone and password input lengths to reject oversized credentials before password hashing work; added request validation coverage.
 - Added a moderator/admin-only evidence package endpoint containing case and transaction details, submitted evidence, appeal state, and both audit chains with integrity flags; tests cover authorization and valid chain export.
 - Added separate liveness and database-readiness endpoints; the API container health check now waits for a successful database query.
+- Extracted the 48-hour pending-sale expiry into a reusable service, exposed an admin-only trigger, and added an operator CLI command for scheduled execution.
+- Expiry maintenance regression test verifies role enforcement and an overdue transaction can be expired without a participant listing transactions.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses. Docker is not installed locally, so Compose services were not started.
