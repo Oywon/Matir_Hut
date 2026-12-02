@@ -218,6 +218,7 @@ The current backend provides the following API functionality under `/api/v1`.
 | POST | `/transactions` | Create a transaction |
 | GET | `/transactions` | Retrieve transaction records |
 | POST | `/transactions/{id}/confirm` | Confirm a transaction |
+| GET | `/transactions/{id}/history` | Inspect participant-visible transaction audit history |
 | POST | `/maintenance/transactions/expire-pending` | Admin-triggered expiry of unanswered sales past 48 hours |
 
 ### Inventory Management

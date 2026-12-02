@@ -14,6 +14,7 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /users/me`, `GET /buyers`
 - `GET /prices/fair-range?district=...&upazila=...&crop=onion`
 - `POST /transactions`, `GET /transactions`, `POST /transactions/{id}/confirm`
+- `GET /transactions/{id}/history` (participant/admin/moderator audit history with a chain-integrity flag)
 - `POST /maintenance/transactions/expire-pending` (admin-triggered 48-hour expiry; operators can also schedule `python -m app.expire_transactions`)
 - `GET /inventory/lots`, `POST /inventory/lots/{id}/declaration`, `POST /inventory/lots/{id}/movements`, `GET /inventory/lots/{id}/history`
 - `GET /notifications`

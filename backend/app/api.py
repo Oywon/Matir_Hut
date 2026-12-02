@@ -277,6 +277,32 @@ def list_transactions(db: Session = Depends(get_db), user: User = Depends(curren
     return db.scalars(query.order_by(SaleTransaction.created_at.desc())).all()
 
 
+@router.get("/transactions/{transaction_id}/history")
+def transaction_history(
+    transaction_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    transaction = db.get(SaleTransaction, transaction_id)
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    if user.role not in {"moderator", "admin"} and user.id not in {
+        transaction.farmer_id, transaction.buyer_id,
+    }:
+        raise HTTPException(status_code=403, detail="This transaction belongs to another account")
+    from app.models import AuditEvent
+
+    events = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.entity_type == "transaction", AuditEvent.entity_id == transaction.id)
+        .order_by(AuditEvent.occurred_at, AuditEvent.id)
+    ).all()
+    return {
+        "events": events,
+        "chain_valid": verify_entity_chain(db, "transaction", transaction.id),
+    }
+
+
 @router.post("/maintenance/transactions/expire-pending")
 def expire_overdue_transactions(
     db: Session = Depends(get_db),
