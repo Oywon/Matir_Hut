@@ -69,7 +69,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Removed the obsolete shared demo password from README and documented the seeder's development-only random-password behavior.
 - Added request IDs and privacy-conscious request completion logs; bodies, headers, query parameters, and phone values are omitted.
 - Hardened the backend image to run as a non-root user and excluded environment files, local databases, and test artifacts from the Docker build context.
-- Replaced the Docker image-only CI check with a disposable Compose smoke test that starts PostgreSQL, API, and MCP services and probes health/readiness/OpenAPI endpoints.
+- Replaced the Docker image-only CI check with a disposable Compose smoke test that starts PostgreSQL, API, and MCP services, probes health/readiness/OpenAPI, and verifies the API container runs non-root.
 - Refreshed the root README endpoint table for logout, inventory, moderation evidence/appeal decisions, maintenance, readiness, and public aggregation privacy behavior.
 - Added transaction, confirmation/dispute, and inventory request examples to the frontend integration guide.
 - Added placeholder-only request examples to OpenAPI schemas and a regression test that the generated Swagger document includes them.

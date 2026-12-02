@@ -24,6 +24,8 @@ jobs:
       - name: Confirm MCP service is listening
         run: >-
           python -c "import socket; socket.create_connection(('127.0.0.1', 8766), timeout=10).close()"
+      - name: Verify API container is non-root
+        run: test "$(docker compose -f backend/docker-compose.yml exec -T api id -u)" != "0"
       - name: Stop disposable Compose stack
         if: always()
         run: docker compose -f backend/docker-compose.yml down --volumes --remove-orphans
