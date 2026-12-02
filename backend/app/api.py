@@ -4,6 +4,7 @@ import hashlib
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -727,7 +728,7 @@ def case_evidence_package(
             ).all()
         ]
 
-    return {
+    package = {
         "package_version": 1,
         "case": _case_payload(db, case),
         "transaction": {
@@ -752,6 +753,11 @@ def case_evidence_package(
             "transaction_chain_valid": verify_entity_chain(db, "transaction", transaction.id),
         },
     }
+    canonical_package = json.dumps(
+        jsonable_encoder(package), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    package["package_sha256"] = hashlib.sha256(canonical_package.encode("utf-8")).hexdigest()
+    return package
 
 
 @router.post("/moderation/cases/{case_id}/evidence", status_code=status.HTTP_201_CREATED)

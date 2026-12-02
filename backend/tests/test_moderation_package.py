@@ -1,4 +1,6 @@
 from datetime import date
+import hashlib
+import json
 
 from app.core.db import SessionLocal
 from app.models import User
@@ -58,3 +60,6 @@ def test_evidence_package_is_staff_only_and_includes_audit_verification(client):
     assert body["evidence"][0]["description"] == "Receipt reference: receipt-2026-09"
     assert body["audit"]["case_chain_valid"] is True
     assert body["audit"]["transaction_chain_valid"] is True
+    checksum = body.pop("package_sha256")
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() == checksum

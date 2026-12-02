@@ -57,6 +57,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Fixed registration duplicate checks to use the trimmed phone value that is persisted, with a regression test for whitespace variants that previously could surface as a database error.
 - Bounded login phone and password input lengths to reject oversized credentials before password hashing work; added request validation coverage.
 - Added a moderator/admin-only evidence package endpoint containing case and transaction details, submitted evidence, appeal state, and both audit chains with integrity flags; tests cover authorization and valid chain export.
+- Evidence package responses include a deterministic SHA-256 checksum over the exported JSON content.
 - Added separate liveness and database-readiness endpoints; the API container health check now waits for a successful database query.
 - Extracted the 48-hour pending-sale expiry into a reusable service, exposed an admin-only trigger, and added an operator CLI command for scheduled execution.
 - Expiry maintenance regression test verifies role enforcement and an overdue transaction can be expired without a participant listing transactions.
