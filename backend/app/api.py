@@ -781,7 +781,8 @@ def radar_flags(
             "requires_human_review": True,
         })
     return {
-        "method": "configured price thresholds, 24-hour transaction velocity and repeated-term counts, and declared stock release dates",
+        "method": "fixed pilot price multipliers, 24-hour transaction velocity and repeated-term counts, and declared stock release dates",
+        "calibration_status": "heuristic thresholds; not statistically validated",
         "flags": flags,
         "automated_decision": False,
     }

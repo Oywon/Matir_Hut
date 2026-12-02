@@ -95,6 +95,7 @@ def test_radar_requires_privileged_role_and_explains_flags(client):
     assert flag["requires_human_review"] is True
     assert flag["threshold"] == {"lower_ratio_exclusive": 0.5, "upper_ratio_exclusive": 2.0}
     assert response.json()["automated_decision"] is False
+    assert response.json()["calibration_status"] == "heuristic thresholds; not statistically validated"
     opened = client.post("/api/v1/moderation/cases", headers=_auth(moderator), json={
         "transaction_id": sale.json()["id"], "source": "radar",
         "title": "Price review", "summary": "The reported sale price needs contextual review.",
