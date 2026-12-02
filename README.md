@@ -202,6 +202,7 @@ The current backend provides the following API functionality under `/api/v1`.
 |---|---|---|
 | POST | `/auth/register` | Register a new user |
 | POST | `/auth/login` | Authenticate a user |
+| POST | `/auth/logout` | Revoke all current access tokens for the user |
 | GET | `/users/me` | Retrieve the authenticated user's profile |
 
 ### Fair-Price Information
@@ -217,14 +218,15 @@ The current backend provides the following API functionality under `/api/v1`.
 | POST | `/transactions` | Create a transaction |
 | GET | `/transactions` | Retrieve transaction records |
 | POST | `/transactions/{id}/confirm` | Confirm a transaction |
+| POST | `/maintenance/transactions/expire-pending` | Admin-triggered expiry of unanswered sales past 48 hours |
 
 ### Inventory Management
 
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/inventory/lots` | Retrieve inventory lots |
-| POST | Inventory declaration endpoint | Submit an inventory declaration |
-| POST | Stock movement endpoint | Record a stock movement |
+| POST | `/inventory/lots/{id}/declaration` | Submit an inventory declaration |
+| POST | `/inventory/lots/{id}/movements` | Record a stock release or loss |
 | GET | `/inventory/lots/{id}/history` | Retrieve and verify an inventory lot's audit history |
 
 ### Notifications
@@ -242,8 +244,10 @@ The current backend provides the following API functionality under `/api/v1`.
 | GET | `/moderation/radar` | Return explainable screening indicators for authorized reviewers |
 | POST / GET | `/moderation/cases` | Open disputed-transaction reviews and list moderator cases |
 | POST | `/moderation/cases/{id}/evidence` | Add text/reference evidence to an open case |
+| GET | `/moderation/cases/{id}/evidence-package` | Export evidence, appeal state, and audit-chain checksums for staff review |
 | POST | `/moderation/cases/{id}/decision` | Record a reasoned moderator decision |
 | POST | `/moderation/cases/{id}/appeal` | Submit a participant appeal |
+| POST | `/moderation/cases/{id}/appeal/decision` | Record the moderator's appeal decision |
 | POST | `/knowledge/documents` | Add a private source document draft |
 | POST | `/knowledge/documents/{id}/publish` | Admin review and publication for retrieval |
 | GET | `/assistant/answer` | Retrieve cited excerpts; optionally generate through configured local Ollama |
@@ -257,6 +261,8 @@ For complete request parameters, response schemas, and interactive testing, visi
 http://localhost:8000/api/docs
 
 The public dashboard summary is available at `GET /api/v1/public/market-summary`. Moderator Radar screening and dispute review endpoints are documented in the same OpenAPI reference. See [`backend/FRONTEND_INTEGRATION.md`](./backend/FRONTEND_INTEGRATION.md) for the current endpoint groups and workflow notes.
+
+The public dashboard suppresses groups with fewer than five confirmed sales or fewer than five distinct farmers, rounds average price to the nearest BDT 5, and reports count and quantity bands instead of exact totals. `GET /api/v1/health` is a liveness probe; `GET /api/v1/ready` verifies database connectivity.
 
 ---
 
