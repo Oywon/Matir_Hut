@@ -37,7 +37,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
 - Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
-- Expand metrics/tracing beyond request IDs, complete deployment hardening, define API versioning/deprecation policy, and add OpenAPI examples.
+- Expand metrics/tracing beyond request IDs, complete deployment hardening, define API versioning/deprecation policy, and add examples for the remaining OpenAPI request schemas.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
 ## Verification status
@@ -88,9 +88,9 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `58358b2` passed SQLite and PostgreSQL test jobs, the PostgreSQL migration downgrade/re-upgrade round trip, and the Docker image build.
 - GitHub Actions on `844ae48` passed SQLite, PostgreSQL (including the migration round trip), and the full Compose smoke test for PostgreSQL, API, and MCP.
 - GitHub Actions on `24251ac` passed SQLite, PostgreSQL with the new price-key migration round trip, and Compose smoke tests including non-root API runtime.
+- GitHub Actions on `4672880` passed SQLite, PostgreSQL with both new schema revisions, and the Compose smoke test.
 - `python -m pytest -q` after current code changes: 36 passed, 4 PostgreSQL-only skipped on local SQLite.
 - Local SQLite `upgrade head → downgrade base → upgrade head` migration round trip passed.
 - Local fresh-database migration round trip also passed after adding price-input uniqueness and moderation-case source revisions.
-- Fresh SQLite migration round trip passed after adding the unique fair-price input key revision.
 - Docker Compose was exercised by GitHub CI; it is not installed locally.
 - Production deployment has not been run or verified.
