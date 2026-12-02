@@ -666,6 +666,11 @@ def radar_flags(
             SaleTransaction.created_at >= now - timedelta(days=30),
         )
     ).all()
+    case_ids = dict(db.execute(
+        select(ModerationCase.transaction_id, ModerationCase.id).where(
+            ModerationCase.transaction_id.in_([sale.id for sale in recent])
+        )
+    ).all()) if recent else {}
     for sale in recent:
         config = db.scalar(
             select(ProductionCost).where(
@@ -682,6 +687,7 @@ def radar_flags(
                 "type": "price_outlier",
                 "entity_type": "transaction",
                 "entity_id": sale.id,
+                "moderation_case_id": case_ids.get(sale.id),
                 "explanation": "Reported price is below 50% or above 200% of the configured cost-plus-margin reference.",
                 "observed_price_per_kg": sale.price_per_kg,
                 "reference_price_per_kg": reference.quantize(Decimal("0.01")),
@@ -750,6 +756,7 @@ def radar_flags(
             "type": "declared_stock_past_release_date",
             "entity_type": "lot",
             "entity_id": lot.id,
+            "moderation_case_id": case_ids.get(lot.transaction_id),
             "remaining_quantity_kg": lot.remaining_quantity_kg,
             "expected_release_date": lot.expected_release_date,
             "explanation": "A declared release date has passed while the lot still has reported stock.",
@@ -768,6 +775,7 @@ def _case_payload(db: Session, case: ModerationCase) -> dict:
         "transaction_id": case.transaction_id,
         "title": case.title,
         "summary": case.summary,
+        "source": case.source,
         "status": case.status,
         "decision": case.decision,
         "decision_reason": case.decision_reason,
@@ -788,16 +796,19 @@ def open_case(payload: CaseCreate, db: Session = Depends(get_db),
     ).with_for_update())
     if transaction is None:
         raise HTTPException(status_code=404, detail="Transaction not found")
-    if transaction.status != "disputed":
-        raise HTTPException(status_code=409, detail="Only disputed transactions can be referred for moderation")
+    if payload.source == "dispute" and transaction.status != "disputed":
+        raise HTTPException(status_code=409, detail="Dispute cases require a disputed transaction")
+    if payload.source == "radar" and transaction.status not in {"pending", "confirmed", "disputed"}:
+        raise HTTPException(status_code=409, detail="Radar cases require a reviewable transaction")
     if db.scalar(select(ModerationCase).where(ModerationCase.transaction_id == transaction.id)):
         raise HTTPException(status_code=409, detail="A moderation case already exists for this transaction")
     case = ModerationCase(transaction_id=transaction.id, opened_by=user.id,
-                          title=payload.title.strip(), summary=payload.summary.strip(), status="open")
+                          title=payload.title.strip(), summary=payload.summary.strip(),
+                          source=payload.source, status="open")
     db.add(case)
     db.flush()
     record_event(db, entity_type="case", entity_id=case.id, actor_id=user.id,
-                 event_type="case_opened", payload={"transaction_id": transaction.id})
+                 event_type="case_opened", payload={"transaction_id": transaction.id, "source": case.source})
     for participant in (transaction.farmer_id, transaction.buyer_id):
         _notify(db, participant, "Moderation case opened", f"A review was opened for sale {transaction.id}.")
     db.commit()

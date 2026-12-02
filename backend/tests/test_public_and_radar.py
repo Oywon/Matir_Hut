@@ -75,6 +75,15 @@ def test_radar_requires_privileged_role_and_explains_flags(client):
     assert flag["entity_id"] == sale.json()["id"]
     assert flag["requires_human_review"] is True
     assert response.json()["automated_decision"] is False
+    opened = client.post("/api/v1/moderation/cases", headers=_auth(moderator), json={
+        "transaction_id": sale.json()["id"], "source": "radar",
+        "title": "Price review", "summary": "The reported sale price needs contextual review.",
+    })
+    assert opened.status_code == 201
+    assert opened.json()["source"] == "radar"
+    updated_flags = client.get("/api/v1/moderation/radar", headers=_auth(moderator)).json()["flags"]
+    linked_flag = next(item for item in updated_flags if item["entity_id"] == sale.json()["id"])
+    assert linked_flag["moderation_case_id"] == opened.json()["id"]
 
 
 def test_dispute_case_evidence_decision_and_appeal_lifecycle(client):

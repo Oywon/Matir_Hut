@@ -186,6 +186,7 @@ class MarketObservationCreate(BaseModel):
 
 class CaseCreate(BaseModel):
     transaction_id: str
+    source: Literal["dispute", "radar", "manual"] = "dispute"
     title: str = Field(min_length=3, max_length=160)
     summary: str = Field(min_length=10, max_length=4000)
 

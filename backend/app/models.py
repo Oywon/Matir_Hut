@@ -157,6 +157,7 @@ class ModerationCase(Base):
     opened_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
     title: Mapped[str] = mapped_column(String(160))
     summary: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(20), default="dispute")
     status: Mapped[str] = mapped_column(String(24), default="open", index=True)
     decision: Mapped[str | None] = mapped_column(String(32), nullable=True)
     decision_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

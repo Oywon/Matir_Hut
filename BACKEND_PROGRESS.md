@@ -33,7 +33,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 ## Current limitations and remaining work
 
 - Evidence packages currently support text/reference descriptions only; secure binary uploads, scanning, retention, and access controls remain unimplemented.
-- Radar now flags repeated identical sale terms between counterparties for contextual review; additional discrepancy/calibration rules, case-linked review outcomes, thresholds informed by validated data, and broader evaluation remain.
+- Radar now flags repeated identical sale terms and links transaction-level flags to moderator cases; additional discrepancy/calibration rules, validated thresholds, and broader evaluation remain.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
 - Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
@@ -55,6 +55,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `fd4d343` passed both database test jobs, the PostgreSQL migration downgrade/re-upgrade round trip, and the container build.
 - Added a PostgreSQL-only competing-confirmation test asserting one successful confirmation, one conflict, exactly one inventory lot, and a valid transaction audit chain.
 - Added admin-only price input upsert and append-only market observation APIs, with synthetic labeling by default, a database uniqueness constraint for crop/location keys, and hash-linked audit events.
+- Moderators can refer pending, confirmed, or disputed transactions from Radar into source-labeled cases; flags link back to existing cases.
 - Hardened the synthetic demo seeder to refuse non-development environments and generate a one-time random password unless a development-only `DEMO_PASSWORD` is supplied; existing demo account passwords are not reset.
 - Fixed registration duplicate checks to use the trimmed phone value that is persisted, with a regression test for whitespace variants that previously could surface as a database error.
 - Bounded login phone and password input lengths to reject oversized credentials before password hashing work; added request validation coverage.
@@ -88,6 +89,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `24251ac` passed SQLite, PostgreSQL with the new price-key migration round trip, and Compose smoke tests including non-root API runtime.
 - `python -m pytest -q` after current code changes: 36 passed, 4 PostgreSQL-only skipped on local SQLite.
 - Local SQLite `upgrade head → downgrade base → upgrade head` migration round trip passed.
+- Local fresh-database migration round trip also passed after adding price-input uniqueness and moderation-case source revisions.
 - Fresh SQLite migration round trip passed after adding the unique fair-price input key revision.
 - Docker Compose was exercised by GitHub CI; it is not installed locally.
 - Production deployment has not been run or verified.
