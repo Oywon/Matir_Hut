@@ -42,7 +42,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Verification status
 
-- `python -m pytest -q`: 29 passed, 3 PostgreSQL-only concurrency tests skipped on local SQLite.
+- `python -m pytest -q`: 31 passed, 3 PostgreSQL-only concurrency tests skipped on local SQLite.
 - `python -m pip check`: no broken requirements.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
@@ -59,6 +59,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added separate liveness and database-readiness endpoints; the API container health check now waits for a successful database query.
 - Extracted the 48-hour pending-sale expiry into a reusable service, exposed an admin-only trigger, and added an operator CLI command for scheduled execution.
 - Expiry maintenance regression test verifies role enforcement and an overdue transaction can be expired without a participant listing transactions.
+- RAG now verifies each published document's stored SHA-256 before retrieval and excludes content whose bytes no longer match its approved digest.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses. Docker is not installed locally, so Compose services were not started.

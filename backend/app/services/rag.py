@@ -1,5 +1,6 @@
 import math
 import re
+import hashlib
 from collections import Counter
 
 from sqlalchemy import select
@@ -28,6 +29,9 @@ def retrieve_public_evidence(db: Session, query: str, limit: int = 5) -> list[di
     ).all()
     passages: list[tuple[KnowledgeDocument, str, Counter[str]]] = []
     for document in documents:
+        actual_digest = hashlib.sha256(document.content.encode("utf-8")).hexdigest()
+        if actual_digest != document.content_sha256:
+            continue
         for passage in _SENTENCE_BREAK.split(document.content):
             passage = passage.strip()
             passage_tokens = Counter(_tokens(passage))
