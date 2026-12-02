@@ -61,4 +61,5 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses, but Docker is not installed in the local environment, so containers were not built or started.
+- Added a GitHub Actions container-build job so every backend change builds the Docker image remotely; await its first result before marking container build verified.
 - Production deployment has not been run or verified.

@@ -5,6 +5,13 @@ on:
   pull_request:
     paths: ["backend/**", ".github/workflows/backend.yml"]
 jobs:
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build --tag swachchhohat-backend:ci ./backend
+
   test:
     runs-on: ubuntu-latest
     strategy:
