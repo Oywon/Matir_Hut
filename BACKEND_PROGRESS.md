@@ -49,7 +49,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Radar now flags repeated identical sale terms, links transaction-level flags to moderator cases, and returns rule thresholds; additional discrepancy rules, validation, and broader evaluation remain.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
-- Phone verification and password recovery OTP are implemented through a signed SMS webhook adapter; live SMS-provider delivery remains pending. Email recovery and refresh tokens remain pending.
+- Phone verification, password recovery OTP, and rotating refresh sessions are implemented; live SMS-provider delivery remains pending. Email recovery is not implemented.
 - Expand metrics/tracing beyond request IDs, complete deployment hardening, and define API versioning/deprecation policy.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
