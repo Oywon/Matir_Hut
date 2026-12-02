@@ -37,7 +37,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
 - Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
-- Expand metrics/tracing beyond request IDs, complete deployment hardening, define API versioning/deprecation policy, and add examples for the remaining OpenAPI request schemas.
+- Expand metrics/tracing beyond request IDs, complete deployment hardening, and define API versioning/deprecation policy.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
 ## Verification status
@@ -79,6 +79,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Refreshed the root README endpoint table for logout, inventory, moderation evidence/appeal decisions, maintenance, readiness, and public aggregation privacy behavior.
 - Added transaction, confirmation/dispute, and inventory request examples to the frontend integration guide.
 - Added placeholder-only request examples to OpenAPI schemas and a regression test that the generated Swagger document includes them.
+- Added placeholder-only examples for price management, moderation, appeal, and knowledge-ingestion schemas; knowledge examples avoid asserting a fabricated source.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses. Docker is not installed locally, so Compose services were not started.

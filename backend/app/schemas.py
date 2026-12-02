@@ -157,6 +157,17 @@ class PriceInputUpsert(BaseModel):
     source_label: str = Field(min_length=3, max_length=160)
     simulated: bool = True
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "crop": "onion",
+        "district": "Faridpur",
+        "upazila": "Sadar",
+        "cost_per_kg": "40.00",
+        "margin_rate": "0.1000",
+        "range_rate": "0.0500",
+        "source_label": "<source label>",
+        "simulated": True,
+    }]})
+
     @field_validator("crop", "district", "upazila", "source_label")
     @classmethod
     def strip_price_input_text(cls, value: str) -> str:
@@ -190,6 +201,16 @@ class MarketObservationCreate(BaseModel):
     source_label: str = Field(min_length=3, max_length=160)
     simulated: bool = True
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "crop": "onion",
+        "district": "Faridpur",
+        "upazila": "Sadar",
+        "market": "<market name>",
+        "price_per_kg": "45.00",
+        "source_label": "<source label>",
+        "simulated": True,
+    }]})
+
     @field_validator("crop", "district", "upazila", "market", "source_label")
     @classmethod
     def strip_market_input_text(cls, value: str) -> str:
@@ -219,24 +240,50 @@ class CaseCreate(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     summary: str = Field(min_length=10, max_length=4000)
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "transaction_id": "<transaction-id>",
+        "source": "radar",
+        "title": "Price anomaly review",
+        "summary": "Review the reported transaction price in its market context.",
+    }]})
+
 
 class EvidenceCreate(BaseModel):
     evidence_type: Literal["text", "reference"] = "text"
     description: str = Field(min_length=3, max_length=4000)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "evidence_type": "reference",
+        "description": "Receipt reference: <document reference>",
+    }]})
 
 
 class CaseDecision(BaseModel):
     decision: Literal["upheld", "dismissed", "needs_more_information"]
     reason: str = Field(min_length=10, max_length=4000)
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "decision": "needs_more_information",
+        "reason": "Please add a source document for the reported quantity.",
+    }]})
+
 
 class AppealCreate(BaseModel):
     reason: str = Field(min_length=10, max_length=4000)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "reason": "I request a second review because the submitted receipt was not considered.",
+    }]})
 
 
 class AppealDecision(BaseModel):
     upheld: bool
     reason: str = Field(min_length=10, max_length=4000)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "upheld": True,
+        "reason": "The appeal evidence supports reconsidering the original decision.",
+    }]})
 
 
 class KnowledgeDocumentCreate(BaseModel):
@@ -246,6 +293,15 @@ class KnowledgeDocumentCreate(BaseModel):
     source_label: str = Field(min_length=3, max_length=240)
     source_uri: str | None = Field(default=None, max_length=1000)
     synthetic: bool = False
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "title": "<document title>",
+        "language": "en",
+        "content": "<verified source excerpt; provide the exact source text>",
+        "source_label": "<publisher or source name>",
+        "source_uri": "https://source.invalid/replace-with-verified-url",
+        "synthetic": True,
+    }]})
 
     @field_validator("source_uri")
     @classmethod

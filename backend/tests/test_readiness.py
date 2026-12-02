@@ -16,3 +16,5 @@ def test_openapi_includes_frontend_request_examples(client):
     schemas = response.json()["components"]["schemas"]
     assert schemas["SaleCreate"]["examples"][0]["quantity_kg"] == "120.500"
     assert schemas["ConfirmationRequest"]["examples"][1]["confirm"] is False
+    assert schemas["CaseCreate"]["examples"][0]["source"] == "radar"
+    assert schemas["KnowledgeDocumentCreate"]["examples"][0]["synthetic"] is True
