@@ -93,6 +93,7 @@ def test_radar_requires_privileged_role_and_explains_flags(client):
     flag = response.json()["flags"][0]
     assert flag["entity_id"] == sale.json()["id"]
     assert flag["requires_human_review"] is True
+    assert flag["threshold"] == {"lower_ratio_exclusive": 0.5, "upper_ratio_exclusive": 2.0}
     assert response.json()["automated_decision"] is False
     opened = client.post("/api/v1/moderation/cases", headers=_auth(moderator), json={
         "transaction_id": sale.json()["id"], "source": "radar",
@@ -225,6 +226,9 @@ def test_radar_flags_transaction_bursts_and_overdue_declared_stock(client):
     assert "high_transaction_velocity" in flag_types
     assert "repeated_sale_terms" in flag_types
     assert "declared_stock_past_release_date" in flag_types
+    velocity_flag = next(flag for flag in response.json()["flags"]
+                         if flag["type"] == "high_transaction_velocity")
+    assert velocity_flag["threshold_exclusive"] == 5
 
 
 def test_retrieval_only_answers_cite_published_source_passages(client, monkeypatch):

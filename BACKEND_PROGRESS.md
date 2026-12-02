@@ -33,7 +33,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 ## Current limitations and remaining work
 
 - Evidence packages currently support text/reference descriptions only; secure binary uploads, scanning, retention, and access controls remain unimplemented.
-- Radar now flags repeated identical sale terms and links transaction-level flags to moderator cases; additional discrepancy/calibration rules, validated thresholds, and broader evaluation remain.
+- Radar now flags repeated identical sale terms, links transaction-level flags to moderator cases, and returns rule thresholds; additional discrepancy rules, validation, and broader evaluation remain.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
 - Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.

@@ -59,6 +59,11 @@ from app.services.workflows import expire_pending_transactions
 
 router = APIRouter()
 
+PRICE_OUTLIER_LOW_RATIO = Decimal("0.5")
+PRICE_OUTLIER_HIGH_RATIO = Decimal("2")
+FARMER_VELOCITY_LIMIT = 5
+REPEATED_TERMS_LIMIT = 3
+
 
 def _notify(db: Session, user_id: str, title: str, message: str) -> None:
     db.add(Notification(user_id=user_id, title=title, message=message))
@@ -688,7 +693,8 @@ def radar_flags(
         if config is None:
             continue
         reference = config.cost_per_kg * (Decimal("1") + config.margin_rate)
-        if sale.price_per_kg < reference * Decimal("0.5") or sale.price_per_kg > reference * Decimal("2"):
+        if (sale.price_per_kg < reference * PRICE_OUTLIER_LOW_RATIO
+                or sale.price_per_kg > reference * PRICE_OUTLIER_HIGH_RATIO):
             flags.append({
                 "type": "price_outlier",
                 "entity_type": "transaction",
@@ -698,6 +704,10 @@ def radar_flags(
                 "observed_price_per_kg": sale.price_per_kg,
                 "reference_price_per_kg": reference.quantize(Decimal("0.01")),
                 "simulated_reference": config.simulated,
+                "threshold": {
+                    "lower_ratio_exclusive": float(PRICE_OUTLIER_LOW_RATIO),
+                    "upper_ratio_exclusive": float(PRICE_OUTLIER_HIGH_RATIO),
+                },
                 "requires_human_review": True,
             })
 
@@ -705,7 +715,7 @@ def radar_flags(
         select(SaleTransaction.farmer_id, func.count(SaleTransaction.id))
         .where(SaleTransaction.created_at >= now - timedelta(hours=24))
         .group_by(SaleTransaction.farmer_id)
-        .having(func.count(SaleTransaction.id) > 5)
+        .having(func.count(SaleTransaction.id) > FARMER_VELOCITY_LIMIT)
     ).all()
     for farmer_id, count in velocity:
         flags.append({
@@ -713,6 +723,7 @@ def radar_flags(
             "entity_type": "user",
             "entity_id": farmer_id,
             "transaction_count_24h": count,
+            "threshold_exclusive": FARMER_VELOCITY_LIMIT,
             "explanation": "More than five sale records were submitted by this farmer in a rolling 24-hour period.",
             "requires_human_review": True,
         })
@@ -734,7 +745,7 @@ def radar_flags(
             SaleTransaction.quantity_kg,
             SaleTransaction.price_per_kg,
         )
-        .having(func.count(SaleTransaction.id) > 3)
+        .having(func.count(SaleTransaction.id) > REPEATED_TERMS_LIMIT)
     ).all()
     for farmer_id, buyer_id, crop, quantity, price, count in repeated_terms:
         flags.append({
@@ -746,6 +757,7 @@ def radar_flags(
             "quantity_kg": quantity,
             "price_per_kg": price,
             "transaction_count_24h": count,
+            "threshold_exclusive": REPEATED_TERMS_LIMIT,
             "explanation": "More than three sales between this farmer and buyer share the same crop, quantity, and price in 24 hours; repeated terms can be legitimate and require contextual review.",
             "requires_human_review": True,
         })
