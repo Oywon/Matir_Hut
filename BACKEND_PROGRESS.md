@@ -37,7 +37,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
 - Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
-- Verify migration downgrade behavior on PostgreSQL. Local SQLite round-trip migration verification passes; PostgreSQL CI currently verifies forward migrations only.
+- Verify the PostgreSQL CI migration downgrade/re-upgrade step. Local SQLite round-trip migration verification passes.
 - Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
@@ -64,4 +64,5 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `1a57745` passed both SQLite and PostgreSQL test jobs and the Docker image build, including all three PostgreSQL-only concurrency tests.
 - Alembic `upgrade head`, `downgrade base`, `upgrade head` round trip passed on a scratch SQLite database.
 - GitHub Actions on `f09516e` passed both SQLite and PostgreSQL test jobs and the Docker image build after the database readiness probe was added.
+- Added a PostgreSQL CI `upgrade head → downgrade base → upgrade head` migration round trip; its first run is pending.
 - Production deployment has not been run or verified.

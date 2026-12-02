@@ -50,4 +50,9 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt
       - run: alembic upgrade head
+      - name: Verify PostgreSQL migration downgrade and re-upgrade
+        if: matrix.database == 'postgres'
+        run: |
+          alembic downgrade base
+          alembic upgrade head
       - run: pytest -q
