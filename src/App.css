@@ -318,3 +318,12 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .confirm-actions .button { flex: 1; }
   .compact-form .form-row, .form-row { gap: 8px; }
 }
+
+.staff-workspace { display:grid; gap:20px; margin:24px 0; }
+.dashboard-main > .workspace-grid { margin-top:20px; }
+.review-item { padding:16px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.review-item small { display:block; margin:8px 0; color:var(--muted); }
+.evidence-output { white-space:pre-wrap; overflow-wrap:anywhere; max-height:480px; overflow:auto; background:var(--green-50); padding:16px; border-radius:12px; font-size:12px; }
+.staff-workspace .content-card h2 { color:var(--brand-forest); }
+.staff-workspace .content-card { min-width:0; }
+.auth-switch button { margin:4px; }
