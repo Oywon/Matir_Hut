@@ -64,4 +64,8 @@ def test_private_evidence_upload_and_download_are_participant_scoped(client, mon
     invalid = client.post(f"/api/v1/moderation/cases/{case['id']}/evidence-files",
         headers=_headers(farmer), files={"file": ("fake.pdf", b"not a pdf", "application/pdf")})
     assert invalid.status_code == 415
+    oversized_payload = b"%PDF-" + (b"0" * (api.MAX_CASE_EVIDENCE_BYTES - 3))
+    oversized = client.post(f"/api/v1/moderation/cases/{case['id']}/evidence-files",
+        headers=_headers(farmer), files={"file": ("large.pdf", oversized_payload, "application/pdf")})
+    assert oversized.status_code == 413
 

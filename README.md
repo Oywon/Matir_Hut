@@ -165,8 +165,13 @@ Before deploying, configure these Vercel project environment variables for **Pro
 - `DATABASE_URL` set to a persistent managed PostgreSQL URL. SQLite is rejected in production because Vercel function storage is ephemeral.
 - `SECRET_KEY` set to a unique random value of at least 32 characters. Do not commit it or share it in chat.
 - `CORS_ORIGINS` set to the frontend origin(s) only if cross-origin browser access is needed; same-origin `/api` routing does not require CORS.
+- `SMS_WEBHOOK_URL` and `SMS_WEBHOOK_SECRET` for production phone verification and password recovery. The URL must use HTTPS and the secret must be at least 32 characters.
+- `EVIDENCE_S3_BUCKET`, `EVIDENCE_S3_REGION`, and deployment-managed S3 credentials (or a supported workload identity) for moderation file evidence. Keep the bucket private.
+- Optional `DB_POOL_SIZE` and `DB_MAX_OVERFLOW` to tune the small PostgreSQL connection pool; defaults are 2 and 0.
 
 The backend accepts `postgres://` and `postgresql://` provider URLs and routes them through the installed Psycopg 3 SQLAlchemy driver.
+
+Apply migrations from a trusted deployment job with the production `DATABASE_URL` before shifting traffic, for example `cd backend && alembic upgrade head`. The Docker Compose entrypoint also migrates before starting the API; Vercel's FastAPI service is deployed as a Function and should use a separate migration step.
 
 The Vercel project `oywons-projects/swachchhohat` is linked to this local checkout. Production deployment is pending a persistent `DATABASE_URL`; the local Vercel build has not completed on Windows because the CLI could not create package symlinks. No production deployment has been verified.
 

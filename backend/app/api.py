@@ -86,7 +86,7 @@ PRICE_OUTLIER_LOW_RATIO = Decimal("0.5")
 PRICE_OUTLIER_HIGH_RATIO = Decimal("2")
 FARMER_VELOCITY_LIMIT = 5
 REPEATED_TERMS_LIMIT = 3
-MAX_CASE_EVIDENCE_BYTES = 10 * 1024 * 1024
+MAX_CASE_EVIDENCE_BYTES = 4 * 1024 * 1024
 REFRESH_TOKEN_TTL_DAYS = 30
 REFRESH_FAMILY_TTL_DAYS = 90
 _EVIDENCE_FILE_SIGNATURES = {
@@ -1335,7 +1335,7 @@ async def upload_case_evidence_file(
         raise HTTPException(status_code=415, detail="Evidence files must be PDF, JPEG, or PNG")
     content = await file.read(MAX_CASE_EVIDENCE_BYTES + 1)
     if len(content) > MAX_CASE_EVIDENCE_BYTES:
-        raise HTTPException(status_code=413, detail="Evidence files are limited to 10 MiB")
+        raise HTTPException(status_code=413, detail="Evidence files are limited to 4 MiB")
     if not content.startswith(signature):
         raise HTTPException(status_code=415, detail="File content does not match its declared media type")
 
