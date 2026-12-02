@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: swachchhohat
+      POSTGRES_USER: swachchhohat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your shell}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swachchhohat"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    build: .
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql://swachchhohat:${POSTGRES_PASSWORD}@db:5432/swachchhohat
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-2}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-20}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+      EVIDENCE_S3_BUCKET: ${EVIDENCE_S3_BUCKET:-}
+      EVIDENCE_S3_ENDPOINT_URL: ${EVIDENCE_S3_ENDPOINT_URL:-}
+      EVIDENCE_S3_REGION: ${EVIDENCE_S3_REGION:-us-east-1}
+      EVIDENCE_S3_ACCESS_KEY_ID: ${EVIDENCE_S3_ACCESS_KEY_ID:-}
+      EVIDENCE_S3_SECRET_ACCESS_KEY: ${EVIDENCE_S3_SECRET_ACCESS_KEY:-}
+      SMS_WEBHOOK_URL: ${SMS_WEBHOOK_URL:-}
+      SMS_WEBHOOK_SECRET: ${SMS_WEBHOOK_SECRET:-}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      db:
+        condition: service_healthy
+  mcp:
+    build: .
+    command: ["python", "-m", "app.mcp_server"]
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql://swachchhohat:${POSTGRES_PASSWORD}@db:5432/swachchhohat
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-2}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell}
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8766
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost:8766,127.0.0.1:8766,mcp:8766}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - "8766:8766"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  postgres_data:

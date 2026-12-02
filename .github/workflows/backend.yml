@@ -1,0 +1,76 @@
+name: Backend
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+jobs:
+  compose-smoke:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-only-compose-password
+      SECRET_KEY: ci-only-compose-signing-key-not-for-production-123
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start PostgreSQL, API, and MCP services
+        run: docker compose -f backend/docker-compose.yml up --build --wait -d
+      - name: Smoke-check API readiness and OpenAPI
+        run: >-
+          python -c "import urllib.request;
+          [urllib.request.urlopen(url, timeout=10).read() for url in (
+          'http://127.0.0.1:8000/api/v1/health',
+          'http://127.0.0.1:8000/api/v1/ready',
+          'http://127.0.0.1:8000/api/openapi.json')]"
+      - name: Confirm MCP service is listening
+        run: >-
+          python -c "import socket; socket.create_connection(('127.0.0.1', 8766), timeout=10).close()"
+      - name: Verify API container is non-root
+        run: test "$(docker compose -f backend/docker-compose.yml exec -T api id -u)" != "0"
+      - name: Stop disposable Compose stack
+        if: always()
+        run: docker compose -f backend/docker-compose.yml down --volumes --remove-orphans
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: sqlite
+            database_url: sqlite:///./ci.db
+          - database: postgres
+            database_url: postgresql+psycopg://postgres:postgres@localhost:5432/swachchhohat
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: swachchhohat
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d swachchhohat"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ matrix.database_url }}
+      TEST_DATABASE_URL: ${{ matrix.database_url }}
+      SECRET_KEY: ci-only-signing-key-not-for-production-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: alembic upgrade head
+      - name: Verify PostgreSQL migration downgrade and re-upgrade
+        if: matrix.database == 'postgres'
+        run: |
+          alembic downgrade base
+          alembic upgrade head
+      - run: pytest -q

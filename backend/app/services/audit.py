@@ -1,9 +1,9 @@
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models import AuditEvent
@@ -43,6 +43,43 @@ def record_event(
     event_type: str,
     payload: dict[str, Any],
 ) -> AuditEvent:
+    # Serialize writers on the owning row before reading the chain head. The
+    # transaction/lot is always created before its first event. SQLite obtains
+    # a database write lock when the owning row is updated; PostgreSQL uses a
+    # row lock. Keeping this lock until commit prevents two requests from
+    # extending the same chain from the same head.
+    from app.models import (
+        InventoryLot,
+        KnowledgeDocument,
+        MarketObservation,
+        ModerationCase,
+        ProductionCost,
+        SaleTransaction,
+        User,
+    )
+
+    owner_models = {
+        "transaction": SaleTransaction,
+        "lot": InventoryLot,
+        "user": User,
+        "case": ModerationCase,
+        "knowledge_document": KnowledgeDocument,
+        "production_cost": ProductionCost,
+        "market_observation": MarketObservation,
+    }
+    owner_model = owner_models.get(entity_type)
+    if owner_model is not None:
+        # A no-op UPDATE acquires a write lock on SQLite too; on PostgreSQL it
+        # serializes writers for this entity until the enclosing transaction
+        # commits.
+        db.execute(
+            update(owner_model)
+            .where(owner_model.id == entity_id)
+            .values(id=owner_model.id)
+        )
+    # SessionLocal disables autoflush; persist earlier events in this transaction
+    # before selecting the chain head.
+    db.flush()
     previous = db.scalar(
         select(AuditEvent)
         .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
@@ -50,7 +87,12 @@ def record_event(
         .limit(1)
     )
     previous_hash = previous.event_hash if previous else ""
-    occurred_at = datetime.now(timezone.utc).isoformat()
+    occurred_at_dt = datetime.now(timezone.utc)
+    if previous is not None:
+        previous_dt = datetime.fromisoformat(previous.occurred_at)
+        if occurred_at_dt <= previous_dt:
+            occurred_at_dt = previous_dt + timedelta(microseconds=1)
+    occurred_at = occurred_at_dt.isoformat(timespec="microseconds")
     payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     digest = hashlib.sha256(
         _canonical_event(
