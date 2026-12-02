@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.db import SessionLocal, engine
-from app.models import AuditEvent, InventoryLot, Notification, SaleTransaction, User
+from app.models import AuditEvent, InventoryLot, Notification, RefreshSession, SaleTransaction, User
 from app.security import hash_password
 from app.services.audit import record_event, verify_entity_chain
 from app.services.workflows import expire_pending_transactions
@@ -57,6 +57,30 @@ def test_concurrent_audit_appends_serialize_on_entity_row(client):
         )).all()
         assert len(events) == 2
         assert verify_entity_chain(db, "user", user_id)
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="requires PostgreSQL row-lock semantics")
+def test_concurrent_refresh_rotation_allows_one_use_and_revokes_on_replay(client):
+    account = _register(client, "Refresh concurrency", "+8801700000311", "farmer")
+    barrier = Barrier(2)
+
+    def rotate():
+        barrier.wait(timeout=10)
+        return client.post("/api/v1/auth/refresh", json={"refresh_token": account["refresh_token"]})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _index: rotate(), (1, 2)))
+    assert sorted(response.status_code for response in responses) == [200, 401]
+    successful = next(response for response in responses if response.status_code == 200).json()
+    assert client.get("/api/v1/users/me", headers={
+        "Authorization": f"Bearer {successful['access_token']}",
+    }).status_code == 401
+    with SessionLocal() as db:
+        sessions = db.query(RefreshSession).all()
+        user = db.scalar(select(User).where(User.phone == "+8801700000311"))
+        assert len(sessions) == 2
+        assert all(session.revoked_at is not None for session in sessions)
+        assert user.token_version == 1
 
 
 @pytest.mark.skipif(engine.dialect.name != "postgresql", reason="requires PostgreSQL row-lock semantics")
