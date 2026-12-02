@@ -174,13 +174,7 @@ The Vercel project `oywons-projects/swachchhohat` is linked to this local checko
 
 ## Development Accounts
 
-The database seed script creates the following development-only accounts.
-
-All seeded accounts use the same password:
-
-```text
-DemoOnly!234
-```
+The database seed script creates the following development-only accounts. On the first seed run, it generates a random shared password and prints it once. To choose a local password explicitly, set `DEMO_PASSWORD` in the development shell before running the seeder. Existing demo account passwords are not reset by later seed runs.
 
 | Role | Phone Number |
 |---|---|
@@ -190,7 +184,7 @@ DemoOnly!234
 | Authority | +8801700000004 |
 | Administrator | +8801700000005 |
 
-**Important:** These credentials are intended exclusively for local development and demonstration. Never use them in a production environment.
+**Important:** The seeder refuses to run unless `APP_ENV=development`. These accounts are intended exclusively for local development and demonstration. Never reuse their credentials in a deployed environment.
 
 Phone number and OTP verification are not currently implemented.
 
