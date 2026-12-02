@@ -77,6 +77,9 @@ def record_event(
             .where(owner_model.id == entity_id)
             .values(id=owner_model.id)
         )
+    # SessionLocal disables autoflush; persist earlier events in this transaction
+    # before selecting the chain head.
+    db.flush()
     previous = db.scalar(
         select(AuditEvent)
         .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
@@ -89,7 +92,7 @@ def record_event(
         previous_dt = datetime.fromisoformat(previous.occurred_at)
         if occurred_at_dt <= previous_dt:
             occurred_at_dt = previous_dt + timedelta(microseconds=1)
-    occurred_at = occurred_at_dt.isoformat()
+    occurred_at = occurred_at_dt.isoformat(timespec="microseconds")
     payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     digest = hashlib.sha256(
         _canonical_event(
