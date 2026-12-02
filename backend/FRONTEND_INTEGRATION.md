@@ -20,6 +20,7 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 - `GET /public/market-summary?district=...&crop=onion`
 - `GET /moderation/radar` (moderator, authority, or admin)
 - `POST /moderation/cases`, `GET /moderation/cases`, `POST /moderation/cases/{id}/evidence`, `POST /moderation/cases/{id}/decision`
+- `GET /moderation/cases/{id}/evidence-package` (moderator/admin review bundle with evidence and audit-chain verification)
 - `POST /moderation/cases/{id}/appeal`, `POST /moderation/cases/{id}/appeal/decision`
 - `POST /knowledge/documents`, `POST /knowledge/documents/{id}/publish` (admin verifies/publishes source-linked material)
 - `GET /assistant/answer?question=...&top_k=5` (retrieval-only, exact source excerpts)

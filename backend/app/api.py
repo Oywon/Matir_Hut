@@ -1,6 +1,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 import hashlib
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import delete, func, select, update
@@ -648,6 +649,70 @@ def list_cases(db: Session = Depends(get_db),
                _user: User = Depends(require_roles("moderator", "admin"))):
     cases = db.scalars(select(ModerationCase).order_by(ModerationCase.created_at.desc())).all()
     return [_case_payload(db, case) for case in cases]
+
+
+@router.get("/moderation/cases/{case_id}/evidence-package")
+def case_evidence_package(
+    case_id: str,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("moderator", "admin")),
+):
+    """Return a review bundle with source evidence and verifiable audit history."""
+    case = db.get(ModerationCase, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    transaction = db.get(SaleTransaction, case.transaction_id)
+    evidence = db.scalars(
+        select(CaseEvidence).where(CaseEvidence.case_id == case.id)
+        .order_by(CaseEvidence.created_at, CaseEvidence.id)
+    ).all()
+    appeal = db.scalar(select(CaseAppeal).where(CaseAppeal.case_id == case.id))
+
+    def events_for(entity_type: str, entity_id: str) -> list[dict]:
+        from app.models import AuditEvent
+
+        return [
+            {
+                "id": event.id,
+                "actor_id": event.actor_id,
+                "event_type": event.event_type,
+                "occurred_at": event.occurred_at,
+                "payload": json.loads(event.payload_json),
+                "previous_hash": event.previous_hash,
+                "event_hash": event.event_hash,
+            }
+            for event in db.scalars(
+                select(AuditEvent)
+                .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
+                .order_by(AuditEvent.occurred_at, AuditEvent.id)
+            ).all()
+        ]
+
+    return {
+        "package_version": 1,
+        "case": _case_payload(db, case),
+        "transaction": {
+            "id": transaction.id,
+            "farmer_id": transaction.farmer_id,
+            "buyer_id": transaction.buyer_id,
+            "crop": transaction.crop,
+            "quantity_kg": transaction.quantity_kg,
+            "price_per_kg": transaction.price_per_kg,
+            "district": transaction.district,
+            "upazila": transaction.upazila,
+            "sale_date": transaction.sale_date,
+            "status": transaction.status,
+            "created_at": transaction.created_at,
+        },
+        "evidence": evidence,
+        "appeal": appeal,
+        "audit": {
+            "case_events": events_for("case", case.id),
+            "case_chain_valid": verify_entity_chain(db, "case", case.id),
+            "transaction_events": events_for("transaction", transaction.id),
+            "transaction_chain_valid": verify_entity_chain(db, "transaction", transaction.id),
+        },
+    }
 
 
 @router.post("/moderation/cases/{case_id}/evidence", status_code=status.HTTP_201_CREATED)
