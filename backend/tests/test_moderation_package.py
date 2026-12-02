@@ -1,9 +1,10 @@
 from datetime import date
 import hashlib
 import json
+from sqlalchemy import select
 
 from app.core.db import SessionLocal
-from app.models import User
+from app.models import AuditEvent, User
 from app.security import hash_password
 
 
@@ -35,7 +36,6 @@ def test_evidence_package_is_staff_only_and_includes_audit_verification(client):
                          password_hash=hash_password("ModerationTest!123"))
         db.add(moderator)
         db.commit()
-        moderator_id = moderator.id
     login = client.post("/api/v1/auth/login", json={
         "phone": "+8801700000913", "password": "ModerationTest!123",
     })
@@ -63,3 +63,15 @@ def test_evidence_package_is_staff_only_and_includes_audit_verification(client):
     checksum = body.pop("package_sha256")
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     assert hashlib.sha256(canonical.encode("utf-8")).hexdigest() == checksum
+
+    with SessionLocal() as db:
+        event = db.scalar(select(AuditEvent).where(
+            AuditEvent.entity_type == "case", AuditEvent.entity_id == case.json()["id"],
+        ))
+        event.payload_json = "{malformed"
+        db.commit()
+    tampered = client.get(path, headers=staff_headers)
+    assert tampered.status_code == 200
+    tampered_body = tampered.json()
+    assert tampered_body["audit"]["case_chain_valid"] is False
+    assert tampered_body["audit"]["case_events"][0]["payload_valid_json"] is False

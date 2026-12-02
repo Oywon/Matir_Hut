@@ -711,22 +711,29 @@ def case_evidence_package(
     def events_for(entity_type: str, entity_id: str) -> list[dict]:
         from app.models import AuditEvent
 
-        return [
-            {
+        serialized = []
+        for event in db.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
+            .order_by(AuditEvent.occurred_at, AuditEvent.id)
+        ).all():
+            try:
+                payload = json.loads(event.payload_json)
+                payload_valid = True
+            except json.JSONDecodeError:
+                payload = {"unparsed_payload_json": event.payload_json}
+                payload_valid = False
+            serialized.append({
                 "id": event.id,
                 "actor_id": event.actor_id,
                 "event_type": event.event_type,
                 "occurred_at": event.occurred_at,
-                "payload": json.loads(event.payload_json),
+                "payload": payload,
+                "payload_valid_json": payload_valid,
                 "previous_hash": event.previous_hash,
                 "event_hash": event.event_hash,
-            }
-            for event in db.scalars(
-                select(AuditEvent)
-                .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
-                .order_by(AuditEvent.occurred_at, AuditEvent.id)
-            ).all()
-        ]
+            })
+        return serialized
 
     package = {
         "package_version": 1,
