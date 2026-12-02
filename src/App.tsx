@@ -266,12 +266,28 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const isRegister = mode === 'register'
+  const [verifyPhone,setVerifyPhone] = useState('')
+  const [recovery,setRecovery] = useState(false)
+  const [otpMessage,setOtpMessage] = useState('')
+  async function otpSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    try {
+      await api(recovery ? '/auth/password-reset/confirm' : '/auth/phone-verification/confirm',{method:'POST',body:JSON.stringify(values)})
+      setVerifyPhone('');setRecovery(false);setOtpMessage('Completed. Please sign in.');navigate('/login')
+    } catch(e) {setOtpMessage(String(e))}
+  }
+  async function requestCode(phone:string) {
+    try {await api(recovery ? '/auth/password-reset/request' : '/auth/phone-verification/request',{method:'POST',body:JSON.stringify({phone})});setOtpMessage('If eligible, a code will be sent.')} catch(e){setOtpMessage(String(e))}
+  }
   const mutation = useMutation({
-    mutationFn: (values: Record<string, string>) => api<{ access_token: string; user: User }>(`/auth/${mode === 'login' ? 'login' : 'register'}`, {
+    mutationFn: (values: Record<string, string>) => api<{ access_token?: string; user?: User; verification_required?: boolean; phone?: string }>(`/auth/${mode === 'login' ? 'login' : 'register'}`, {
       method: 'POST',
       body: JSON.stringify(values),
     }),
     onSuccess: (result) => {
+      if (result.verification_required) {setVerifyPhone(result.phone || '');return}
+      if (!result.access_token) {setError('No access token returned');return}
       sessionStorage.setItem('access_token', result.access_token)
       setError('')
       navigate('/app')
@@ -291,16 +307,18 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         <span className="eyebrow plain">{isRegister ? 'নতুন অ্যাকাউন্ট' : 'আপনার অ্যাকাউন্ট'}</span>
         <h1>{isRegister ? 'স্বচ্ছহাটে যোগ দিন' : 'আবার স্বাগতম'}</h1>
         <p>{isRegister ? 'কৃষক বা ক্রেতা হিসেবে নিবন্ধন করুন।' : 'আপনার ফোন নম্বর ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।'}</p>
-        <form className="form-stack" onSubmit={submit}>
+        {verifyPhone || recovery ? <form className="form-stack" onSubmit={otpSubmit}><label>Phone<input name="phone" value={verifyPhone} onChange={e=>setVerifyPhone(e.target.value)} required /></label><button type="button" className="button button-outline" disabled={!verifyPhone} onClick={()=>void requestCode(verifyPhone)}>Request code</button><label>OTP<input name="code" pattern="[0-9]{6}" required autoComplete="one-time-code"/></label>{recovery&&<label>New password<input name="new_password" type="password" minLength={10} required/></label>}<button className="button button-primary">Confirm</button><button type="button" className="button button-outline" onClick={()=>{setVerifyPhone("");setRecovery(false)}}>Back</button></form> : <form className="form-stack" onSubmit={submit}>
           {isRegister && <label>নাম<input name="name" required minLength={2} maxLength={120} placeholder="আপনার নাম" /></label>}
           <label>মোবাইল নম্বর<input name="phone" required minLength={7} maxLength={32} placeholder="+8801XXXXXXXXX" autoComplete="tel" /></label>
           <label>পাসওয়ার্ড<input name="password" type="password" required minLength={isRegister ? 10 : 1} maxLength={128} placeholder={isRegister ? 'কমপক্ষে ১০ অক্ষর' : 'আপনার পাসওয়ার্ড'} autoComplete={isRegister ? 'new-password' : 'current-password'} /></label>
           {isRegister && <label>আপনার পরিচয়<select name="role" required defaultValue="farmer"><option value="farmer">কৃষক</option><option value="buyer">ক্রেতা / ব্যবসায়ী</option></select></label>}
           {error && <div className="form-error" role="alert">{error}</div>}
           <button className="button button-primary button-full" disabled={mutation.isPending}>{mutation.isPending ? 'অপেক্ষা করুন…' : isRegister ? 'অ্যাকাউন্ট তৈরি করুন' : 'লগইন করুন'} <ArrowRight size={16} /></button>
-        </form>
+        </form>}
+        {otpMessage&&<p role="status">{otpMessage}</p>}
+        {!isRegister&&!recovery&&!verifyPhone&&<div className="auth-switch"><button className="button button-outline button-small" onClick={()=>setRecovery(true)}>Forgot password?</button><button className="button button-outline button-small" onClick={()=>setVerifyPhone("+880")}>Verify phone</button></div>}
         <div className="auth-switch">{isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে?' : 'নতুন এখানে?'} <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'লগইন করুন' : 'অ্যাকাউন্ট খুলুন'}</Link></div>
-        <div className="auth-disclaimer"><ShieldCheck size={15} /> ডেভেলপমেন্ট OTP/ফোন যাচাই এখনো সংযুক্ত নয়।</div>
+        <div className="auth-disclaimer"><ShieldCheck size={15} /> Production phone verification requires configured SMS delivery.</div>
       </div>
     </div>
   )
