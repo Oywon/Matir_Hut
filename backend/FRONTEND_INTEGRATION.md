@@ -67,7 +67,7 @@ Account recovery uses `POST /auth/password-reset/request` with `{ "phone": "+880
 
 ## Data and errors
 
-Seeded prices and demo accounts are synthetic and for local development only. Price guidance is cost-plus-margin arithmetic, not an official or validated forecast. Public aggregates suppress groups below five distinct confirmed transactions and farmers, report transaction-count and quantity bands, and round average prices to the nearest BDT 5. Radar outputs are screening flags and never automatic findings.
+Seeded prices and demo accounts are synthetic and for local development only. Price guidance is cost-plus-margin arithmetic, not an official or validated forecast. Public aggregates suppress groups below five distinct farmers; each farmer contributes only their earliest confirmed sale per upazila and at most 1,000 kg. The average is equally weighted by farmer and rounded to the nearest BDT 5; count and quantity are bands, not exact totals. The response identifies this contribution method. Radar outputs are screening flags and never automatic findings.
 
 Expect standard HTTP errors: 401 for missing/invalid auth or incorrect credentials, 403 for role/ownership violations, 404 for missing records/configuration, 409 for conflicting state transitions, 422 for invalid input or insufficient stock, and 429 when login attempts exceed the configured rolling limits. A 429 login response includes `Retry-After`. Render `detail` as a user-facing error; do not rely on its exact prose.
 

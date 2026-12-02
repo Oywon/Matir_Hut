@@ -86,6 +86,7 @@ PRICE_OUTLIER_LOW_RATIO = Decimal("0.5")
 PRICE_OUTLIER_HIGH_RATIO = Decimal("2")
 FARMER_VELOCITY_LIMIT = 5
 REPEATED_TERMS_LIMIT = 3
+PUBLIC_FARMER_QUANTITY_CAP_KG = Decimal("1000")
 MAX_CASE_EVIDENCE_BYTES = 4 * 1024 * 1024
 REFRESH_TOKEN_TTL_DAYS = 30
 REFRESH_FAMILY_TTL_DAYS = 90
@@ -981,31 +982,45 @@ def public_market_summary(
     crop: str = Query(default="onion", min_length=2, max_length=80),
     db: Session = Depends(get_db),
 ):
-    """Publish coarse aggregates only when at least five distinct sales exist."""
-    rows = db.execute(
-        select(
-            SaleTransaction.upazila,
-            func.count(SaleTransaction.id),
-            func.count(func.distinct(SaleTransaction.farmer_id)),
-            func.avg(SaleTransaction.price_per_kg),
-            func.sum(SaleTransaction.quantity_kg),
-        )
-        .where(
+    """Publish coarse aggregates with one bounded contribution per farmer and location."""
+    ranked_sales = select(
+        SaleTransaction.upazila.label("upazila"),
+        SaleTransaction.farmer_id.label("farmer_id"),
+        SaleTransaction.price_per_kg.label("price_per_kg"),
+        SaleTransaction.quantity_kg.label("quantity_kg"),
+        func.row_number().over(
+            partition_by=(SaleTransaction.upazila, SaleTransaction.farmer_id),
+            order_by=(SaleTransaction.created_at.asc(), SaleTransaction.id.asc()),
+        ).label("contribution_rank"),
+    ).where(
             SaleTransaction.status == "confirmed",
             SaleTransaction.district == district,
             SaleTransaction.crop == crop,
-        )
-        .group_by(SaleTransaction.upazila)
+        ).subquery()
+    rows = db.execute(
+        select(ranked_sales.c.upazila, ranked_sales.c.farmer_id,
+               ranked_sales.c.price_per_kg, ranked_sales.c.quantity_kg)
+        .where(ranked_sales.c.contribution_rank == 1)
+        .order_by(ranked_sales.c.upazila, ranked_sales.c.farmer_id)
     ).all()
+    grouped: dict[str, list[tuple[Decimal, Decimal]]] = {}
+    for upazila, _farmer_id, price, quantity in rows:
+        grouped.setdefault(upazila, []).append((Decimal(str(price)), Decimal(str(quantity))))
     summaries = []
-    for upazila, count, farmer_count, average_price, total_quantity in rows:
-        if count < 5 or farmer_count < 5:
+    for upazila, contributions in grouped.items():
+        # The window selects one sale per farmer, so each item is one distinct contributor.
+        count = len(contributions)
+        if count < 5:
             continue
+        average_price = sum((price for price, _quantity in contributions), Decimal("0")) / count
+        total_quantity = sum(
+            (min(quantity, PUBLIC_FARMER_QUANTITY_CAP_KG) for _price, quantity in contributions),
+            Decimal("0"),
+        )
         count_band = "5-9" if count < 10 else "10-19" if count < 20 else "20+"
-        total_kg = Decimal(str(total_quantity or 0))
-        quantity_floor = (int(total_kg // Decimal("100"))) * 100
+        quantity_floor = (int(total_quantity // Decimal("100"))) * 100
         quantity_band = "1000+ kg" if quantity_floor >= 1000 else f"{quantity_floor}-{quantity_floor + 99} kg"
-        rounded_price = (Decimal(str(average_price)) / Decimal("5")).quantize(
+        rounded_price = (average_price / Decimal("5")).quantize(
             Decimal("1"), rounding=ROUND_HALF_UP
         ) * Decimal("5")
         summaries.append({
@@ -1020,7 +1035,11 @@ def public_market_summary(
         "privacy_threshold": 5,
         "suppressed": not summaries,
         "groups": summaries,
-        "source": "User-confirmed transactions; not an official market survey",
+        "contribution_method": (
+            "Earliest confirmed sale per farmer and upazila; quantity capped at "
+            f"{PUBLIC_FARMER_QUANTITY_CAP_KG:g} kg per farmer"
+        ),
+        "source": "Buyer-confirmed farmer contributions; not an official market survey",
     }
 
 

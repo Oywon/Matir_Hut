@@ -277,7 +277,7 @@ http://localhost:8000/api/docs
 
 The public dashboard summary is available at `GET /api/v1/public/market-summary`. Moderator Radar screening and dispute review endpoints are documented in the same OpenAPI reference. See [`backend/FRONTEND_INTEGRATION.md`](./backend/FRONTEND_INTEGRATION.md) for the current endpoint groups and workflow notes.
 
-The public dashboard suppresses groups with fewer than five confirmed sales or fewer than five distinct farmers, rounds average price to the nearest BDT 5, and reports count and quantity bands instead of exact totals. `GET /api/v1/health` is a liveness probe; `GET /api/v1/ready` verifies database connectivity.
+The public dashboard suppresses groups with fewer than five distinct farmers, uses only each farmer's earliest confirmed sale per upazila, caps that sale's quantity contribution at 1,000 kg, rounds the equal-contributor average to the nearest BDT 5, and reports count/quantity bands instead of exact totals. The response includes its contribution method. `GET /api/v1/health` is a liveness probe; `GET /api/v1/ready` verifies database connectivity.
 
 ---
 

@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from app.core.db import SessionLocal
-from app.models import InventoryLot, ProductionCost, User
+from app.models import InventoryLot, ProductionCost, SaleTransaction, User
 from app.security import hash_password
 
 
@@ -65,6 +65,42 @@ def test_public_summary_suppresses_five_sales_from_fewer_than_five_farmers(clien
     assert summary.status_code == 200
     assert summary.json()["suppressed"] is True
     assert summary.json()["groups"] == []
+
+
+def test_public_summary_bounds_each_farmer_to_one_stable_contribution(client):
+    buyer = _register(client, "Bounded buyer", "+8801700000970", "buyer")
+    farmers = [
+        _register(client, f"Bounded farmer {index}", f"+880170000097{index + 1}", "farmer")
+        for index in range(5)
+    ]
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    with SessionLocal() as db:
+        for index, farmer in enumerate(farmers):
+            db.add(SaleTransaction(
+                farmer_id=farmer["user"]["id"], buyer_id=buyer["user"]["id"], crop="onion",
+                quantity_kg=Decimal("10"), price_per_kg=Decimal(40 + index),
+                district="Faridpur", upazila="Sadar", sale_date=start,
+                status="confirmed", created_at=start + timedelta(minutes=index),
+            ))
+        db.commit()
+
+    path = "/api/v1/public/market-summary?district=Faridpur"
+    baseline = client.get(path).json()
+    assert baseline["groups"][0]["average_price_per_kg"] == 40
+    with SessionLocal() as db:
+        for index in range(30):
+            db.add(SaleTransaction(
+                farmer_id=farmers[0]["user"]["id"], buyer_id=buyer["user"]["id"], crop="onion",
+                quantity_kg=Decimal("5000"), price_per_kg=Decimal("500"),
+                district="Faridpur", upazila="Sadar", sale_date=start + timedelta(days=index + 1),
+                status="confirmed", created_at=start + timedelta(days=index + 1),
+            ))
+        db.commit()
+    after_repeats = client.get(path).json()
+    assert after_repeats["groups"] == baseline["groups"]
+    assert after_repeats["groups"][0]["transaction_count_band"] == "5-9"
+    assert after_repeats["groups"][0]["total_quantity_band"] == "0-99 kg"
+    assert "earliest confirmed sale per farmer" in after_repeats["contribution_method"].lower()
 
 
 def test_radar_requires_privileged_role_and_explains_flags(client):
