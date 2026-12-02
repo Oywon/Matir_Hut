@@ -13,11 +13,12 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - The verification migration marks existing accounts unverified because their stored phone numbers were never confirmed; production users must verify before logging in, while development-mode login remains available.
 - Added verification resend/confirm routes with the same rate limits, expiry, attempt caps, one-use code handling, audit events, and account-enumeration protections; recovery cannot be requested for unverified production accounts.
 - Added Alembic revisions for file evidence metadata and recovery challenges, Compose/environment placeholders, recovery/storage configuration guidance, frontend integration notes, and focused route tests.
-- Local full test suite after the current additions: 56 passed, 4 PostgreSQL-only tests skipped on SQLite. Fresh SQLite migration upgrade, one-revision downgrade, and re-upgrade passed; a legacy-account migration check confirmed historical phone numbers default to unverified.
+- Local full test suite after the current additions: 57 passed, 4 PostgreSQL-only tests skipped on SQLite. Fresh SQLite migration upgrade, one-revision downgrade, and re-upgrade passed; a legacy-account migration check confirmed historical phone numbers default to unverified.
 - SMS adapter tests verify exact webhook payload, HMAC signature, idempotency key, HTTPS/secret requirements, and normalized provider failures.
 - Added hashed opaque refresh sessions with 30-day inactivity expiry, a 90-day absolute family lifetime, rotation, replay detection, and revocation on logout/password reset. Refresh tokens are never stored in plaintext.
 - Hardened deployment configuration: production DB URLs must normalize to synchronous Psycopg 3/PostgreSQL, PostgreSQL pools default to two connections with no overflow, and CORS preflight allows the admin PUT endpoint.
 - Documented Vercel environment requirements and a separate pre-deploy Alembic migration step; binary upload cap is 4 MiB to fit the default function request limit.
+- Hardened the optional RAG prompt by serializing all source metadata and excerpts as untrusted JSON, escaping markup-like text, and labeling the user question as untrusted query data; regression coverage includes hostile titles, URLs, excerpts, and question text.
 
 - Audited README, project status, FastAPI routes, SQLAlchemy models, security, audit service, seed data, and existing workflow tests.
 - Preserved the pre-existing local edits in `backend/app/core/config.py` and `backend/tests/test_workflows.py`.
