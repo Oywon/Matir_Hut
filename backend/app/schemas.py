@@ -11,10 +11,22 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=10, max_length=128)
     role: Literal["farmer", "buyer"]
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "name": "Example farmer",
+        "phone": "+8801700000001",
+        "password": "<choose-a-password>",
+        "role": "farmer",
+    }]})
+
 
 class LoginRequest(BaseModel):
     phone: str = Field(min_length=7, max_length=32)
     password: str = Field(min_length=1, max_length=128)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "phone": "+8801700000001",
+        "password": "<account-password>",
+    }]})
 
 
 class UserResponse(BaseModel):
@@ -50,6 +62,17 @@ class SaleCreate(BaseModel):
     sale_date: date
     notes: str | None = Field(default=None, max_length=2000)
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "buyer_id": "<buyer-user-id>",
+        "crop": "onion",
+        "quantity_kg": "120.500",
+        "price_per_kg": "45.00",
+        "district": "Faridpur",
+        "upazila": "Faridpur Sadar",
+        "sale_date": "2026-01-15",
+        "notes": "Optional note",
+    }]})
+
 
 class SaleResponse(BaseModel):
     id: str
@@ -71,6 +94,11 @@ class ConfirmationRequest(BaseModel):
     confirm: bool
     reason: str | None = Field(default=None, max_length=2000)
 
+    model_config = ConfigDict(json_schema_extra={"examples": [
+        {"confirm": True},
+        {"confirm": False, "reason": "The reported quantity differs from the receipt."},
+    ]})
+
     @field_validator("reason")
     @classmethod
     def dispute_requires_reason(cls, value: str | None, info):
@@ -84,11 +112,23 @@ class DeclarationCreate(BaseModel):
     storage_location: str = Field(min_length=2, max_length=160)
     expected_release_date: date
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "purpose": "storage",
+        "storage_location": "Faridpur warehouse",
+        "expected_release_date": "2026-12-10",
+    }]})
+
 
 class MovementCreate(BaseModel):
     movement_type: Literal["release", "loss"]
     quantity_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
     note: str | None = Field(default=None, max_length=1000)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "movement_type": "release",
+        "quantity_kg": "20.000",
+        "note": "Market dispatch",
+    }]})
 
 
 class PriceRangeResponse(BaseModel):

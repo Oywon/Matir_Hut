@@ -19,7 +19,11 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="SwachchhoHat API",
-    description="Bangla-first agricultural market transparency API. Demo inputs are explicitly marked.",
+    description=(
+        "Bangla-first agricultural market transparency API. "
+        "Amounts are BDT per kilogram unless noted. Synthetic demo inputs are explicitly labeled. "
+        "Price guidance is explanatory, Radar flags require human review, and public summaries are coarsened."
+    ),
     version="0.1.0",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
