@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.db import SessionLocal, engine
-from app.models import AuditEvent, User
+from app.models import AuditEvent, InventoryLot, User
 from app.security import hash_password
 from app.services.audit import record_event, verify_entity_chain
 
