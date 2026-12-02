@@ -85,6 +85,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `f09516e` passed both SQLite and PostgreSQL test jobs and the Docker image build after the database readiness probe was added.
 - GitHub Actions on `58358b2` passed SQLite and PostgreSQL test jobs, the PostgreSQL migration downgrade/re-upgrade round trip, and the Docker image build.
 - GitHub Actions on `844ae48` passed SQLite, PostgreSQL (including the migration round trip), and the full Compose smoke test for PostgreSQL, API, and MCP.
+- GitHub Actions on `24251ac` passed SQLite, PostgreSQL with the new price-key migration round trip, and Compose smoke tests including non-root API runtime.
 - `python -m pytest -q` after current code changes: 36 passed, 4 PostgreSQL-only skipped on local SQLite.
 - Local SQLite `upgrade head → downgrade base → upgrade head` migration round trip passed.
 - Fresh SQLite migration round trip passed after adding the unique fair-price input key revision.
