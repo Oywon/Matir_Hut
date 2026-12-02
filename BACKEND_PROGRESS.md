@@ -115,3 +115,6 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Docker Compose was exercised by GitHub CI; it is not installed locally.
 - Production deployment has not been run or verified.
 - Current requested preparation remains local/un-deployed. No S3, SMS webhook, production PostgreSQL, or production secret credentials were supplied; production delivery/deployment verification requires those values in deployment settings.
+- Latest local verification: `pytest backend/tests -q` reported 59 passed and 5 PostgreSQL-only skips; `python -m pip check` and Compose YAML parsing passed.
+- The migration chain through `6c9f4e2b8a15` passed fresh SQLite upgrade, one-revision downgrade, and re-upgrade; a legacy-row check confirmed `phone_verified=0` after the backfill migration.
+- GitHub Actions status for pushed head `120e47c` could not be retrieved in this environment: `gh` is not installed, the unauthenticated REST API returned a rate-limit response, and the public checks page connection closed. PostgreSQL concurrency tests remain unverified on the latest head until Actions results are available; prior recorded green head is `75cb61a`.
