@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import { PublicTools, StaffWorkspace, ParticipantTools } from './Workspaces'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const TODAY = new Date().toISOString().slice(0, 10)
@@ -77,8 +78,9 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.detail || `Request failed (${response.status})`)
+    throw new Error(typeof body?.detail === 'string' ? body.detail : Array.isArray(body?.detail) ? body.detail.map((item: {msg: string}) => item.msg).join('; ') : `Request failed (${response.status})`)
   }
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
@@ -252,6 +254,7 @@ function MarketPage() {
             <section className="content-card methodology-card"><span className="method-icon"><CircleHelp size={20} /></span><h2>হিসাবটি কীভাবে হয়?</h2><p>{price.data.methodology}</p><div className="cost-line"><span>নিবন্ধিত উৎপাদন ব্যয়</span><strong>৳{Number(price.data.production_cost_per_kg).toFixed(2)}/কেজি</strong></div><div className="notice-note">দাম বাজার পর্যবেক্ষণ, তথ্যের মান এবং কনফিগার করা পরামিতির ওপর নির্ভরশীল। পদ্ধতিটি অর্থনৈতিকভাবে যাচাইকৃত পূর্বাভাস নয়।</div></section>
           </div>
         </>}
+        <PublicTools api={api} />
         <Link className="back-link" to="/"><ArrowDownRight size={15} /> স্বচ্ছহাট সম্পর্কে জানুন</Link>
       </main>
       <SiteFooter />
@@ -307,11 +310,11 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const user = useQuery({ queryKey: ['me'], queryFn: () => api<User>('/users/me'), retry: false })
-  const transactions = useQuery({ queryKey: ['transactions'], queryFn: () => api<Transaction[]>('/transactions'), enabled: Boolean(user.data) })
+  const transactions = useQuery({ queryKey: ['transactions'], queryFn: () => api<Transaction[]>('/transactions'), enabled: Boolean(user.data && user.data.role !== 'authority') })
   const buyers = useQuery({ queryKey: ['buyers'], queryFn: () => api<Buyer[]>('/buyers'), enabled: user.data?.role === 'farmer' })
   const lots = useQuery({ queryKey: ['lots'], queryFn: () => api<Lot[]>('/inventory/lots'), enabled: user.data?.role === 'buyer' })
   const [notice, setNotice] = useState('')
-  const logout = () => { onSignOut(); navigate('/') }
+  const logout = async () => { try { await api('/auth/logout', {method:'POST'}) } catch { /* clear local credentials even if server unavailable */ } finally { onSignOut(); navigate('/') } }
   if (user.isPending) return <div className="state-card dashboard-loading">Հিসাব যাচাই হচ্ছে…</div>
   if (user.isError) return <Navigate to="/login" replace />
   const reload = async () => { await queryClient.invalidateQueries() }
@@ -328,7 +331,7 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
     <div className="dashboard-page">
       <header className="dash-header"><div className="container dash-header-inner"><Brand /><div className="dash-user"><span className="user-avatar">{user.data.name.slice(0, 1)}</span><span><strong>{user.data.name}</strong><small>{user.data.role === 'farmer' ? 'কৃষক' : user.data.role === 'buyer' ? 'ক্রেতা' : user.data.role}</small></span><button className="icon-button" onClick={logout} title="লগআউট"><LogOut size={18} /></button></div></div></header>
       <main className="container dashboard-main">
-        <div className="welcome-row"><div><span className="eyebrow plain">{user.data.role === 'farmer' ? 'কৃষক পোর্টাল' : 'ক্রেতা পোর্টাল'} · ফরিদপুর</span><h1>স্বাগতম, {user.data.name.split(' ')[0]} <span>👋</span></h1><p>আপনার বাজার কার্যক্রম এক নজরে দেখুন।</p></div><Link to="/market" className="button button-outline">আজকের দাম <ArrowUpRight size={15} /></Link></div>
+        <div className="welcome-row"><div><span className="eyebrow plain">{user.data.role === 'farmer' ? 'কৃষক পোর্টাল' : user.data.role === 'buyer' ? 'ক্রেতা পোর্টাল' : user.data.role + ' portal'} · ফরিদপুর</span><h1>স্বাগতম, {user.data.name.split(' ')[0]} <span>👋</span></h1><p>আপনার বাজার কার্যক্রম এক নজরে দেখুন।</p></div><Link to="/market" className="button button-outline">আজকের দাম <ArrowUpRight size={15} /></Link></div>
         {notice && <div className="notice-banner" role="status"><Check size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={16} /></button></div>}
         <section className="dash-metrics">
           <div className="dash-metric"><span className="dash-metric-icon green"><ClipboardCheck size={19} /></span><div><small>মোট লেনদেন</small><strong>{transactions.data?.length ?? '—'}</strong></div><span className="metric-note">আপনার রেকর্ড</span></div>
@@ -337,7 +340,8 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
         </section>
         {user.data.role === 'farmer' ? <FarmerWorkspace buyers={buyers.data ?? []} transactions={transactions.data ?? []} onDone={reload} onError={setNotice} /> :
           user.data.role === 'buyer' ? <BuyerWorkspace transactions={transactions.data ?? []} lots={lots.data ?? []} onRespond={respond} onDone={reload} onError={setNotice} /> :
-            <div className="state-card error-state"><CircleHelp size={22} /><div><strong>এই পোর্টাল এখনো প্রস্তুত নয়</strong><p>Moderator, Authority ও Admin workflow পরবর্তী বাস্তবায়ন ধাপে রয়েছে।</p></div></div>}
+            <StaffWorkspace api={api} role={user.data.role} />}
+        {(user.data.role === "farmer" || user.data.role === "buyer") && <ParticipantTools api={api} />}
       </main>
     </div>
   )
