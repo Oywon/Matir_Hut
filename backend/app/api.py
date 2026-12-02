@@ -6,8 +6,9 @@ import json
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -198,10 +199,16 @@ def readiness(db: Session = Depends(get_db)):
     return {"status": "ready"}
 
 
-@router.post("/auth/register", response_model=AuthResponse | RegistrationPendingResponse,
-             status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, response: Response, request: Request,
-             db: Session = Depends(get_db)):
+@router.post(
+    "/auth/register",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={status.HTTP_202_ACCEPTED: {
+        "model": RegistrationPendingResponse,
+        "description": "Phone verification is required before login.",
+    }},
+)
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     phone = payload.phone.strip()
     if db.scalar(select(User).where(User.phone == phone)):
         raise HTTPException(status_code=409, detail="A user with this phone number already exists")
@@ -248,8 +255,8 @@ def register(payload: RegisterRequest, response: Response, request: Request,
     )
     if production_registration:
         db.commit()
-        response.status_code = status.HTTP_202_ACCEPTED
-        return RegistrationPendingResponse(phone=phone)
+        pending = RegistrationPendingResponse(phone=phone)
+        return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
     auth_response = _issue_auth_response(db, user)
     db.commit()
     return auth_response

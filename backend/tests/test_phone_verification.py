@@ -36,6 +36,15 @@ def test_production_registration_requires_verified_phone_before_login(client, mo
     }).status_code == 400
 
 
+def test_openapi_documents_registration_201_and_202_contracts(client):
+    schema = client.get("/api/openapi.json").json()
+    register = schema["paths"]["/api/v1/auth/register"]["post"]["responses"]
+    assert register["201"]["content"]["application/json"]["schema"]["$ref"].endswith("AuthResponse")
+    assert register["202"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "RegistrationPendingResponse"
+    )
+
+
 def test_failed_verification_delivery_does_not_create_account(client, monkeypatch):
     monkeypatch.setattr(api.settings, "app_env", "production")
 
