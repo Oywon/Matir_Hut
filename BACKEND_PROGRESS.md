@@ -42,7 +42,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Verification status
 
-- `python -m pytest -q`: 36 passed, 4 PostgreSQL-only concurrency tests skipped on local SQLite.
+- `python -m pytest -q`: 37 passed, 4 PostgreSQL-only concurrency tests skipped on local SQLite.
 - `python -m pip check`: no broken requirements.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
@@ -70,6 +70,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added a PostgreSQL-only concurrent expiry worker test asserting a single state transition, audit event, and notification pair.
 - RAG now verifies each published document's stored SHA-256 before retrieval and excludes content whose bytes no longer match its approved digest.
 - Coarsened public market summaries to count and quantity bands and BDT 5 average-price rounding while retaining minimum five-transaction/farmer suppression.
+- Added adversarial privacy coverage proving five sales from one farmer remain suppressed.
 - Removed the obsolete shared demo password from README and documented the seeder's development-only random-password behavior.
 - Added request IDs and privacy-conscious request completion logs; bodies, headers, query parameters, and phone values are omitted.
 - Added participant-authorized transaction audit history with a hash-chain integrity flag.
@@ -89,7 +90,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `844ae48` passed SQLite, PostgreSQL (including the migration round trip), and the full Compose smoke test for PostgreSQL, API, and MCP.
 - GitHub Actions on `24251ac` passed SQLite, PostgreSQL with the new price-key migration round trip, and Compose smoke tests including non-root API runtime.
 - GitHub Actions on `4672880` passed SQLite, PostgreSQL with both new schema revisions, and the Compose smoke test.
-- `python -m pytest -q` after current code changes: 36 passed, 4 PostgreSQL-only skipped on local SQLite.
+- `python -m pytest -q` after current code changes: 37 passed, 4 PostgreSQL-only skipped on local SQLite.
 - Local SQLite `upgrade head → downgrade base → upgrade head` migration round trip passed.
 - Local fresh-database migration round trip also passed after adding price-input uniqueness and moderation-case source revisions.
 - Docker Compose was exercised by GitHub CI; it is not installed locally.

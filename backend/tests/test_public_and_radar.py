@@ -48,6 +48,25 @@ def test_public_market_summary_suppresses_small_groups(client):
     assert "total_quantity_kg" not in group
 
 
+def test_public_summary_suppresses_five_sales_from_fewer_than_five_farmers(client):
+    buyer = _register(client, "Buyer", "+8801700000980", "buyer")
+    farmer = _register(client, "Single farmer", "+8801700000981", "farmer")
+    for _ in range(5):
+        sale = client.post("/api/v1/transactions", headers=_auth(farmer), json={
+            "buyer_id": buyer["user"]["id"], "quantity_kg": "10", "price_per_kg": "43",
+            "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
+        })
+        assert sale.status_code == 201
+        confirmed = client.post(f"/api/v1/transactions/{sale.json()['id']}/confirm",
+                                headers=_auth(buyer), json={"confirm": True})
+        assert confirmed.status_code == 200
+
+    summary = client.get("/api/v1/public/market-summary?district=Faridpur")
+    assert summary.status_code == 200
+    assert summary.json()["suppressed"] is True
+    assert summary.json()["groups"] == []
+
+
 def test_radar_requires_privileged_role_and_explains_flags(client):
     assert client.get("/api/v1/moderation/radar").status_code == 401
     farmer = _register(client, "Farmer", "+8801700000881", "farmer")
