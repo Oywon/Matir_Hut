@@ -91,6 +91,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `844ae48` passed SQLite, PostgreSQL (including the migration round trip), and the full Compose smoke test for PostgreSQL, API, and MCP.
 - GitHub Actions on `24251ac` passed SQLite, PostgreSQL with the new price-key migration round trip, and Compose smoke tests including non-root API runtime.
 - GitHub Actions on `4672880` passed SQLite, PostgreSQL with both new schema revisions, and the Compose smoke test.
+- GitHub Actions on `75cb61a` passed SQLite, PostgreSQL, and Compose after adding case-source linking, transparent Radar thresholds, and remaining OpenAPI examples.
 - `python -m pytest -q` after current code changes: 37 passed, 4 PostgreSQL-only skipped on local SQLite.
 - Local SQLite `upgrade head → downgrade base → upgrade head` migration round trip passed.
 - Local fresh-database migration round trip also passed after adding price-input uniqueness and moderation-case source revisions.
