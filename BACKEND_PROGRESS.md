@@ -55,6 +55,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `fd4d343` passed both database test jobs, the PostgreSQL migration downgrade/re-upgrade round trip, and the container build.
 - Added a PostgreSQL-only competing-confirmation test asserting one successful confirmation, one conflict, exactly one inventory lot, and a valid transaction audit chain.
 - Added admin-only price input upsert and append-only market observation APIs, with synthetic labeling by default, a database uniqueness constraint for crop/location keys, and hash-linked audit events.
+- Added explicit OpenAPI response schemas for price inputs and market observations.
 - Moderators can refer pending, confirmed, or disputed transactions from Radar into source-labeled cases; flags link back to existing cases.
 - Hardened the synthetic demo seeder to refuse non-development environments and generate a one-time random password unless a development-only `DEMO_PASSWORD` is supplied; existing demo account passwords are not reset.
 - Fixed registration duplicate checks to use the trimmed phone value that is persisted, with a regression test for whitespace variants that previously could surface as a database error.

@@ -166,6 +166,21 @@ class PriceInputUpsert(BaseModel):
         return stripped
 
 
+class PriceInputResponse(BaseModel):
+    id: str
+    crop: str
+    district: str
+    upazila: str
+    cost_per_kg: Decimal
+    margin_rate: Decimal
+    range_rate: Decimal
+    source_label: str
+    simulated: bool
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class MarketObservationCreate(BaseModel):
     crop: str = Field(min_length=2, max_length=80)
     district: str = Field(min_length=2, max_length=80)
@@ -182,6 +197,20 @@ class MarketObservationCreate(BaseModel):
         if not stripped:
             raise ValueError("Value cannot be blank")
         return stripped
+
+
+class MarketObservationResponse(BaseModel):
+    id: str
+    crop: str
+    district: str
+    upazila: str
+    market: str
+    price_per_kg: Decimal
+    source_label: str
+    simulated: bool
+    observed_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CaseCreate(BaseModel):

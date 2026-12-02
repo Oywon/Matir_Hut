@@ -40,7 +40,9 @@ from app.schemas import (
     KnowledgeDocumentCreate,
     LoginRequest,
     MarketObservationCreate,
+    MarketObservationResponse,
     MovementCreate,
+    PriceInputResponse,
     PriceInputUpsert,
     PriceRangeResponse,
     RegisterRequest,
@@ -231,7 +233,7 @@ def fair_range(
     )
 
 
-@router.put("/admin/prices/cost-input")
+@router.put("/admin/prices/cost-input", response_model=PriceInputResponse)
 def upsert_price_input(
     payload: PriceInputUpsert,
     db: Session = Depends(get_db),
@@ -279,7 +281,11 @@ def upsert_price_input(
     return config
 
 
-@router.post("/admin/prices/observations", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/admin/prices/observations",
+    response_model=MarketObservationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 def create_market_observation(
     payload: MarketObservationCreate,
     db: Session = Depends(get_db),
