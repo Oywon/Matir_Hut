@@ -61,5 +61,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses, but Docker is not installed in the local environment, so containers were not built or started.
-- Added a GitHub Actions container-build job so every backend change builds the Docker image remotely; await its first result before marking container build verified.
+- Added a GitHub Actions container-build job so every backend change builds the Docker image remotely.
+- GitHub Actions on `1a57745` passed both SQLite and PostgreSQL test jobs and the Docker image build, including all three PostgreSQL-only concurrency tests.
+- Alembic `upgrade head`, `downgrade base`, `upgrade head` round trip passed on a scratch SQLite database.
 - Production deployment has not been run or verified.

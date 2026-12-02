@@ -10,7 +10,7 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 
 ## Current API groups
 
-- `GET /health`
+- `GET /health` (liveness) and `GET /ready` (database readiness)
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /users/me`, `GET /buyers`
 - `GET /prices/fair-range?district=...&upazila=...&crop=onion`
 - `POST /transactions`, `GET /transactions`, `POST /transactions/{id}/confirm`

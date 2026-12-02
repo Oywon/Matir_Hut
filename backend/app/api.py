@@ -5,6 +5,7 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -113,7 +114,17 @@ def _expire_pending(db: Session, user: User) -> None:
 
 @router.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "alive"}
+
+
+@router.get("/ready")
+def readiness(db: Session = Depends(get_db)):
+    """Readiness probe: report ready only when the configured database responds."""
+    try:
+        db.execute(select(1))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database is unavailable") from None
+    return {"status": "ready"}
 
 
 @router.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
