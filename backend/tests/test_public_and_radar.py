@@ -192,6 +192,7 @@ def test_radar_flags_transaction_bursts_and_overdue_declared_stock(client):
     assert response.status_code == 200
     flag_types = {flag["type"] for flag in response.json()["flags"]}
     assert "high_transaction_velocity" in flag_types
+    assert "repeated_sale_terms" in flag_types
     assert "declared_stock_past_release_date" in flag_types
 
 

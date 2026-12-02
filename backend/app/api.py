@@ -589,6 +589,39 @@ def radar_flags(
             "requires_human_review": True,
         })
 
+    repeated_terms = db.execute(
+        select(
+            SaleTransaction.farmer_id,
+            SaleTransaction.buyer_id,
+            SaleTransaction.crop,
+            SaleTransaction.quantity_kg,
+            SaleTransaction.price_per_kg,
+            func.count(SaleTransaction.id),
+        )
+        .where(SaleTransaction.created_at >= now - timedelta(hours=24))
+        .group_by(
+            SaleTransaction.farmer_id,
+            SaleTransaction.buyer_id,
+            SaleTransaction.crop,
+            SaleTransaction.quantity_kg,
+            SaleTransaction.price_per_kg,
+        )
+        .having(func.count(SaleTransaction.id) > 3)
+    ).all()
+    for farmer_id, buyer_id, crop, quantity, price, count in repeated_terms:
+        flags.append({
+            "type": "repeated_sale_terms",
+            "entity_type": "user",
+            "entity_id": farmer_id,
+            "buyer_id": buyer_id,
+            "crop": crop,
+            "quantity_kg": quantity,
+            "price_per_kg": price,
+            "transaction_count_24h": count,
+            "explanation": "More than three sales between this farmer and buyer share the same crop, quantity, and price in 24 hours; repeated terms can be legitimate and require contextual review.",
+            "requires_human_review": True,
+        })
+
     overdue_lots = db.scalars(
         select(InventoryLot).where(
             InventoryLot.purpose.is_not(None),
@@ -607,7 +640,7 @@ def radar_flags(
             "requires_human_review": True,
         })
     return {
-        "method": "configured price thresholds, 24-hour transaction counts, and declared stock release dates",
+        "method": "configured price thresholds, 24-hour transaction velocity and repeated-term counts, and declared stock release dates",
         "flags": flags,
         "automated_decision": False,
     }
