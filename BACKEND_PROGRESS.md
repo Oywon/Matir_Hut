@@ -66,6 +66,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - RAG now verifies each published document's stored SHA-256 before retrieval and excludes content whose bytes no longer match its approved digest.
 - Coarsened public market summaries to count and quantity bands and BDT 5 average-price rounding while retaining minimum five-transaction/farmer suppression.
 - Removed the obsolete shared demo password from README and documented the seeder's development-only random-password behavior.
+- Replaced the Docker image-only CI check with a disposable Compose smoke test that starts PostgreSQL, API, and MCP services and probes health/readiness/OpenAPI endpoints; first run pending.
 - Refreshed the root README endpoint table for logout, inventory, moderation evidence/appeal decisions, maintenance, readiness, and public aggregation privacy behavior.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
