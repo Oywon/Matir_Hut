@@ -6,9 +6,10 @@ import pytest
 from sqlalchemy import select
 
 from app.core.db import SessionLocal, engine
-from app.models import AuditEvent, InventoryLot, User
+from app.models import AuditEvent, InventoryLot, Notification, SaleTransaction, User
 from app.security import hash_password
 from app.services.audit import record_event, verify_entity_chain
+from app.services.workflows import expire_pending_transactions
 
 
 def _register(client, name: str, phone: str, role: str) -> dict:
@@ -123,4 +124,47 @@ def test_concurrent_transaction_confirmations_create_one_inventory_lot(client):
             InventoryLot.transaction_id == transaction_id,
         )).all()
         assert len(lots) == 1
+        assert verify_entity_chain(db, "transaction", transaction_id)
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="requires PostgreSQL row-lock semantics")
+def test_concurrent_expiry_workers_process_each_sale_once(client):
+    farmer = _register(client, "Expiry race farmer", "+8801700000351", "farmer")
+    buyer = _register(client, "Expiry race buyer", "+8801700000352", "buyer")
+    sale = client.post("/api/v1/transactions", headers=_auth(farmer), json={
+        "buyer_id": buyer["user"]["id"], "quantity_kg": "8", "price_per_kg": "42",
+        "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
+    })
+    assert sale.status_code == 201
+    transaction_id = sale.json()["id"]
+    with SessionLocal() as db:
+        transaction = db.get(SaleTransaction, transaction_id)
+        transaction.created_at = datetime.now(timezone.utc) - timedelta(hours=49)
+        db.commit()
+
+    barrier = Barrier(2)
+
+    def expire():
+        with SessionLocal() as db:
+            barrier.wait(timeout=10)
+            expired = expire_pending_transactions(db)
+            db.commit()
+            return expired
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        expired_counts = list(pool.map(lambda _index: expire(), (1, 2)))
+    assert sorted(expired_counts) == [0, 1]
+
+    with SessionLocal() as db:
+        expiration_events = db.scalars(select(AuditEvent).where(
+            AuditEvent.entity_type == "transaction",
+            AuditEvent.entity_id == transaction_id,
+            AuditEvent.event_type == "expired_unconfirmed",
+        )).all()
+        notifications = db.scalars(select(Notification).where(
+            Notification.user_id.in_((farmer["user"]["id"], buyer["user"]["id"])),
+            Notification.title.in_(("Transaction unconfirmed", "Transaction response overdue")),
+        )).all()
+        assert len(expiration_events) == 1
+        assert len(notifications) == 2
         assert verify_entity_chain(db, "transaction", transaction_id)
