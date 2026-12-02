@@ -52,6 +52,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - GitHub Actions on `5d5a90d` passed SQLite and exposed a PostgreSQL-only assertion-format mismatch in the inventory race test; the API returned the correct numeric remaining quantity (`3.0`). The assertion now compares numeric values, and CI must rerun before treating that race test as verified.
 - GitHub Actions on `bd12ff6` passed SQLite and exposed a missing model import in the competing-confirmation test; fixed in `35e3f92`.
 - GitHub Actions on `f6106f5` passed SQLite and exposed a missing `datetime` import in the concurrent expiry test; fixed in the follow-up.
+- GitHub Actions on `fd4d343` passed both database test jobs, the PostgreSQL migration downgrade/re-upgrade round trip, and the container build.
 - Added a PostgreSQL-only competing-confirmation test asserting one successful confirmation, one conflict, exactly one inventory lot, and a valid transaction audit chain.
 - Hardened the synthetic demo seeder to refuse non-development environments and generate a one-time random password unless a development-only `DEMO_PASSWORD` is supplied; existing demo account passwords are not reset.
 - Fixed registration duplicate checks to use the trimmed phone value that is persisted, with a regression test for whitespace variants that previously could surface as a database error.
