@@ -37,13 +37,13 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
 - Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
-- Verify the new concurrent transaction confirmation test and inventory race test on GitHub PostgreSQL CI; verify migration downgrade on PostgreSQL.
+- Verify migration downgrade behavior on PostgreSQL. Local SQLite round-trip migration verification passes; PostgreSQL CI currently verifies forward migrations only.
 - Add production observability, deployment hardening, API versioning/deprecation policy, and complete OpenAPI examples.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
 ## Verification status
 
-- `python -m pytest -q`: 23 passed, 2 PostgreSQL-only concurrency tests skipped on local SQLite.
+- `python -m pytest -q`: 29 passed, 3 PostgreSQL-only concurrency tests skipped on local SQLite.
 - `python -m pip check`: no broken requirements.
 - `alembic upgrade head` against a fresh SQLite database: passed.
 - `alembic upgrade head` from initial to moderation revision: passed.
@@ -51,8 +51,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Commit `4caf21b` was pushed to `feature/backend-completion`, and PR #1 was opened against `main`.
 - GitHub Actions on commit `d837871` passed both SQLite and PostgreSQL jobs, including the PostgreSQL concurrent audit append test.
 - GitHub Actions on `5d5a90d` passed SQLite and exposed a PostgreSQL-only assertion-format mismatch in the inventory race test; the API returned the correct numeric remaining quantity (`3.0`). The assertion now compares numeric values, and CI must rerun before treating that race test as verified.
-- GitHub Actions on `bd12ff6` passed SQLite and exercised 28 PostgreSQL tests, exposing a missing model import in the new competing-confirmation test; added the import and CI must rerun.
-- Local suite after the concurrency test import fix: 26 passed, 3 PostgreSQL-only skipped. The latest CI attempt for `bd12ff6` is superseded by a follow-up commit and its earlier failure was a missing import; latest CI status still pending.
+- GitHub Actions on `bd12ff6` passed SQLite and exposed a missing model import in the competing-confirmation test; fixed in `35e3f92`.
 - Added a PostgreSQL-only competing-confirmation test asserting one successful confirmation, one conflict, exactly one inventory lot, and a valid transaction audit chain.
 - Hardened the synthetic demo seeder to refuse non-development environments and generate a one-time random password unless a development-only `DEMO_PASSWORD` is supplied; existing demo account passwords are not reset.
 - Fixed registration duplicate checks to use the trimmed phone value that is persisted, with a regression test for whitespace variants that previously could surface as a database error.
@@ -60,8 +59,9 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added a moderator/admin-only evidence package endpoint containing case and transaction details, submitted evidence, appeal state, and both audit chains with integrity flags; tests cover authorization and valid chain export.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
-- Docker Compose YAML parses, but Docker is not installed in the local environment, so containers were not built or started.
+- Docker Compose YAML parses. Docker is not installed locally, so Compose services were not started.
 - Added a GitHub Actions container-build job so every backend change builds the Docker image remotely.
 - GitHub Actions on `1a57745` passed both SQLite and PostgreSQL test jobs and the Docker image build, including all three PostgreSQL-only concurrency tests.
 - Alembic `upgrade head`, `downgrade base`, `upgrade head` round trip passed on a scratch SQLite database.
+- GitHub Actions on `f09516e` passed both SQLite and PostgreSQL test jobs and the Docker image build after the database readiness probe was added.
 - Production deployment has not been run or verified.
