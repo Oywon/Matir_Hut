@@ -61,6 +61,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Expiry maintenance regression test verifies role enforcement and an overdue transaction can be expired without a participant listing transactions.
 - Added a PostgreSQL-only concurrent expiry worker test asserting a single state transition, audit event, and notification pair.
 - RAG now verifies each published document's stored SHA-256 before retrieval and excludes content whose bytes no longer match its approved digest.
+- Coarsened public market summaries to count and quantity bands and BDT 5 average-price rounding while retaining minimum five-transaction/farmer suppression.
 - Local MCP Streamable HTTP smoke check listed all three read-only tools and returned a suppressed public summary successfully.
 - Alembic upgrade to the notification delivery tracking revision passed on SQLite.
 - Docker Compose YAML parses. Docker is not installed locally, so Compose services were not started.

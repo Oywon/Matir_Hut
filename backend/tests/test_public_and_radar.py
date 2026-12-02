@@ -30,7 +30,7 @@ def test_public_market_summary_suppresses_small_groups(client):
     for index in range(5):
         farmer = _register(client, f"Farmer {index}", f"+88017000009{index:02d}", "farmer")
         sale = client.post("/api/v1/transactions", headers=_auth(farmer), json={
-            "buyer_id": buyer["user"]["id"], "quantity_kg": "10", "price_per_kg": "40",
+            "buyer_id": buyer["user"]["id"], "quantity_kg": "10", "price_per_kg": str(41 + index),
             "district": "Faridpur", "upazila": "Sadar", "sale_date": date.today().isoformat(),
         })
         assert sale.status_code == 201, sale.text
@@ -41,8 +41,11 @@ def test_public_market_summary_suppresses_small_groups(client):
     visible = client.get("/api/v1/public/market-summary?district=Faridpur")
     assert visible.status_code == 200
     group = visible.json()["groups"][0]
-    assert group["transaction_count"] == 5
-    assert group["average_price_per_kg"] == 40.0
+    assert group["transaction_count_band"] == "5-9"
+    assert group["average_price_per_kg"] == 45.0
+    assert group["total_quantity_band"] == "0-99 kg"
+    assert "transaction_count" not in group
+    assert "total_quantity_kg" not in group
 
 
 def test_radar_requires_privileged_role_and_explains_flags(client):

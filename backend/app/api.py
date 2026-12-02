@@ -1,5 +1,5 @@
 from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import json
 
@@ -504,16 +504,23 @@ def public_market_summary(
         )
         .group_by(SaleTransaction.upazila)
     ).all()
-    summaries = [
-        {
+    summaries = []
+    for upazila, count, farmer_count, average_price, total_quantity in rows:
+        if count < 5 or farmer_count < 5:
+            continue
+        count_band = "5-9" if count < 10 else "10-19" if count < 20 else "20+"
+        total_kg = Decimal(str(total_quantity or 0))
+        quantity_floor = (int(total_kg // Decimal("100"))) * 100
+        quantity_band = "1000+ kg" if quantity_floor >= 1000 else f"{quantity_floor}-{quantity_floor + 99} kg"
+        rounded_price = (Decimal(str(average_price)) / Decimal("5")).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP
+        ) * Decimal("5")
+        summaries.append({
             "upazila": upazila,
-            "transaction_count": count,
-            "average_price_per_kg": average_price,
-            "total_quantity_kg": total_quantity,
-        }
-        for upazila, count, farmer_count, average_price, total_quantity in rows
-        if count >= 5 and farmer_count >= 5
-    ]
+            "transaction_count_band": count_band,
+            "average_price_per_kg": float(rounded_price),
+            "total_quantity_band": quantity_band,
+        })
     return {
         "district": district,
         "crop": crop,
