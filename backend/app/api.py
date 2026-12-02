@@ -6,7 +6,7 @@ import json
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -25,6 +25,7 @@ from app.models import (
     ModerationCase,
     Notification,
     PasswordResetChallenge,
+    PhoneVerificationChallenge,
     ProductionCost,
     SaleTransaction,
     StockMovement,
@@ -51,6 +52,9 @@ from app.schemas import (
     PriceRangeResponse,
     PasswordResetConfirm,
     PasswordResetRequest,
+    PhoneVerificationConfirm,
+    PhoneVerificationRequest,
+    RegistrationPendingResponse,
     RegisterRequest,
     SaleCreate,
     SaleResponse,
@@ -66,7 +70,11 @@ from app.services.evidence_storage import (
 )
 from app.services.llm import generate_grounded_answer
 from app.services.rag import retrieve_public_evidence
-from app.services.sms import SmsDeliveryUnavailable, deliver_password_reset_code
+from app.services.sms import (
+    SmsDeliveryUnavailable,
+    deliver_password_reset_code,
+    deliver_phone_verification_code,
+)
 from app.services.workflows import expire_pending_transactions
 
 
@@ -120,6 +128,26 @@ def _record_login_failure(db: Session, buckets: tuple[str, str], now: datetime) 
     db.commit()
 
 
+def _enforce_otp_request_limit(
+    db: Session, *, phone: str, client_ip: str, scope: str, now: datetime,
+) -> str:
+    phone_hash = _login_bucket_hash(f"{scope}-phone", phone.strip().casefold())
+    ip_hash = _login_bucket_hash(f"{scope}-ip", client_ip)
+    buckets = (phone_hash, ip_hash)
+    attempts = dict(db.execute(
+        select(LoginAttempt.bucket_hash, func.count(LoginAttempt.id))
+        .where(LoginAttempt.bucket_hash.in_(buckets),
+               LoginAttempt.attempted_at >= now - timedelta(hours=1))
+        .group_by(LoginAttempt.bucket_hash)
+    ).all())
+    if attempts.get(phone_hash, 0) >= 3 or attempts.get(ip_hash, 0) >= 20:
+        raise HTTPException(status_code=429, detail="Verification requests are temporarily limited",
+                            headers={"Retry-After": "3600"})
+    db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
+    db.commit()
+    return phone_hash
+
+
 def _expire_pending(db: Session, user: User) -> None:
     if expire_pending_transactions(db, user=user):
         db.commit()
@@ -140,23 +168,58 @@ def readiness(db: Session = Depends(get_db)):
     return {"status": "ready"}
 
 
-@router.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+@router.post("/auth/register", response_model=AuthResponse | RegistrationPendingResponse,
+             status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, response: Response, request: Request,
+             db: Session = Depends(get_db)):
     phone = payload.phone.strip()
     if db.scalar(select(User).where(User.phone == phone)):
         raise HTTPException(status_code=409, detail="A user with this phone number already exists")
-    user = User(name=payload.name.strip(), phone=phone, password_hash=hash_password(payload.password), role=payload.role)
+    production_registration = settings.app_env == "production"
+    if production_registration:
+        now = datetime.now(timezone.utc)
+        client_ip = request.client.host if request.client else "unknown"
+        phone_hash = _enforce_otp_request_limit(
+            db, phone=phone, client_ip=client_ip, scope="verify-phone", now=now,
+        )
+    user = User(name=payload.name.strip(), phone=phone, password_hash=hash_password(payload.password),
+                role=payload.role, phone_verified=not production_registration)
     db.add(user)
     db.flush()
+    verification_challenge = None
+    verification_code = None
+    if production_registration:
+        verification_code = f"{secrets.randbelow(1_000_000):06d}"
+        verification_challenge = PhoneVerificationChallenge(
+            id=new_id(),
+            phone_hash=phone_hash,
+            user_id=user.id,
+            code_hash="",
+            expires_at=now + timedelta(minutes=10),
+        )
+        verification_challenge.code_hash = _phone_verification_code_hash(
+            verification_challenge.id, verification_code,
+        )
+        try:
+            deliver_phone_verification_code(
+                phone=phone, code=verification_code, request_id=verification_challenge.id,
+            )
+        except SmsDeliveryUnavailable:
+            db.rollback()
+            raise HTTPException(status_code=503, detail="Phone verification delivery is unavailable") from None
+        db.add(verification_challenge)
     record_event(
         db,
         entity_type="user",
         entity_id=user.id,
         actor_id=user.id,
         event_type="registered",
-        payload={"role": user.role},
+        payload={"role": user.role, "phone_verified": user.phone_verified},
     )
     db.commit()
+    if production_registration:
+        response.status_code = status.HTTP_202_ACCEPTED
+        return RegistrationPendingResponse(phone=phone)
     return AuthResponse(access_token=create_access_token(user), user=UserResponse.model_validate(user))
 
 
@@ -176,7 +239,90 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     if user is None or not password_valid:
         _record_login_failure(db, buckets, now)
         raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
+    if settings.app_env == "production" and not user.phone_verified:
+        raise HTTPException(status_code=403, detail="Phone verification is required before sign-in")
     return AuthResponse(access_token=create_access_token(user), user=UserResponse.model_validate(user))
+
+
+def _phone_verification_code_hash(challenge_id: str, code: str) -> str:
+    return hmac.new(settings.secret_key.encode("utf-8"),
+                    f"phone-verification:{challenge_id}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+@router.post("/auth/phone-verification/request", status_code=status.HTTP_202_ACCEPTED)
+def request_phone_verification(payload: PhoneVerificationRequest, request: Request,
+                               db: Session = Depends(get_db)):
+    """Resend verification to an unverified phone without account enumeration."""
+    now = datetime.now(timezone.utc)
+    phone = payload.phone.strip()
+    phone_hash = _enforce_otp_request_limit(
+        db, phone=phone, client_ip=request.client.host if request.client else "unknown",
+        scope="verify-phone", now=now,
+    )
+    user = db.scalar(select(User).where(User.phone == phone).with_for_update())
+    if settings.app_env == "production" and user is not None and not user.phone_verified:
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        challenge_id = new_id()
+        try:
+            deliver_phone_verification_code(phone=phone, code=code, request_id=challenge_id)
+        except SmsDeliveryUnavailable:
+            return {"message": "If verification is needed, a code will be sent."}
+        db.execute(update(PhoneVerificationChallenge).where(
+            PhoneVerificationChallenge.user_id == user.id,
+            PhoneVerificationChallenge.consumed_at.is_(None),
+        ).values(consumed_at=now).execution_options(synchronize_session=False))
+        db.add(PhoneVerificationChallenge(
+            id=challenge_id,
+            phone_hash=phone_hash,
+            user_id=user.id,
+            code_hash=_phone_verification_code_hash(challenge_id, code),
+            expires_at=now + timedelta(minutes=10),
+        ))
+        db.commit()
+    return {"message": "If verification is needed, a code will be sent."}
+
+
+@router.post("/auth/phone-verification/confirm")
+def confirm_phone_verification(payload: PhoneVerificationConfirm, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    phone_hash = _login_bucket_hash("verify-phone-phone", payload.phone.strip().casefold())
+    challenge = db.scalar(
+        select(PhoneVerificationChallenge)
+        .where(PhoneVerificationChallenge.phone_hash == phone_hash,
+               PhoneVerificationChallenge.consumed_at.is_(None),
+               PhoneVerificationChallenge.expires_at > now,
+               PhoneVerificationChallenge.attempts < 5)
+        .order_by(PhoneVerificationChallenge.created_at.desc())
+        .with_for_update()
+    )
+    invalid = HTTPException(status_code=400, detail="Verification code is invalid or expired")
+    if challenge is None:
+        raise invalid
+    candidate = _phone_verification_code_hash(challenge.id, payload.code)
+    if not hmac.compare_digest(candidate, challenge.code_hash):
+        challenge.attempts += 1
+        if challenge.attempts >= 5:
+            challenge.consumed_at = now
+        db.commit()
+        raise invalid
+    consumed = db.execute(update(PhoneVerificationChallenge).where(
+        PhoneVerificationChallenge.id == challenge.id,
+        PhoneVerificationChallenge.consumed_at.is_(None),
+        PhoneVerificationChallenge.expires_at > now,
+        PhoneVerificationChallenge.attempts < 5,
+    ).values(consumed_at=now).execution_options(synchronize_session=False))
+    if consumed.rowcount != 1:
+        db.rollback()
+        raise invalid
+    user = db.get(User, challenge.user_id)
+    if user is None or user.phone != payload.phone.strip():
+        db.rollback()
+        raise invalid
+    user.phone_verified = True
+    record_event(db, entity_type="user", entity_id=user.id, actor_id=user.id,
+                 event_type="phone_verified", payload={"phone_verified": True})
+    db.commit()
+    return {"phone_verified": True}
 
 
 def _password_reset_code_hash(challenge_id: str, code: str) -> str:
@@ -207,7 +353,7 @@ def request_password_reset(payload: PasswordResetRequest, request: Request,
     db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
     db.commit()
     user = db.scalar(select(User).where(User.phone == phone).with_for_update())
-    if user is not None:
+    if user is not None and user.phone_verified:
         code = f"{secrets.randbelow(1_000_000):06d}"
         challenge_id = new_id()
         try:

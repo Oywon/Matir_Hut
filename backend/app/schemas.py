@@ -29,6 +29,21 @@ class LoginRequest(BaseModel):
     }]})
 
 
+class PhoneVerificationRequest(BaseModel):
+    phone: str = Field(min_length=7, max_length=32)
+
+
+class PhoneVerificationConfirm(BaseModel):
+    phone: str = Field(min_length=7, max_length=32)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class RegistrationPendingResponse(BaseModel):
+    verification_required: bool = True
+    phone: str
+    message: str = "Verify this phone number before signing in."
+
+
 class PasswordResetRequest(BaseModel):
     phone: str = Field(min_length=7, max_length=32)
 
@@ -44,6 +59,7 @@ class UserResponse(BaseModel):
     name: str
     phone: str
     role: str
+    phone_verified: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

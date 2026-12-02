@@ -9,8 +9,12 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Added participant/reviewer-scoped PDF/JPEG/PNG evidence uploads with 10 MiB cap, filename normalization, media signature checks, private S3-compatible object storage, AES-256 server-side encryption request, short-lived attachment URLs, evidence metadata in checksum-covered packages, and cleanup on database failure.
 - Added signed SMS webhook delivery for password recovery. OTP values are held only as keyed hashes, expire in ten minutes, permit five attempts, are one-use, use enumeration-resistant request responses, and revoke all previous access tokens on reset.
 - New recovery requests invalidate older outstanding codes; a regression test covers stale-code rejection.
+- Production signup now requires phone ownership verification before login. Development registrations remain pre-verified, while production registration issues an SMS OTP and returns a pending-verification response without an access token.
+- The verification migration marks existing accounts unverified because their stored phone numbers were never confirmed; production users must verify before logging in, while development-mode login remains available.
+- Added verification resend/confirm routes with the same rate limits, expiry, attempt caps, one-use code handling, audit events, and account-enumeration protections; recovery cannot be requested for unverified production accounts.
 - Added Alembic revisions for file evidence metadata and recovery challenges, Compose/environment placeholders, recovery/storage configuration guidance, frontend integration notes, and focused route tests.
-- Local full test suite after these additions: 40 passed, 4 PostgreSQL-only tests skipped on SQLite. Fresh SQLite migration upgrade, one-revision downgrade, and re-upgrade passed.
+- Local full test suite after the current additions: 45 passed, 4 PostgreSQL-only tests skipped on SQLite. Fresh SQLite migration upgrade, one-revision downgrade, and re-upgrade passed; a legacy-account migration check confirmed historical phone numbers default to unverified.
+- SMS adapter tests verify exact webhook payload, HMAC signature, idempotency key, HTTPS/secret requirements, and normalized provider failures.
 
 - Audited README, project status, FastAPI routes, SQLAlchemy models, security, audit service, seed data, and existing workflow tests.
 - Preserved the pre-existing local edits in `backend/app/core/config.py` and `backend/tests/test_workflows.py`.
@@ -42,7 +46,7 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Radar now flags repeated identical sale terms, links transaction-level flags to moderator cases, and returns rule thresholds; additional discrepancy rules, validation, and broader evaluation remain.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
-- Password recovery OTP is implemented through a signed SMS webhook adapter; live SMS-provider delivery and phone-ownership verification during signup remain pending. Email recovery and refresh tokens remain pending.
+- Phone verification and password recovery OTP are implemented through a signed SMS webhook adapter; live SMS-provider delivery remains pending. Email recovery and refresh tokens remain pending.
 - Expand metrics/tracing beyond request IDs, complete deployment hardening, and define API versioning/deprecation policy.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 

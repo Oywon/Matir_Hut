@@ -201,6 +201,8 @@ The current backend provides the following API functionality under `/api/v1`.
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/auth/register` | Register a new user |
+| POST | `/auth/phone-verification/request` | Resend an OTP for an unverified account |
+| POST | `/auth/phone-verification/confirm` | Verify the registered phone number |
 | POST | `/auth/login` | Authenticate a user |
 | POST | `/auth/logout` | Revoke all current access tokens for the user |
 | POST | `/auth/password-reset/request` | Request an enumeration-resistant recovery OTP through the configured SMS webhook |
