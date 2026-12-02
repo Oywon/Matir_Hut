@@ -29,6 +29,16 @@ class LoginRequest(BaseModel):
     }]})
 
 
+class PasswordResetRequest(BaseModel):
+    phone: str = Field(min_length=7, max_length=32)
+
+
+class PasswordResetConfirm(BaseModel):
+    phone: str = Field(min_length=7, max_length=32)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class UserResponse(BaseModel):
     id: str
     name: str

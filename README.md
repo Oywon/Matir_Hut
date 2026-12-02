@@ -203,6 +203,8 @@ The current backend provides the following API functionality under `/api/v1`.
 | POST | `/auth/register` | Register a new user |
 | POST | `/auth/login` | Authenticate a user |
 | POST | `/auth/logout` | Revoke all current access tokens for the user |
+| POST | `/auth/password-reset/request` | Request an enumeration-resistant recovery OTP through the configured SMS webhook |
+| POST | `/auth/password-reset/confirm` | Set a new password with a one-time recovery code and revoke prior tokens |
 | GET | `/users/me` | Retrieve the authenticated user's profile |
 
 ### Fair-Price Information
@@ -247,6 +249,8 @@ The current backend provides the following API functionality under `/api/v1`.
 | GET | `/moderation/radar` | Return explainable screening indicators for authorized reviewers |
 | POST / GET | `/moderation/cases` | Open disputed-transaction reviews and list moderator cases |
 | POST | `/moderation/cases/{id}/evidence` | Add text/reference evidence to an open case |
+| POST | `/moderation/cases/{id}/evidence-files` | Upload private PDF/JPEG/PNG evidence to configured S3-compatible storage |
+| GET | `/moderation/evidence-files/{file_id}/download` | Create a participant/reviewer-authorized five-minute download URL |
 | GET | `/moderation/cases/{id}/evidence-package` | Export evidence, appeal state, and audit-chain checksums for staff review |
 | POST | `/moderation/cases/{id}/decision` | Record a reasoned moderator decision |
 | POST | `/moderation/cases/{id}/appeal` | Submit a participant appeal |

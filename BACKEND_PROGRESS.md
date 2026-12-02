@@ -6,6 +6,11 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Completed in this increment
 
+- Added participant/reviewer-scoped PDF/JPEG/PNG evidence uploads with 10 MiB cap, filename normalization, media signature checks, private S3-compatible object storage, AES-256 server-side encryption request, short-lived attachment URLs, evidence metadata in checksum-covered packages, and cleanup on database failure.
+- Added signed SMS webhook delivery for password recovery. OTP values are held only as keyed hashes, expire in ten minutes, permit five attempts, are one-use, use enumeration-resistant request responses, and revoke all previous access tokens on reset.
+- Added Alembic revisions for file evidence metadata and recovery challenges, Compose/environment placeholders, recovery/storage configuration guidance, frontend integration notes, and focused route tests.
+- Local full test suite after these additions: 40 passed, 4 PostgreSQL-only tests skipped on SQLite. Fresh SQLite migration upgrade, one-revision downgrade, and re-upgrade passed.
+
 - Audited README, project status, FastAPI routes, SQLAlchemy models, security, audit service, seed data, and existing workflow tests.
 - Preserved the pre-existing local edits in `backend/app/core/config.py` and `backend/tests/test_workflows.py`.
 - Added per-entity writer serialization before reading/appending audit chains, plus monotonic event timestamps for deterministic chain ordering.
@@ -32,11 +37,11 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 
 ## Current limitations and remaining work
 
-- Evidence packages currently support text/reference descriptions only; secure binary uploads, scanning, retention, and access controls remain unimplemented.
+- Binary evidence storage and participant/reviewer access controls are implemented. Live S3-compatible provider integration, malware scanning, provider retention configuration, and production object-store policy have not been configured or verified.
 - Radar now flags repeated identical sale terms, links transaction-level flags to moderator cases, and returns rule thresholds; additional discrepancy rules, validation, and broader evaluation remain.
 - Public aggregation is intentionally coarse but needs adversarial differencing review and broader privacy analysis before deployment.
 - Embedding/vector/hybrid retrieval, document-file ingestion, and RAG evaluation remain pending; current retrieval is lexical.
-- Optional SMS/email adapters, OTP, account recovery, and refresh tokens remain pending.
+- Password recovery OTP is implemented through a signed SMS webhook adapter; live SMS-provider delivery and phone-ownership verification during signup remain pending. Email recovery and refresh tokens remain pending.
 - Expand metrics/tracing beyond request IDs, complete deployment hardening, and define API versioning/deprecation policy.
 - Continue implementation in this PR with reviewable increments; do not describe the backend as complete while the items above remain.
 
@@ -97,3 +102,4 @@ Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
 - Local fresh-database migration round trip also passed after adding price-input uniqueness and moderation-case source revisions.
 - Docker Compose was exercised by GitHub CI; it is not installed locally.
 - Production deployment has not been run or verified.
+- Current requested preparation remains local/un-deployed. No S3, SMS webhook, production PostgreSQL, or production secret credentials were supplied; production delivery/deployment verification requires those values in deployment settings.

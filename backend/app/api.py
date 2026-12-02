@@ -3,8 +3,10 @@ from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import hmac
 import json
+import re
+import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -15,12 +17,14 @@ from app.core.config import settings
 from app.models import (
     CaseAppeal,
     CaseEvidence,
+    CaseEvidenceFile,
     InventoryLot,
     KnowledgeDocument,
     LoginAttempt,
     MarketObservation,
     ModerationCase,
     Notification,
+    PasswordResetChallenge,
     ProductionCost,
     SaleTransaction,
     StockMovement,
@@ -45,6 +49,8 @@ from app.schemas import (
     PriceInputResponse,
     PriceInputUpsert,
     PriceRangeResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
     RegisterRequest,
     SaleCreate,
     SaleResponse,
@@ -52,8 +58,15 @@ from app.schemas import (
 )
 from app.security import create_access_token, current_user, hash_password, require_roles, verify_password
 from app.services.audit import record_event, verify_entity_chain
+from app.services.evidence_storage import (
+    EvidenceStorageUnavailable,
+    create_evidence_download_url,
+    delete_evidence_object,
+    store_evidence_object,
+)
 from app.services.llm import generate_grounded_answer
 from app.services.rag import retrieve_public_evidence
+from app.services.sms import SmsDeliveryUnavailable, deliver_password_reset_code
 from app.services.workflows import expire_pending_transactions
 
 
@@ -63,6 +76,12 @@ PRICE_OUTLIER_LOW_RATIO = Decimal("0.5")
 PRICE_OUTLIER_HIGH_RATIO = Decimal("2")
 FARMER_VELOCITY_LIMIT = 5
 REPEATED_TERMS_LIMIT = 3
+MAX_CASE_EVIDENCE_BYTES = 10 * 1024 * 1024
+_EVIDENCE_FILE_SIGNATURES = {
+    "application/pdf": b"%PDF-",
+    "image/jpeg": b"\xff\xd8\xff",
+    "image/png": b"\x89PNG\r\n\x1a\n",
+}
 
 
 def _notify(db: Session, user_id: str, title: str, message: str) -> None:
@@ -158,6 +177,97 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         _record_login_failure(db, buckets, now)
         raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
     return AuthResponse(access_token=create_access_token(user), user=UserResponse.model_validate(user))
+
+
+def _password_reset_code_hash(challenge_id: str, code: str) -> str:
+    return hmac.new(settings.secret_key.encode("utf-8"),
+                    f"password-reset:{challenge_id}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+@router.post("/auth/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
+def request_password_reset(payload: PasswordResetRequest, request: Request,
+                           db: Session = Depends(get_db)):
+    """Send a recovery OTP without disclosing whether a phone is registered."""
+    now = datetime.now(timezone.utc)
+    phone = payload.phone.strip()
+    phone_hash = _login_bucket_hash("reset-phone", phone.casefold())
+    ip = request.client.host if request.client else "unknown"
+    ip_hash = _login_bucket_hash("reset-ip", ip)
+    window = now - timedelta(hours=1)
+    buckets = (phone_hash, ip_hash)
+    counts = db.execute(
+        select(LoginAttempt.bucket_hash, func.count(LoginAttempt.id))
+        .where(LoginAttempt.bucket_hash.in_(buckets), LoginAttempt.attempted_at >= window)
+        .group_by(LoginAttempt.bucket_hash)
+    ).all()
+    attempts = dict(counts)
+    if attempts.get(phone_hash, 0) >= 3 or attempts.get(ip_hash, 0) >= 20:
+        raise HTTPException(status_code=429, detail="Recovery requests are temporarily limited",
+                            headers={"Retry-After": "3600"})
+    db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
+    db.commit()
+    user = db.scalar(select(User).where(User.phone == phone))
+    if user is not None:
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        challenge_id = new_id()
+        try:
+            deliver_password_reset_code(phone=phone, code=code, request_id=challenge_id)
+        except SmsDeliveryUnavailable:
+            # Keep the same response for configured delivery failures and unknown accounts.
+            return {"message": "If the account exists, recovery instructions will be sent."}
+        db.add(PasswordResetChallenge(
+            id=challenge_id,
+            phone_hash=phone_hash,
+            user_id=user.id,
+            code_hash=_password_reset_code_hash(challenge_id, code),
+            expires_at=now + timedelta(minutes=10),
+        ))
+        db.commit()
+    return {"message": "If the account exists, recovery instructions will be sent."}
+
+
+@router.post("/auth/password-reset/confirm")
+def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    phone_hash = _login_bucket_hash("reset-phone", payload.phone.strip().casefold())
+    challenge = db.scalar(
+        select(PasswordResetChallenge)
+        .where(PasswordResetChallenge.phone_hash == phone_hash,
+               PasswordResetChallenge.consumed_at.is_(None),
+               PasswordResetChallenge.expires_at > now,
+               PasswordResetChallenge.attempts < 5)
+        .order_by(PasswordResetChallenge.created_at.desc())
+        .with_for_update()
+    )
+    invalid = HTTPException(status_code=400, detail="Recovery code is invalid or expired")
+    if challenge is None:
+        raise invalid
+    candidate_hash = _password_reset_code_hash(challenge.id, payload.code)
+    if not hmac.compare_digest(candidate_hash, challenge.code_hash):
+        challenge.attempts += 1
+        if challenge.attempts >= 5:
+            challenge.consumed_at = now
+        db.commit()
+        raise invalid
+    updated = db.execute(update(PasswordResetChallenge).where(
+        PasswordResetChallenge.id == challenge.id,
+        PasswordResetChallenge.consumed_at.is_(None),
+        PasswordResetChallenge.expires_at > now,
+        PasswordResetChallenge.attempts < 5,
+    ).values(consumed_at=now).execution_options(synchronize_session=False))
+    if updated.rowcount != 1:
+        db.rollback()
+        raise invalid
+    user = db.get(User, challenge.user_id)
+    if user is None:
+        db.rollback()
+        raise invalid
+    user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1
+    record_event(db, entity_type="user", entity_id=user.id, actor_id=user.id,
+                 event_type="password_reset", payload={"token_version": user.token_version})
+    db.commit()
+    return {"message": "Password updated. Sign in with the new password."}
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -856,6 +966,11 @@ def case_evidence_package(
         select(CaseEvidence).where(CaseEvidence.case_id == case.id)
         .order_by(CaseEvidence.created_at, CaseEvidence.id)
     ).all()
+    evidence_files = db.scalars(
+        select(CaseEvidenceFile).where(
+            CaseEvidenceFile.evidence_id.in_([item.id for item in evidence])
+        ).order_by(CaseEvidenceFile.created_at, CaseEvidenceFile.id)
+    ).all() if evidence else []
     appeal = db.scalar(select(CaseAppeal).where(CaseAppeal.case_id == case.id))
 
     def events_for(entity_type: str, entity_id: str) -> list[dict]:
@@ -902,6 +1017,7 @@ def case_evidence_package(
             "created_at": transaction.created_at,
         },
         "evidence": evidence,
+        "evidence_files": evidence_files,
         "appeal": appeal,
         "audit": {
             "case_events": events_for("case", case.id),
@@ -936,6 +1052,125 @@ def add_case_evidence(case_id: str, payload: EvidenceCreate, db: Session = Depen
                  event_type="evidence_submitted", payload={"evidence_id": evidence.id})
     db.commit()
     return evidence
+
+
+@router.post("/moderation/cases/{case_id}/evidence-files", status_code=status.HTTP_201_CREATED)
+async def upload_case_evidence_file(
+    case_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    case = db.scalar(select(ModerationCase).where(
+        ModerationCase.id == case_id
+    ).with_for_update())
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    transaction = db.get(SaleTransaction, case.transaction_id)
+    if user.role not in {"moderator", "admin"} and user.id not in {
+        transaction.farmer_id, transaction.buyer_id,
+    }:
+        raise HTTPException(status_code=403, detail="Only transaction participants can submit evidence")
+    if case.status not in {"open", "reviewing"}:
+        raise HTTPException(status_code=409, detail="Evidence submission is closed for this case")
+
+    safe_filename = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+    safe_filename = re.sub(r"[\x00-\x1f\x7f]", "", safe_filename).strip()
+    if not safe_filename or len(safe_filename) > 255:
+        raise HTTPException(status_code=422, detail="A valid file name of at most 255 characters is required")
+    content_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    signature = _EVIDENCE_FILE_SIGNATURES.get(content_type)
+    if signature is None:
+        raise HTTPException(status_code=415, detail="Evidence files must be PDF, JPEG, or PNG")
+    content = await file.read(MAX_CASE_EVIDENCE_BYTES + 1)
+    if len(content) > MAX_CASE_EVIDENCE_BYTES:
+        raise HTTPException(status_code=413, detail="Evidence files are limited to 10 MiB")
+    if not content.startswith(signature):
+        raise HTTPException(status_code=415, detail="File content does not match its declared media type")
+
+    evidence_id = new_id()
+    object_key = f"case-evidence/{case.id}/{evidence_id}"
+    digest = hashlib.sha256(content).hexdigest()
+    try:
+        store_evidence_object(key=object_key, body=content, content_type=content_type, sha256=digest)
+    except EvidenceStorageUnavailable:
+        raise HTTPException(status_code=503, detail="Private evidence storage is unavailable") from None
+
+    try:
+        evidence = CaseEvidence(
+            id=evidence_id,
+            case_id=case.id,
+            submitted_by=user.id,
+            evidence_type="file",
+            description=f"Uploaded file: {safe_filename}",
+        )
+        db.add(evidence)
+        db.flush()
+        file_record = CaseEvidenceFile(
+            evidence_id=evidence.id,
+            object_key=object_key,
+            original_filename=safe_filename,
+            content_type=content_type,
+            size_bytes=len(content),
+            sha256=digest,
+        )
+        db.add(file_record)
+        db.flush()
+        record_event(
+            db,
+            entity_type="case",
+            entity_id=case.id,
+            actor_id=user.id,
+            event_type="evidence_file_submitted",
+            payload={
+                "evidence_id": evidence.id,
+                "filename": safe_filename,
+                "content_type": content_type,
+                "size_bytes": len(content),
+                "sha256": digest,
+            },
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            delete_evidence_object(object_key)
+        except EvidenceStorageUnavailable:
+            pass
+        raise
+    return {
+        "id": file_record.id,
+        "evidence_id": evidence.id,
+        "filename": file_record.original_filename,
+        "content_type": file_record.content_type,
+        "size_bytes": file_record.size_bytes,
+        "sha256": file_record.sha256,
+    }
+
+
+@router.get("/moderation/evidence-files/{file_id}/download")
+def create_case_evidence_download(file_id: str, db: Session = Depends(get_db),
+                                  user: User = Depends(current_user)):
+    file_record = db.get(CaseEvidenceFile, file_id)
+    if file_record is None:
+        raise HTTPException(status_code=404, detail="Evidence file not found")
+    evidence = db.get(CaseEvidence, file_record.evidence_id)
+    case = db.get(ModerationCase, evidence.case_id)
+    transaction = db.get(SaleTransaction, case.transaction_id)
+    if user.role not in {"moderator", "admin"} and user.id not in {
+        transaction.farmer_id, transaction.buyer_id,
+    }:
+        raise HTTPException(status_code=403, detail="This evidence belongs to another account")
+    try:
+        download_url = create_evidence_download_url(
+            key=file_record.object_key,
+            filename=file_record.original_filename,
+            content_type=file_record.content_type,
+        )
+    except EvidenceStorageUnavailable:
+        raise HTTPException(status_code=503, detail="Private evidence storage is unavailable") from None
+    return {"download_url": download_url, "expires_in_seconds": 300,
+            "filename": file_record.original_filename, "sha256": file_record.sha256}
 
 
 @router.post("/moderation/cases/{case_id}/decision")
