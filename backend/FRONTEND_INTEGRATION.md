@@ -6,12 +6,12 @@ Run the backend from `backend/` with `uvicorn app.main:app --reload`. The API is
 
 The read-only MCP server runs separately with `python -m app.mcp_server` and listens at `http://127.0.0.1:8766/mcp`. It exposes `get_fair_price_range`, `get_public_market_summary`, and `search_verified_sources`. All tools carry read-only annotations and query only price guidance, privacy-filtered aggregates, or published source documents. `docker compose up --build` starts MCP alongside the API and PostgreSQL. For a public hostname, set `MCP_ALLOWED_HOSTS` to exact `host:port` values and `MCP_ALLOWED_ORIGINS` to trusted browser origins.
 
-For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authorization: Bearer <access_token>` on protected requests. Tokens expire after the configured `ACCESS_TOKEN_EXPIRE_MINUTES`. `POST /auth/logout` revokes all previously issued access tokens for the authenticated user; sign in again for a replacement token. There is no refresh-token endpoint. Public fair-range and market-summary reads do not require a token.
+For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authorization: Bearer <access_token>` on protected requests. Access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES`. Successful login and development registration also return an opaque refresh token. Send it to `POST /auth/refresh` to rotate it and receive a new token pair. Refresh sessions expire after 30 days of inactivity and have a 90-day absolute lifetime; refresh-token reuse revokes the user's sessions. Logout and password reset revoke all refresh sessions and access tokens. Keep refresh tokens in the frontend's protected credential store and never put them in URLs or logs. Public fair-range and market-summary reads do not require a token.
 
 ## Current API groups
 
 - `GET /health` (liveness) and `GET /ready` (database readiness)
-- `POST /auth/register`, `POST /auth/phone-verification/request`, `POST /auth/phone-verification/confirm`, `POST /auth/login`, `POST /auth/logout`, `POST /auth/password-reset/request`, `POST /auth/password-reset/confirm`, `GET /users/me`, `GET /buyers`
+- `POST /auth/register`, `POST /auth/phone-verification/request`, `POST /auth/phone-verification/confirm`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/password-reset/request`, `POST /auth/password-reset/confirm`, `GET /users/me`, `GET /buyers`
 - `GET /prices/fair-range?district=...&upazila=...&crop=onion`
 - `PUT /admin/prices/cost-input` (admin-managed cost, margin, range, source label; synthetic by default)
 - `POST /admin/prices/observations` (append source-labeled market observation; synthetic by default)

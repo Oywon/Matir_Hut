@@ -54,6 +54,10 @@ class PasswordResetConfirm(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
 
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=32, max_length=512)
+
+
 class UserResponse(BaseModel):
     id: str
     name: str
@@ -74,7 +78,9 @@ class BuyerOption(BaseModel):
 
 class AuthResponse(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
+    expires_in: int
     user: UserResponse
 
 

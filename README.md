@@ -207,6 +207,7 @@ The current backend provides the following API functionality under `/api/v1`.
 | POST | `/auth/logout` | Revoke all current access tokens for the user |
 | POST | `/auth/password-reset/request` | Request an enumeration-resistant recovery OTP through the configured SMS webhook |
 | POST | `/auth/password-reset/confirm` | Set a new password with a one-time recovery code and revoke prior tokens |
+| POST | `/auth/refresh` | Rotate an opaque refresh token and issue a short-lived access token |
 | GET | `/users/me` | Retrieve the authenticated user's profile |
 
 ### Fair-Price Information

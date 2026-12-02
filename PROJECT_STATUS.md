@@ -6,7 +6,7 @@ Updated: 2026-12-02
 
 - React + TypeScript + Vite public landing page and market-price view.
 - FastAPI + SQLAlchemy API with SQLite development support and PostgreSQL production support.
-- Argon2 password hashes, signed bearer tokens, role/ownership checks, logout/token revocation, production phone verification, password recovery, and persisted request throttles.
+- Argon2 password hashes, signed bearer tokens, role/ownership checks, rotating hashed refresh sessions, logout/replay revocation, production phone verification, password recovery, and persisted request throttles.
 - Alembic-managed schema, PostgreSQL CI, and concurrency coverage for audit writes, transaction confirmation, inventory release, and expiry workers.
 - Decimal-based explainable cost-plus fair-price ranges with source-labeled production costs and market observations.
 - Farmer sale submission, buyer-only confirmation/dispute, inventory declarations/releases, expiry handling, notifications, and hash-linked audit history.

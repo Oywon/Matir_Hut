@@ -26,6 +26,7 @@ from app.models import (
     Notification,
     PasswordResetChallenge,
     PhoneVerificationChallenge,
+    RefreshSession,
     ProductionCost,
     SaleTransaction,
     StockMovement,
@@ -55,6 +56,7 @@ from app.schemas import (
     PhoneVerificationConfirm,
     PhoneVerificationRequest,
     RegistrationPendingResponse,
+    RefreshRequest,
     RegisterRequest,
     SaleCreate,
     SaleResponse,
@@ -85,6 +87,8 @@ PRICE_OUTLIER_HIGH_RATIO = Decimal("2")
 FARMER_VELOCITY_LIMIT = 5
 REPEATED_TERMS_LIMIT = 3
 MAX_CASE_EVIDENCE_BYTES = 10 * 1024 * 1024
+REFRESH_TOKEN_TTL_DAYS = 30
+REFRESH_FAMILY_TTL_DAYS = 90
 _EVIDENCE_FILE_SIGNATURES = {
     "application/pdf": b"%PDF-",
     "image/jpeg": b"\xff\xd8\xff",
@@ -146,6 +150,31 @@ def _enforce_otp_request_limit(
     db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
     db.commit()
     return phone_hash
+
+
+def _issue_auth_response(
+    db: Session, user: User, *, family_id: str | None = None,
+    family_expires_at: datetime | None = None,
+) -> AuthResponse:
+    refresh_token = secrets.token_urlsafe(48)
+    now = datetime.now(timezone.utc)
+    family_id = family_id or new_id()
+    family_expires_at = family_expires_at or now + timedelta(days=REFRESH_FAMILY_TTL_DAYS)
+    if family_expires_at.tzinfo is None:
+        family_expires_at = family_expires_at.replace(tzinfo=timezone.utc)
+    db.add(RefreshSession(
+        user_id=user.id,
+        family_id=family_id,
+        token_hash=hashlib.sha256(refresh_token.encode("utf-8")).hexdigest(),
+        expires_at=min(now + timedelta(days=REFRESH_TOKEN_TTL_DAYS), family_expires_at),
+        family_expires_at=family_expires_at,
+    ))
+    return AuthResponse(
+        access_token=create_access_token(user),
+        refresh_token=refresh_token,
+        expires_in=settings.access_token_expire_minutes * 60,
+        user=UserResponse.model_validate(user),
+    )
 
 
 def _expire_pending(db: Session, user: User) -> None:
@@ -216,11 +245,13 @@ def register(payload: RegisterRequest, response: Response, request: Request,
         event_type="registered",
         payload={"role": user.role, "phone_verified": user.phone_verified},
     )
-    db.commit()
     if production_registration:
+        db.commit()
         response.status_code = status.HTTP_202_ACCEPTED
         return RegistrationPendingResponse(phone=phone)
-    return AuthResponse(access_token=create_access_token(user), user=UserResponse.model_validate(user))
+    auth_response = _issue_auth_response(db, user)
+    db.commit()
+    return auth_response
 
 
 @router.post("/auth/login", response_model=AuthResponse)
@@ -241,7 +272,9 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
     if settings.app_env == "production" and not user.phone_verified:
         raise HTTPException(status_code=403, detail="Phone verification is required before sign-in")
-    return AuthResponse(access_token=create_access_token(user), user=UserResponse.model_validate(user))
+    auth_response = _issue_auth_response(db, user)
+    db.commit()
+    return auth_response
 
 
 def _phone_verification_code_hash(challenge_id: str, code: str) -> str:
@@ -414,6 +447,10 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
         raise invalid
     user.password_hash = hash_password(payload.new_password)
     user.token_version += 1
+    db.execute(update(RefreshSession).where(
+        RefreshSession.user_id == user.id,
+        RefreshSession.revoked_at.is_(None),
+    ).values(revoked_at=now).execution_options(synchronize_session=False))
     record_event(db, entity_type="user", entity_id=user.id, actor_id=user.id,
                  event_type="password_reset", payload={"token_version": user.token_version})
     db.commit()
@@ -424,6 +461,10 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
 def logout(db: Session = Depends(get_db), user: User = Depends(current_user)):
     """Revoke all access tokens issued before this logout."""
     user.token_version += 1
+    db.execute(update(RefreshSession).where(
+        RefreshSession.user_id == user.id,
+        RefreshSession.revoked_at.is_(None),
+    ).values(revoked_at=datetime.now(timezone.utc)).execution_options(synchronize_session=False))
     record_event(
         db,
         entity_type="user",
@@ -433,6 +474,66 @@ def logout(db: Session = Depends(get_db), user: User = Depends(current_user)):
         payload={"token_version": user.token_version},
     )
     db.commit()
+
+
+@router.post("/auth/refresh", response_model=AuthResponse)
+def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db)):
+    token_hash = hashlib.sha256(payload.refresh_token.encode("utf-8")).hexdigest()
+    session = db.scalar(select(RefreshSession).where(
+        RefreshSession.token_hash == token_hash,
+    ).with_for_update())
+    unauthorized = HTTPException(status_code=401, detail="Refresh token is invalid or expired")
+    if session is None:
+        raise unauthorized
+    now = datetime.now(timezone.utc)
+    expiry = session.expires_at
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    if session.revoked_at is not None:
+        user = db.get(User, session.user_id)
+        if user is not None:
+            db.execute(update(RefreshSession).where(
+                RefreshSession.user_id == user.id,
+                RefreshSession.revoked_at.is_(None),
+            ).values(revoked_at=now).execution_options(synchronize_session=False))
+            user.token_version += 1
+            record_event(db, entity_type="user", entity_id=user.id, actor_id=user.id,
+                         event_type="refresh_token_reuse_detected",
+                         payload={"token_version": user.token_version})
+        db.commit()
+        raise unauthorized
+    if expiry <= now:
+        session.revoked_at = now
+        db.commit()
+        raise unauthorized
+    family_expiry = session.family_expires_at
+    if family_expiry.tzinfo is None:
+        family_expiry = family_expiry.replace(tzinfo=timezone.utc)
+    if family_expiry <= now:
+        db.execute(update(RefreshSession).where(
+            RefreshSession.family_id == session.family_id,
+            RefreshSession.revoked_at.is_(None),
+        ).values(revoked_at=now).execution_options(synchronize_session=False))
+        db.commit()
+        raise unauthorized
+    user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
+    if user is None or (settings.app_env == "production" and not user.phone_verified):
+        session.revoked_at = now
+        db.commit()
+        raise unauthorized
+    consumed = db.execute(update(RefreshSession).where(
+        RefreshSession.id == session.id,
+        RefreshSession.revoked_at.is_(None),
+        RefreshSession.expires_at > now,
+    ).values(revoked_at=now).execution_options(synchronize_session=False))
+    if consumed.rowcount != 1:
+        db.rollback()
+        raise unauthorized
+    auth_response = _issue_auth_response(
+        db, user, family_id=session.family_id, family_expires_at=session.family_expires_at,
+    )
+    db.commit()
+    return auth_response
 
 
 @router.get("/users/me", response_model=UserResponse)

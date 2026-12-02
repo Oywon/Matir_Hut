@@ -11,6 +11,7 @@ def test_password_recovery_uses_uniform_request_and_revokes_existing_tokens(clie
         "name": "Recovery farmer", "phone": "+8801700000711",
         "password": "OldPassword!123", "role": "farmer",
     }).json()
+    old_refresh = registered["refresh_token"]
     old_headers = {"Authorization": f"Bearer {registered['access_token']}"}
     existing = client.post("/api/v1/auth/password-reset/request", json={"phone": "+8801700000711"})
     unknown = client.post("/api/v1/auth/password-reset/request", json={"phone": "+8801700000712"})
@@ -30,6 +31,7 @@ def test_password_recovery_uses_uniform_request_and_revokes_existing_tokens(clie
     })
     assert reset.status_code == 200, reset.text
     assert client.get("/api/v1/users/me", headers=old_headers).status_code == 401
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh}).status_code == 401
     new_login = client.post("/api/v1/auth/login", json={
         "phone": "+8801700000711", "password": "NewPassword!456",
     })
