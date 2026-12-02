@@ -210,6 +210,8 @@ The current backend provides the following API functionality under `/api/v1`.
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/prices/fair-range` | Retrieve the configured fair-price range |
+| PUT | `/admin/prices/cost-input` | Admin upsert of source-labeled cost and margin inputs |
+| POST | `/admin/prices/observations` | Admin append of a source-labeled market observation |
 
 ### Transactions
 

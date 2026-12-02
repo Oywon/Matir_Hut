@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -30,6 +30,7 @@ class ProductionCost(Base):
         CheckConstraint("cost_per_kg > 0", name="ck_production_cost_positive"),
         CheckConstraint("margin_rate >= 0 AND margin_rate <= 1", name="ck_margin_rate_range"),
         CheckConstraint("range_rate >= 0 AND range_rate <= 1", name="ck_range_rate_range"),
+        UniqueConstraint("crop", "district", "upazila", name="uq_production_cost_location_crop"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)

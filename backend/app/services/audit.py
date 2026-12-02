@@ -48,7 +48,15 @@ def record_event(
     # a database write lock when the owning row is updated; PostgreSQL uses a
     # row lock. Keeping this lock until commit prevents two requests from
     # extending the same chain from the same head.
-    from app.models import InventoryLot, KnowledgeDocument, ModerationCase, SaleTransaction, User
+    from app.models import (
+        InventoryLot,
+        KnowledgeDocument,
+        MarketObservation,
+        ModerationCase,
+        ProductionCost,
+        SaleTransaction,
+        User,
+    )
 
     owner_models = {
         "transaction": SaleTransaction,
@@ -56,6 +64,8 @@ def record_event(
         "user": User,
         "case": ModerationCase,
         "knowledge_document": KnowledgeDocument,
+        "production_cost": ProductionCost,
+        "market_observation": MarketObservation,
     }
     owner_model = owner_models.get(entity_type)
     if owner_model is not None:

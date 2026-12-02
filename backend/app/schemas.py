@@ -147,6 +147,43 @@ class PriceRangeResponse(BaseModel):
     updated_at: datetime
 
 
+class PriceInputUpsert(BaseModel):
+    crop: str = Field(min_length=2, max_length=80)
+    district: str = Field(min_length=2, max_length=80)
+    upazila: str = Field(min_length=2, max_length=80)
+    cost_per_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    margin_rate: Decimal = Field(ge=0, le=1, max_digits=6, decimal_places=4)
+    range_rate: Decimal = Field(ge=0, le=1, max_digits=6, decimal_places=4)
+    source_label: str = Field(min_length=3, max_length=160)
+    simulated: bool = True
+
+    @field_validator("crop", "district", "upazila", "source_label")
+    @classmethod
+    def strip_price_input_text(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Value cannot be blank")
+        return stripped
+
+
+class MarketObservationCreate(BaseModel):
+    crop: str = Field(min_length=2, max_length=80)
+    district: str = Field(min_length=2, max_length=80)
+    upazila: str = Field(min_length=2, max_length=80)
+    market: str = Field(min_length=2, max_length=120)
+    price_per_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    source_label: str = Field(min_length=3, max_length=160)
+    simulated: bool = True
+
+    @field_validator("crop", "district", "upazila", "market", "source_label")
+    @classmethod
+    def strip_market_input_text(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Value cannot be blank")
+        return stripped
+
+
 class CaseCreate(BaseModel):
     transaction_id: str
     title: str = Field(min_length=3, max_length=160)

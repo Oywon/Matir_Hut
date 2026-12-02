@@ -7,7 +7,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -39,7 +39,9 @@ from app.schemas import (
     EvidenceCreate,
     KnowledgeDocumentCreate,
     LoginRequest,
+    MarketObservationCreate,
     MovementCreate,
+    PriceInputUpsert,
     PriceRangeResponse,
     RegisterRequest,
     SaleCreate,
@@ -227,6 +229,92 @@ def fair_range(
         simulated=config.simulated or any(item.simulated for item in observations),
         updated_at=config.updated_at,
     )
+
+
+@router.put("/admin/prices/cost-input")
+def upsert_price_input(
+    payload: PriceInputUpsert,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin")),
+):
+    key = (payload.crop, payload.district, payload.upazila)
+    config = db.scalar(select(ProductionCost).where(
+        ProductionCost.crop == key[0],
+        ProductionCost.district == key[1],
+        ProductionCost.upazila == key[2],
+    ).with_for_update())
+    created = config is None
+    if config is None:
+        config = ProductionCost(crop=key[0], district=key[1], upazila=key[2])
+        db.add(config)
+    config.cost_per_kg = payload.cost_per_kg
+    config.margin_rate = payload.margin_rate
+    config.range_rate = payload.range_rate
+    config.source_label = payload.source_label
+    config.simulated = payload.simulated
+    config.updated_at = datetime.now(timezone.utc)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Price inputs for this crop and location were concurrently created") from None
+    record_event(
+        db,
+        entity_type="production_cost",
+        entity_id=config.id,
+        actor_id=user.id,
+        event_type="price_inputs_created" if created else "price_inputs_updated",
+        payload={
+            "crop": config.crop,
+            "district": config.district,
+            "upazila": config.upazila,
+            "cost_per_kg": str(config.cost_per_kg),
+            "margin_rate": str(config.margin_rate),
+            "range_rate": str(config.range_rate),
+            "source_label": config.source_label,
+            "simulated": config.simulated,
+        },
+    )
+    db.commit()
+    return config
+
+
+@router.post("/admin/prices/observations", status_code=status.HTTP_201_CREATED)
+def create_market_observation(
+    payload: MarketObservationCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin")),
+):
+    observation = MarketObservation(
+        crop=payload.crop,
+        district=payload.district,
+        upazila=payload.upazila,
+        market=payload.market,
+        price_per_kg=payload.price_per_kg,
+        source_label=payload.source_label,
+        simulated=payload.simulated,
+        observed_at=datetime.now(timezone.utc),
+    )
+    db.add(observation)
+    db.flush()
+    record_event(
+        db,
+        entity_type="market_observation",
+        entity_id=observation.id,
+        actor_id=user.id,
+        event_type="market_observation_recorded",
+        payload={
+            "crop": observation.crop,
+            "district": observation.district,
+            "upazila": observation.upazila,
+            "market": observation.market,
+            "price_per_kg": str(observation.price_per_kg),
+            "source_label": observation.source_label,
+            "simulated": observation.simulated,
+        },
+    )
+    db.commit()
+    return observation
 
 
 @router.post("/transactions", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)

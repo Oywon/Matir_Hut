@@ -13,6 +13,8 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 - `GET /health` (liveness) and `GET /ready` (database readiness)
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /users/me`, `GET /buyers`
 - `GET /prices/fair-range?district=...&upazila=...&crop=onion`
+- `PUT /admin/prices/cost-input` (admin-managed cost, margin, range, source label; synthetic by default)
+- `POST /admin/prices/observations` (append source-labeled market observation; synthetic by default)
 - `POST /transactions`, `GET /transactions`, `POST /transactions/{id}/confirm`
 - `GET /transactions/{id}/history` (participant/admin/moderator audit history with a chain-integrity flag)
 - `POST /maintenance/transactions/expire-pending` (admin-triggered 48-hour expiry; operators can also schedule `python -m app.expire_transactions`)
