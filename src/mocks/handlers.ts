@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { formatMilliKg, parsePositiveDecimalKg, toMilliKgBigInt } from '../pages/buyer/buyerLotUtils'
 import { API_BASE_URL, ENDPOINTS } from '../api/endpoints'
 import {
   MOCK_ASSISTANT_ANSWER,
@@ -17,7 +18,16 @@ import {
 } from './fixtures'
 
 const apiUrl = (path: string) => `${API_BASE_URL}${path}`
+const devDeclaredLots = new Map<string, (typeof MOCK_LOTS)[number]>()
+const VALID_PURPOSES = new Set(['storage', 'resale', 'wholesale', 'processing', 'other'])
 const devTransactionStatuses = new Map<string, string>()
+
+function getEffectiveLots() {
+  if (import.meta.env.MODE === 'test') {
+    return MOCK_LOTS
+  }
+  return MOCK_LOTS.map((lot) => devDeclaredLots.get(lot.id) ?? lot)
+}
 
 function getDevMockTransactions() {
   if (import.meta.env.MODE === 'test') {
@@ -198,35 +208,118 @@ export const handlers = [
     })
   }),
 
-  http.get(apiUrl(ENDPOINTS.inventory.lots), () => HttpResponse.json(MOCK_LOTS)),
+  http.get(apiUrl(ENDPOINTS.inventory.lots), () => HttpResponse.json(getEffectiveLots())),
 
   http.post(apiUrl('/inventory/lots/:lotId/declaration'), async ({ params, request }) => {
-    const body = (await request.json().catch(() => ({}))) as Record<string, string>
-    return HttpResponse.json({
-      ...MOCK_LOTS[0],
-      id: String(params.lotId),
-      purpose: body.purpose ?? 'storage',
-      storage_location: body.storage_location ?? 'Faridpur warehouse',
-      expected_release_date: body.expected_release_date ?? '2026-12-20',
-    })
+    const lotId = String(params.lotId)
+    const lot = getEffectiveLots().find((item) => item.id === lotId)
+    if (!lot) {
+      return HttpResponse.json({ detail: 'Lot not found' }, { status: 404 })
+    }
+    if (lot.purpose !== null) {
+      return HttpResponse.json(
+        { detail: 'A declaration already exists; corrections must be recorded as new audit events' },
+        { status: 409 },
+      )
+    }
+
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
+    const purpose = typeof body.purpose === 'string' ? body.purpose : ''
+    const storageLocation = typeof body.storage_location === 'string' ? body.storage_location.trim() : ''
+    const expectedReleaseDate =
+      typeof body.expected_release_date === 'string' ? body.expected_release_date : ''
+    const todayIso = new Date().toISOString().slice(0, 10)
+
+    if (!VALID_PURPOSES.has(purpose)) {
+      return HttpResponse.json({ detail: 'Invalid declaration purpose' }, { status: 422 })
+    }
+    if (storageLocation.length < 2 || storageLocation.length > 160) {
+      return HttpResponse.json(
+        { detail: 'Storage location must be between 2 and 160 characters' },
+        { status: 422 },
+      )
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expectedReleaseDate) || expectedReleaseDate < todayIso) {
+      return HttpResponse.json(
+        { detail: 'Expected release date cannot be in the past' },
+        { status: 422 },
+      )
+    }
+
+    const updatedLot = {
+      ...lot,
+      purpose,
+      storage_location: storageLocation,
+      expected_release_date: `${expectedReleaseDate}T00:00:00Z`,
+    }
+    if (import.meta.env.MODE !== 'test') {
+      devDeclaredLots.set(lotId, updatedLot)
+    }
+    return HttpResponse.json(updatedLot)
   }),
 
   http.post(apiUrl('/inventory/lots/:lotId/movements'), async ({ params, request }) => {
-    const body = (await request.json().catch(() => ({}))) as {
-      movement_type?: string
-      quantity_kg?: string
-      note?: string
+    const lotId = String(params.lotId)
+    const lot = getEffectiveLots().find((item) => item.id === lotId)
+    if (!lot) {
+      return HttpResponse.json({ detail: 'Lot not found' }, { status: 404 })
     }
+    if (lot.purpose === null) {
+      return HttpResponse.json(
+        { detail: 'Declare the lot before recording movements' },
+        { status: 409 },
+      )
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      movement_type?: unknown
+      quantity_kg?: unknown
+      note?: unknown
+    }
+    const movementType = typeof body.movement_type === 'string' ? body.movement_type : ''
+    const parsedQty =
+      typeof body.quantity_kg === 'string' ? parsePositiveDecimalKg(body.quantity_kg) : null
+    const rawNote = body.note
+    if (movementType !== 'release' && movementType !== 'loss') {
+      return HttpResponse.json({ detail: 'Invalid movement type' }, { status: 422 })
+    }
+    if (!parsedQty) {
+      return HttpResponse.json({ detail: 'Movement quantity must be positive' }, { status: 422 })
+    }
+    if (typeof rawNote === 'string' && rawNote.length > 1000) {
+      return HttpResponse.json({ detail: 'Note exceeds 1000 characters' }, { status: 422 })
+    }
+
+    const availableMilliKg = toMilliKgBigInt(lot.remaining_quantity_kg) ?? 0n
+    const requestedMilliKg = toMilliKgBigInt(parsedQty) ?? 0n
+    if (requestedMilliKg > availableMilliKg) {
+      return HttpResponse.json(
+        { detail: 'Movement quantity exceeds remaining inventory' },
+        { status: 422 },
+      )
+    }
+
+    const nextRemaining = formatMilliKg(availableMilliKg - requestedMilliKg)
+    const normalizedNote = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim() : null
+
+    if (import.meta.env.MODE !== 'test') {
+      devDeclaredLots.set(lotId, {
+        ...lot,
+        remaining_quantity_kg: nextRemaining,
+      })
+    }
+
     return HttpResponse.json({
       movement: {
         id: 'mov-001',
-        lot_id: String(params.lotId),
+        lot_id: lotId,
         actor_id: MOCK_USERS.buyer.id,
-        movement_type: body.movement_type ?? 'release',
-        quantity_kg: body.quantity_kg ?? '20.000',
-        note: body.note ?? null,
+        movement_type: movementType,
+        quantity_kg: parsedQty,
+        note: normalizedNote,
+        created_at: new Date().toISOString(),
       },
-      remaining_quantity_kg: '360.000',
+      remaining_quantity_kg: nextRemaining,
     })
   }),
 

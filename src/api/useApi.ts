@@ -229,14 +229,30 @@ export const apiClient = {
       body: JSON.stringify({ confirm: false, reason } satisfies ConfirmationPayload),
     }),
 
-  getLots: (): Promise<Lot[]> => apiRequest<Lot[]>(ENDPOINTS.inventory.lots),
+  getLots: async (signalOrContext?: AbortSignal | { signal?: AbortSignal }): Promise<Lot[]> => {
+    const lots = await apiRequest<Lot[]>(ENDPOINTS.inventory.lots, {
+      signal: resolveAbortSignal(signalOrContext),
+    })
+    if (!Array.isArray(lots)) {
+      throw new ApiError('Unexpected inventory lots response', { status: 500 })
+    }
+    return lots
+  },
 
   /**
    * Backend does not expose GET /inventory/lots/{lotId}; retrieves collection via GET /inventory/lots
    * and locates the matching lot client-side without inventing a backend route.
    */
-  getLot: async (lotId: string): Promise<Lot> => {
-    const lots = await apiRequest<Lot[]>(ENDPOINTS.inventory.lots)
+  getLot: async (
+    lotId: string,
+    signalOrContext?: AbortSignal | { signal?: AbortSignal },
+  ): Promise<Lot> => {
+    const lots = await apiRequest<Lot[]>(ENDPOINTS.inventory.lots, {
+      signal: resolveAbortSignal(signalOrContext),
+    })
+    if (!Array.isArray(lots)) {
+      throw new ApiError('Unexpected inventory lots response', { status: 500 })
+    }
     const match = lots.find((lot) => lot.id === lotId)
     if (!match) {
       throw new ApiError('Lot not found', { status: 404 })
@@ -391,8 +407,16 @@ export function usePublicSummaryQuery(district = 'Faridpur', crop = 'onion') {
 export function useLotsQuery(enabled = true) {
   return useQuery({
     queryKey: ['lots'],
-    queryFn: apiClient.getLots,
+    queryFn: ({ signal }) => apiClient.getLots(signal),
     enabled,
+  })
+}
+
+export function useBuyerLotQuery(lotId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['buyer-lot', lotId ?? ''],
+    queryFn: ({ signal }) => apiClient.getLot(lotId ?? '', signal),
+    enabled: enabled && Boolean(lotId),
   })
 }
 
@@ -497,7 +521,14 @@ export function useDeclareStockMutation() {
   return useMutation({
     mutationFn: ({ lotId, payload }: { lotId: string; payload: StockDeclaration }) =>
       apiClient.declareStock(lotId, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lots'] }),
+    onSuccess: async (updatedLot, { lotId }) => {
+      queryClient.setQueryData(['buyer-lot', lotId], updatedLot)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['lots'] }),
+        queryClient.invalidateQueries({ queryKey: ['buyer-lot', lotId] }),
+        queryClient.invalidateQueries({ queryKey: ['lot-history', lotId] }),
+      ])
+    },
   })
 }
 
@@ -506,6 +537,20 @@ export function useRecordReleaseMutation() {
   return useMutation({
     mutationFn: ({ lotId, payload }: { lotId: string; payload: StockMovementCreate }) =>
       apiClient.recordRelease(lotId, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lots'] }),
+    onSuccess: async (result, { lotId }) => {
+      queryClient.setQueryData<Lot | undefined>(['buyer-lot', lotId], (previous) =>
+        previous
+          ? {
+              ...previous,
+              remaining_quantity_kg: result.remaining_quantity_kg,
+            }
+          : previous,
+      )
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['lots'] }),
+        queryClient.invalidateQueries({ queryKey: ['buyer-lot', lotId] }),
+        queryClient.invalidateQueries({ queryKey: ['lot-history', lotId] }),
+      ])
+    },
   })
 }

@@ -557,3 +557,103 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .pending-lot-grid { grid-template-columns: 1fr; }
   .pending-lot-actions { flex-direction: column-reverse; align-items: stretch; }
 }
+
+/* Phase 7.3 Buyer Inventory Lots List */
+.buyer-lots-page { display: flex; flex-direction: column; gap: 16px; }
+.buyer-lots-header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.buyer-lots-list-card { min-width: 0; }
+.buyer-lots-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.buyer-lot-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; min-width: 0; }
+.buyer-lot-card .pending-lot-header { flex-wrap: wrap; }
+.buyer-lot-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.buyer-lot-footer { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.buyer-lot-note, .buyer-lot-details-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.buyer-lot-note svg { flex: 0 0 auto; margin-top: 2px; }
+
+@media (max-width: 767px) {
+  .buyer-lots-grid { grid-template-columns: 1fr; }
+  .buyer-lot-badges { justify-content: flex-start; }
+}
+
+@media (max-width: 620px) {
+  .buyer-lots-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .buyer-lots-header-actions { flex-direction: column; align-items: stretch; }
+  .buyer-lots-page .welcome-row .button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* Phase 7.1 Buyer Stock Declaration */
+.stock-declaration-page { display: flex; flex-direction: column; gap: 16px; }
+.stock-declaration-form-card, .stock-declared-card { display: flex; flex-direction: column; gap: 14px; }
+.stock-form-header h2, .stock-declared-card h2 { margin: 0; color: var(--green-950); font-size: 18px; }
+.stock-form-header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.stock-declared-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 9px; background: #f4f7f2; border: 1px solid #dce4d8; color: #364736; font-size: 13px; line-height: 1.55; }
+.stock-declared-note svg { flex: 0 0 auto; margin-top: 2px; }
+.stock-submit-error { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 9px; font-size: 13.5px; line-height: 1.5; }
+.stock-submit-error svg { flex: 0 0 auto; margin-top: 2px; }
+.stock-declaration-form { display: flex; flex-direction: column; gap: 16px; }
+.stock-declaration-form .form-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stock-declaration-form label { font-size: 13.5px; font-weight: 600; color: var(--green-950); }
+.stock-declaration-form input, .stock-declaration-form select { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cfd8cc; font: inherit; font-size: 14px; background: #fff; color: var(--green-950); }
+.stock-declaration-form input:focus-visible, .stock-declaration-form select:focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; }
+.stock-declaration-form .field-hint { margin-top: 2px; font-size: 12px; }
+.field-error { margin: 2px 0 0; color: #9c3d31; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
+.stock-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; padding-top: 4px; }
+
+@media (max-width: 620px) {
+  .stock-declaration-page .welcome-row,
+  .stock-release-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .stock-declaration-page .welcome-row .button,
+  .stock-release-page .welcome-row .button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 13.5px;
+  }
+  .stock-form-actions { flex-direction: column; align-items: stretch; }
+}
+
+/* Phase 7.2 Buyer Stock Release */
+.stock-release-page { display: flex; flex-direction: column; gap: 16px; }
+.stock-release-form-card { display: flex; flex-direction: column; gap: 14px; }
+.release-available-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f3f8f0 0%, #eaf3e5 100%);
+  border: 1px solid #cfe0c9;
+}
+.release-available-label { color: var(--green-800); font-size: 12.5px; font-weight: 600; }
+.release-available-value {
+  color: var(--green-950);
+  font-size: clamp(24px, 5vw, 32px);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.release-available-sub { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.stock-declaration-form input.readonly-field {
+  background: #f5f7f3;
+  color: #364736;
+  cursor: default;
+}
+.release-notes-textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #cfd8cc;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+  color: var(--green-950);
+  resize: vertical;
+}
+.release-notes-textarea:focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; }

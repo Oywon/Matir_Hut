@@ -8,8 +8,11 @@ import { useAuth } from './auth/useAuth'
 import { RegisterPage } from './pages/AuthPages'
 import { LoginPage } from './pages/auth/Login'
 import { OnboardingPage } from './pages/auth/Onboarding'
-import { BuyerAppealsPage, BuyerLotsPage } from './pages/BuyerPages'
+import { BuyerAppealsPage } from './pages/BuyerPages'
+import { Lots as BuyerLotsPage } from './pages/buyer/Lots'
 import { Pending as BuyerPendingPage } from './pages/buyer/Pending'
+import { Release } from './pages/buyer/Release'
+import { StockDeclaration } from './pages/buyer/StockDeclaration'
 import { FarmerPricePage } from './pages/FarmerPages'
 import { FairPrice } from './pages/farmer/FairPrice'
 import { LotDetail } from './pages/farmer/LotDetail'
@@ -73,6 +76,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['buyer']}>
             <BuyerLotsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/buyer/lots/:id/declare-stock"
+        element={
+          <ProtectedRoute allowedRoles={['buyer']}>
+            <StockDeclaration />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/buyer/lots/:id/release"
+        element={
+          <ProtectedRoute allowedRoles={['buyer']}>
+            <Release />
           </ProtectedRoute>
         }
       />
