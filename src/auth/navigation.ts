@@ -48,7 +48,7 @@ export const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
 }
 
 export const ROLE_HOME_ROUTES: Record<UserRole, string> = {
-  farmer: '/farmer/sale',
+  farmer: '/farmer/price',
   buyer: '/buyer/pending',
   moderator: '/moderator',
   authority: '/authority',
@@ -66,7 +66,7 @@ export function isKnownRole(role: string | undefined): role is UserRole {
 }
 
 export function getHomeRouteForRole(role: string | undefined): string {
-  return isKnownRole(role) ? ROLE_HOME_ROUTES[role] : '/'
+  return isKnownRole(role) ? ROLE_HOME_ROUTES[role] : '/public'
 }
 
 export function getNavItemsForRole(role: string | undefined): NavItem[] {

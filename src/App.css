@@ -350,9 +350,9 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 
 .mobile-drawer { display: none; }
 .simulated-strip { border-bottom: 1px solid #efe0bd; background: #fffaf0; color: #7a5c28; font-size: 11.5px; }
-.simulated-strip-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 0; }
+.simulated-strip-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 0; max-width: 100%; }
 .simulated-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 4px; background: #f9edcf; color: #8c651c; font-weight: 700; font-size: 10.5px; }
-.dev-mock-pill { padding: 2px 7px; border-radius: 4px; background: #fdecea; color: #9c3d31; font-size: 10.5px; }
+.dev-mock-pill { padding: 2px 7px; border-radius: 4px; background: #fdecea; color: #9c3d31; font-size: 10.5px; max-width: 100%; overflow-wrap: anywhere; }
 
 .auth-page-embedded { display: grid; place-items: center; padding: 48px 24px 64px; background: radial-gradient(ellipse at 50% 30%, #eef4e8 0, #f9faf5 49%, #FAF9F2 78%); }
 .dev-mock-box { margin-top: 16px; padding: 12px; border: 1px dashed #d4c49c; border-radius: 9px; background: #fffcf4; display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: #6e572c; }
@@ -372,3 +372,11 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 @media (max-width: 620px) {
   .user-menu-meta { display: none; }
 }
+
+/* Phase 2 Auth & Onboarding controls */
+.auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+.auth-tabs .button { flex: 1; }
+.field-hint { display: block; margin-top: -6px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.otp-actions-row { display: flex; align-items: center; gap: 8px; }
+.form-stack label.checkbox-row { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 1.5; cursor: pointer; }
+.form-stack label.checkbox-row input[type="checkbox"] { width: 16px; height: 16px; min-height: 16px; margin-top: 2px; flex: 0 0 auto; accent-color: var(--green-800); }

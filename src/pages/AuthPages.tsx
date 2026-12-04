@@ -9,7 +9,6 @@ import { apiClient } from '../api/useApi'
 import { getHomeRouteForRole } from '../auth/navigation'
 import { useAuth } from '../auth/useAuth'
 import { AppShell } from '../layout/AppShell'
-import { PlaceholderCard } from './PlaceholderCard'
 
 const MOCK_ROLES: UserRole[] = ['farmer', 'buyer', 'moderator', 'authority', 'admin']
 
@@ -257,35 +256,11 @@ function AuthFormView({ mode, headingAs = 'h1' }: { mode: 'login' | 'register'; 
   )
 }
 
-export function LoginPage() {
+export function RegisterPage() {
   return (
     <AppShell>
       <main className="auth-page-embedded">
-        <AuthFormView mode="login" />
-      </main>
-    </AppShell>
-  )
-}
-
-export function OnboardingPage() {
-  const { t } = useTranslation()
-  return (
-    <AppShell>
-      <main className="container market-main">
-        <div className="welcome-row">
-          <div>
-            <span className="eyebrow plain">{t('pages.onboarding.eyebrow')}</span>
-            <h1>{t('pages.onboarding.title')}</h1>
-            <p>{t('pages.onboarding.subtitle')}</p>
-          </div>
-        </div>
-        <div className="workspace-grid">
-          <AuthFormView mode="register" headingAs="h2" />
-          <PlaceholderCard
-            title={t('pages.onboarding.comingSoonNote')}
-            description={t('pages.onboarding.subtitle')}
-          />
-        </div>
+        <AuthFormView mode="register" />
       </main>
     </AppShell>
   )

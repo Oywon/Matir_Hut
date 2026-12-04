@@ -6,6 +6,7 @@ import type { User, UserRole } from '../api/types'
  * and NEVER a substitute for backend authentication and authorization.
  */
 const DEV_MOCK_SESSION_KEY = 'swachchhohat_dev_mock_role'
+export const DEV_MOCK_OTP = '123456'
 
 export const DEV_MOCK_USERS: Record<UserRole, User> = {
   farmer: {
@@ -47,6 +48,11 @@ export const DEV_MOCK_USERS: Record<UserRole, User> = {
 
 export function isDevMockAuthEnabled(): boolean {
   return Boolean(import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCK_AUTH === 'true')
+}
+
+export function getDevMockUserByPhone(normalizedPhone: string): User {
+  const match = Object.values(DEV_MOCK_USERS).find((u) => u.phone === normalizedPhone)
+  return match ?? DEV_MOCK_USERS.farmer
 }
 
 export function getStoredDevMockUser(): User | null {

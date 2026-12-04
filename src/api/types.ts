@@ -49,6 +49,19 @@ export interface OtpVerifyPayload {
   code: string
 }
 
+/**
+ * Current backend POST /auth/phone-verification/confirm returns { phone_verified: boolean }.
+ * Token fields remain optional for dev mock / test flows or future passwordless OTP login support.
+ */
+export interface OtpVerifyResponse {
+  phone_verified: boolean
+  access_token?: string
+  refresh_token?: string
+  token_type?: string
+  expires_in?: number
+  user?: User
+}
+
 export interface PasswordResetConfirmPayload {
   phone: string
   code: string

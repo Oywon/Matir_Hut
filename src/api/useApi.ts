@@ -25,6 +25,7 @@ import type {
   ModerationCase,
   NotificationItem,
   OtpVerifyPayload,
+  OtpVerifyResponse,
   PasswordResetConfirmPayload,
   PriceInputResponse,
   PriceInputUpsertPayload,
@@ -90,12 +91,17 @@ export const apiClient = {
       },
     ),
 
-  verifyOtp: (payload: OtpVerifyPayload) =>
-    apiRequest<{ phone_verified: boolean }>(ENDPOINTS.auth.confirmPhoneVerification, {
+  verifyOtp: async (payload: OtpVerifyPayload): Promise<OtpVerifyResponse> => {
+    const data = await apiRequest<OtpVerifyResponse>(ENDPOINTS.auth.confirmPhoneVerification, {
       method: 'POST',
       body: JSON.stringify(payload),
       skipAuth: true,
-    }),
+    })
+    if (data.access_token) {
+      storeAuthTokens({ access_token: data.access_token, refresh_token: data.refresh_token })
+    }
+    return data
+  },
 
   confirmPasswordReset: (payload: PasswordResetConfirmPayload) =>
     apiRequest<{ message: string }>(ENDPOINTS.auth.confirmPasswordReset, {

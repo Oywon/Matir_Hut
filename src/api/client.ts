@@ -67,6 +67,15 @@ export function clearAuthTokens(): void {
   }
 }
 
+export const AUTH_EXPIRED_EVENT = 'swachchhohat:auth-expired'
+
+function notifyAuthExpired(): void {
+  clearAuthTokens()
+  if (typeof globalThis.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    globalThis.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT))
+  }
+}
+
 function extractErrorMessage(body: unknown, status: number): string {
   if (body && typeof body === 'object' && 'detail' in body) {
     const detail = (body as { detail?: unknown }).detail
@@ -162,6 +171,7 @@ export async function apiRequest<T>(path: string, init: ApiRequestOptions = {}):
     if (newAccessToken) {
       return apiRequest<T>(path, { ...init, skipRefreshRetry: true })
     }
+    notifyAuthExpired()
   }
 
   if (!response.ok) {

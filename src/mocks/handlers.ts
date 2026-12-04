@@ -60,16 +60,30 @@ export const handlers = [
   http.post(apiUrl(ENDPOINTS.auth.refresh), () => HttpResponse.json(MOCK_AUTH_RESPONSE)),
   http.post(apiUrl(ENDPOINTS.auth.logout), () => new HttpResponse(null, { status: 204 })),
 
-  http.post(apiUrl(ENDPOINTS.auth.requestPhoneVerification), () =>
-    HttpResponse.json({ message: 'If verification is needed, a code will be sent.' }, { status: 202 }),
-  ),
+  http.post(apiUrl(ENDPOINTS.auth.requestPhoneVerification), async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as { phone?: string } | null
+    if (!body?.phone || body.phone.trim().length < 7) {
+      return HttpResponse.json({ detail: 'Invalid phone number' }, { status: 422 })
+    }
+    return HttpResponse.json({ message: 'If verification is needed, a code will be sent.' }, { status: 202 })
+  }),
 
   http.post(apiUrl(ENDPOINTS.auth.confirmPhoneVerification), async ({ request }) => {
-    const body = (await request.json().catch(() => null)) as { code?: string } | null
-    if (body?.code === '000000') {
+    const body = (await request.json().catch(() => null)) as { phone?: string; code?: string } | null
+    if (!body?.code || body.code !== '123456') {
       return HttpResponse.json({ detail: 'Verification code is invalid or expired' }, { status: 400 })
     }
-    return HttpResponse.json({ phone_verified: true })
+    const normalizedPhone = (body.phone ?? '').trim()
+    const matchedUser =
+      Object.values(MOCK_USERS).find((u) => u.phone === normalizedPhone) ?? MOCK_USERS.farmer
+    return HttpResponse.json({
+      phone_verified: true,
+      access_token: `mock-dev-access-token-${matchedUser.role}`,
+      refresh_token: `mock-dev-refresh-token-${matchedUser.role}`,
+      token_type: 'bearer',
+      expires_in: 900,
+      user: matchedUser,
+    })
   }),
 
   http.post(apiUrl(ENDPOINTS.auth.requestPasswordReset), () =>
@@ -87,6 +101,11 @@ export const handlers = [
     const authHeader = request.headers.get('Authorization')
     if (!authHeader) {
       return HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 })
+    }
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim()
+    const roleSuffix = token.replace('mock-dev-access-token-', '')
+    if (roleSuffix in MOCK_USERS) {
+      return HttpResponse.json(MOCK_USERS[roleSuffix])
     }
     return HttpResponse.json(MOCK_USERS.farmer)
   }),

@@ -35,9 +35,14 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
         <section className="content-card" role="alert">
           <h1>{t('common.unauthorizedTitle')}</h1>
           <p>{t('common.unauthorizedBody')}</p>
-          <Link className="button button-primary button-small" to={getHomeRouteForRole(user.role)}>
-            {t('common.backToPortal')}
-          </Link>
+          <div className="hero-actions">
+            <Link className="button button-primary button-small" to={getHomeRouteForRole(user.role)}>
+              {t('common.backToPortal')}
+            </Link>
+            <Link className="button button-outline button-small" to="/public">
+              {t('nav.publicSummary')}
+            </Link>
+          </div>
         </section>
       </main>
     )

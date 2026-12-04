@@ -5,7 +5,9 @@ import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { getHomeRouteForRole } from './auth/navigation'
 import { useAuth } from './auth/useAuth'
-import { LoginPage, OnboardingPage } from './pages/AuthPages'
+import { RegisterPage } from './pages/AuthPages'
+import { LoginPage } from './pages/auth/Login'
+import { OnboardingPage } from './pages/auth/Onboarding'
 import { BuyerAppealsPage, BuyerLotsPage, BuyerPendingPage } from './pages/BuyerPages'
 import { FarmerLotsPage, FarmerPricePage, FarmerSalePage } from './pages/FarmerPages'
 import { HomePage } from './pages/HomePage'
@@ -23,7 +25,7 @@ export function AppRoutes() {
       <Route path="/" element={<HomePage />} />
       <Route path="/market" element={<FarmerPricePage />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<OnboardingPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/public" element={<PublicPage />} />
       <Route path="/docs" element={<DocsPage />} />
