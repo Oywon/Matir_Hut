@@ -131,13 +131,15 @@ export interface Transaction {
   id: string
   farmer_id: string
   buyer_id: string
+  /** Optional buyer display name if provided by API; backend SaleResponse returns buyer_id only. */
+  buyer_name?: string | null
   crop: string
   quantity_kg: string
   price_per_kg: string
   district: string
   upazila: string
   sale_date: string
-  status: 'pending' | 'confirmed' | 'disputed' | 'unconfirmed' | string
+  status: 'pending' | 'confirmed' | 'released' | 'rejected' | 'disputed' | 'unconfirmed' | string
   notes?: string | null
   created_at: string
 }
@@ -193,12 +195,15 @@ export interface LotEvent {
   id: string
   entity_type?: string
   entity_id?: string
-  actor_id: string
+  actor_id: string | null
+  actor_role?: string | null
   event_type: string
   payload_json?: string
   payload?: Record<string, unknown>
   payload_valid_json?: boolean
-  occurred_at: string
+  previous_status?: string | null
+  new_status?: string | null
+  occurred_at?: string | null
   previous_hash: string
   event_hash: string
 }

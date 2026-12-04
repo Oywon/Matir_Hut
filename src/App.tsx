@@ -9,8 +9,10 @@ import { RegisterPage } from './pages/AuthPages'
 import { LoginPage } from './pages/auth/Login'
 import { OnboardingPage } from './pages/auth/Onboarding'
 import { BuyerAppealsPage, BuyerLotsPage, BuyerPendingPage } from './pages/BuyerPages'
-import { FarmerLotsPage, FarmerPricePage } from './pages/FarmerPages'
+import { FarmerPricePage } from './pages/FarmerPages'
 import { FairPrice } from './pages/farmer/FairPrice'
+import { LotDetail } from './pages/farmer/LotDetail'
+import { Lots } from './pages/farmer/Lots'
 import { SaleEntry } from './pages/farmer/SaleEntry'
 import { HomePage } from './pages/HomePage'
 import { DocsPage, PublicPage } from './pages/PublicPages'
@@ -45,7 +47,15 @@ export function AppRoutes() {
         path="/farmer/lots"
         element={
           <ProtectedRoute allowedRoles={['farmer']}>
-            <FarmerLotsPage />
+            <Lots />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farmer/lots/:id"
+        element={
+          <ProtectedRoute allowedRoles={['farmer']}>
+            <LotDetail />
           </ProtectedRoute>
         }
       />

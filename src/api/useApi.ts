@@ -43,6 +43,14 @@ import type {
   User,
 } from './types'
 
+function resolveAbortSignal(input?: AbortSignal | { signal?: AbortSignal }): AbortSignal | undefined {
+  if (input instanceof AbortSignal) return input
+  if (input && typeof input === 'object' && input.signal instanceof AbortSignal) {
+    return input.signal
+  }
+  return undefined
+}
+
 export const apiClient = {
   // Authentication & user
   login: async (payload: LoginPayload): Promise<AuthResponse> => {
@@ -77,7 +85,10 @@ export const apiClient = {
 
   getMe: (): Promise<User> => apiRequest<User>(ENDPOINTS.users.me),
 
-  getBuyers: (): Promise<BuyerOption[]> => apiRequest<BuyerOption[]>(ENDPOINTS.users.buyers),
+  getBuyers: (signalOrContext?: AbortSignal | { signal?: AbortSignal }): Promise<BuyerOption[]> =>
+    apiRequest<BuyerOption[]>(ENDPOINTS.users.buyers, {
+      signal: resolveAbortSignal(signalOrContext),
+    }),
 
   requestOtp: (phone: string, purpose: 'phone_verification' | 'password_reset' = 'phone_verification') =>
     apiRequest<{ message: string }>(
@@ -166,10 +177,31 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
-  getTransactions: (): Promise<Transaction[]> => apiRequest<Transaction[]>(ENDPOINTS.transactions.list),
+  getTransactions: (signalOrContext?: AbortSignal | { signal?: AbortSignal }): Promise<Transaction[]> =>
+    apiRequest<Transaction[]>(ENDPOINTS.transactions.list, {
+      signal: resolveAbortSignal(signalOrContext),
+    }),
 
-  getTransactionHistory: (transactionId: string): Promise<AuditHistoryResponse> =>
-    apiRequest<AuditHistoryResponse>(ENDPOINTS.transactions.history(transactionId)),
+  /**
+   * Backend GET /inventory/lots returns 403 for farmers and no single-item GET /transactions/{id} exists;
+   * fetches the authenticated farmer's own sales from GET /transactions and locates matching id.
+   */
+  getFarmerLot: async (lotId: string, signal?: AbortSignal): Promise<Transaction> => {
+    const items = await apiRequest<Transaction[]>(ENDPOINTS.transactions.list, { signal })
+    const match = items.find((item) => item.id === lotId)
+    if (!match) {
+      throw new ApiError('Lot not found', { status: 404 })
+    }
+    return match
+  },
+
+  getTransactionHistory: (
+    transactionId: string,
+    signalOrContext?: AbortSignal | { signal?: AbortSignal },
+  ): Promise<AuditHistoryResponse> =>
+    apiRequest<AuditHistoryResponse>(ENDPOINTS.transactions.history(transactionId), {
+      signal: resolveAbortSignal(signalOrContext),
+    }),
 
   confirmLot: (transactionId: string): Promise<Transaction> =>
     apiRequest<Transaction>(ENDPOINTS.transactions.confirm(transactionId), {
@@ -219,8 +251,13 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
-  getLotHistory: (lotId: string): Promise<AuditHistoryResponse> =>
-    apiRequest<AuditHistoryResponse>(ENDPOINTS.inventory.history(lotId)),
+  getLotHistory: (
+    lotId: string,
+    signalOrContext?: AbortSignal | { signal?: AbortSignal },
+  ): Promise<AuditHistoryResponse> =>
+    apiRequest<AuditHistoryResponse>(ENDPOINTS.inventory.history(lotId), {
+      signal: resolveAbortSignal(signalOrContext),
+    }),
 
   // Alerts, Radar & notifications
   getRadar: (): Promise<RadarResponse> => apiRequest<RadarResponse>(ENDPOINTS.moderation.radar),
@@ -357,7 +394,46 @@ export function useLotsQuery(enabled = true) {
 export function useTransactionsQuery(enabled = true) {
   return useQuery({
     queryKey: ['transactions'],
-    queryFn: apiClient.getTransactions,
+    queryFn: ({ signal }) => apiClient.getTransactions(signal),
+    enabled,
+  })
+}
+
+export function useFarmerLotQuery(lotId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['farmer-lot', lotId ?? ''],
+    queryFn: ({ signal }) => apiClient.getFarmerLot(lotId ?? '', signal),
+    enabled: enabled && Boolean(lotId),
+  })
+}
+
+export function useTransactionHistoryQuery(transactionId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['transaction-history', transactionId ?? ''],
+    queryFn: ({ signal }) => apiClient.getTransactionHistory(transactionId ?? '', signal),
+    enabled: enabled && Boolean(transactionId),
+  })
+}
+
+export function useDisputeLotMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ transactionId, reason }: { transactionId: string; reason: string }) =>
+      apiClient.disputeLot(transactionId, reason),
+    onSuccess: async (_updated, { transactionId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['farmer-lot', transactionId] }),
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['transaction-history', transactionId] }),
+      ])
+    },
+  })
+}
+
+export function useBuyersQuery(enabled = true) {
+  return useQuery({
+    queryKey: ['buyers'],
+    queryFn: ({ signal }) => apiClient.getBuyers(signal),
     enabled,
   })
 }

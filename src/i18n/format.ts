@@ -26,6 +26,19 @@ export function formatTimestamp(iso: string | null | undefined, language: string
   }
 }
 
+export function formatDate(iso: string | null | undefined, language: string): string | null {
+  if (!iso) return null
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return null
+  try {
+    return new Intl.DateTimeFormat(language.startsWith('bn') ? 'bn-BD' : 'en-US', {
+      dateStyle: 'medium',
+    }).format(parsed)
+  } catch {
+    return iso.slice(0, 10)
+  }
+}
+
 export function getTodayLocalDate(): string {
   const now = new Date()
   const year = String(now.getFullYear())

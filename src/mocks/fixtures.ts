@@ -156,6 +156,46 @@ export const MOCK_LOT_EVENTS: LotEvent[] = [
   },
 ]
 
+export const MOCK_TRANSACTION_EVENTS: Record<string, LotEvent[]> = {
+  'txn-001': [
+    {
+      id: 'txn-evt-001',
+      entity_type: 'transaction',
+      entity_id: 'txn-001',
+      actor_id: 'usr-farmer-01',
+      event_type: 'submitted',
+      payload_json: '{"crop":"onion","quantity_kg":"250.000","price_per_kg":"45.00","status":"pending"}',
+      occurred_at: '2026-12-01T09:00:00Z',
+      previous_hash: '',
+      event_hash: 'mocktxnhash001',
+    },
+  ],
+  'txn-002': [
+    {
+      id: 'txn-evt-002a',
+      entity_type: 'transaction',
+      entity_id: 'txn-002',
+      actor_id: 'usr-farmer-01',
+      event_type: 'submitted',
+      payload_json: '{"crop":"onion","quantity_kg":"500.000","price_per_kg":"44.00"}',
+      occurred_at: '2026-11-28T11:15:00Z',
+      previous_hash: '',
+      event_hash: 'mocktxnhash002a',
+    },
+    {
+      id: 'txn-evt-002b',
+      entity_type: 'transaction',
+      entity_id: 'txn-002',
+      actor_id: 'usr-buyer-01',
+      event_type: 'buyer_confirmed',
+      payload_json: '{"status":"confirmed"}',
+      occurred_at: '2026-11-28T11:20:00Z',
+      previous_hash: 'mocktxnhash002a',
+      event_hash: 'mocktxnhash002b',
+    },
+  ],
+}
+
 export const MOCK_RADAR: RadarResponse = {
   method:
     'fixed pilot price multipliers, 24-hour transaction velocity and repeated-term counts, and declared stock release dates',

@@ -442,3 +442,96 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 @media (max-width: 820px) {
   .sale-entry-layout { grid-template-columns: 1fr; }
 }
+
+/* Phase 5.1 Farmer Lots List & Detail Navigation */
+.lots-page, .lot-detail-page { display: flex; flex-direction: column; gap: 16px; }
+.lots-list-card { min-width: 0; }
+.lots-count-summary { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
+.lot-status-badge { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 11px; padding: 4px 9px; }
+.status-released { color: #1f5c63; background: #e5f3f4; }
+.status-rejected { color: #8c2620; background: #fce8e6; }
+.status-unknown { color: #5b635a; background: #eef0ea; }
+
+.lots-table-desktop { display: block; }
+.lots-cards-mobile { display: none; list-style: none; margin: 0; padding: 0; }
+
+.lot-detail-card { display: flex; flex-direction: column; gap: 18px; }
+.lot-detail-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #edf0ea; }
+.lot-detail-id { margin: 4px 0 0; font-size: 16px; color: var(--green-950); overflow-wrap: anywhere; }
+.lot-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.lot-detail-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lot-detail-field dt { color: var(--muted); font-size: 12px; }
+.lot-detail-field dd { margin: 0; color: var(--green-950); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .lots-table-desktop { display: none; }
+  .lots-cards-mobile { display: flex; flex-direction: column; gap: 12px; }
+  .lot-mobile-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid #e4e9e1; border-radius: 10px; background: #fcfdf9; min-height: 44px; transition: border-color .16s, background .16s; }
+  .lot-mobile-card:hover { border-color: var(--green-600); background: var(--green-50); }
+  .lot-mobile-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .lot-mobile-top strong { display: block; color: var(--green-950); font-size: 15px; }
+  .lot-mobile-id { color: var(--muted); font-size: 11px; }
+  .lot-mobile-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+  .lot-mobile-meta dt { color: var(--muted); font-size: 11px; }
+  .lot-mobile-meta dd { margin: 2px 0 0; color: var(--green-950); font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+  .lot-mobile-cta { color: var(--green-800); font-size: 13px; font-weight: 600; }
+  .lot-detail-grid { grid-template-columns: 1fr; }
+}
+
+/* Phase 5.2 Lot Timeline & Dispute Modal */
+.lot-dispute-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding-top: 16px; border-top: 1px solid #edf0ea; }
+.lot-dispute-info { flex: 1 1 260px; min-width: 0; }
+.lot-dispute-info strong { display: block; color: var(--green-950); font-size: 14.5px; margin-bottom: 4px; }
+.lot-dispute-info p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.lot-dispute-ineligible { display: inline-flex; align-items: flex-start; gap: 6px; }
+.lot-dispute-ineligible svg { flex: 0 0 auto; margin-top: 3px; }
+
+.lot-timeline-card { display: flex; flex-direction: column; gap: 16px; }
+.lot-timeline-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lot-timeline-header h2 { margin: 0; color: var(--green-950); font-size: 18px; }
+.lot-timeline-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.lot-timeline-empty { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 9px; background: #fafbf7; border: 1px solid #e4e9e1; color: var(--muted); }
+.lot-timeline-empty strong { display: block; color: var(--green-950); font-size: 14px; margin-bottom: 3px; }
+.lot-timeline-empty p { margin: 0; font-size: 13px; }
+
+.lot-timeline-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.lot-timeline-item { display: flex; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid #e4e9e1; background: #fcfdf9; position: relative; }
+.lot-timeline-marker { width: 32px; height: 32px; border-radius: 999px; background: var(--green-50); color: var(--green-800); border: 1px solid #d7e5d7; display: grid; place-items: center; flex: 0 0 auto; }
+.lot-timeline-content { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lot-timeline-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lot-timeline-title-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lot-timeline-event-title { color: var(--green-950); font-size: 14.5px; }
+.timeline-event-code { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #eef1ea; color: #394538; word-break: break-word; }
+.lot-timeline-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.lot-timeline-time-missing { font-style: italic; }
+
+.lot-timeline-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.lot-timeline-meta-pair { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lot-timeline-meta-pair dt { color: var(--muted); font-size: 11.5px; }
+.lot-timeline-meta-pair dd { margin: 0; color: var(--green-950); font-size: 13px; font-weight: 600; }
+.lot-timeline-transition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.timeline-arrow { color: var(--muted); flex: 0 0 auto; }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(15, 36, 20, 0.56); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.modal-card { width: min(540px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.24); }
+.modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-title-row { display: flex; align-items: center; gap: 8px; color: #8c2620; }
+.modal-title-row h2 { margin: 0; font-size: 18px; color: var(--green-950); }
+.modal-close-btn { border: 1px solid #d5ddd3; background: #fff; color: var(--green-950); border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.modal-close-btn:hover { background: #f3f6f0; }
+.modal-description { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+.dispute-modal-form textarea { width: 100%; min-height: 104px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cfd8cc; font: inherit; font-size: 14px; resize: vertical; }
+.dispute-char-count { color: var(--muted); font-size: 12px; }
+.dispute-error-inline { display: flex; align-items: flex-start; gap: 6px; }
+.dispute-error-inline svg { flex: 0 0 auto; margin-top: 2px; }
+.dispute-attachment-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #f4f7f2; border: 1px solid #dce4d8; color: #3d4d3c; font-size: 12.5px; line-height: 1.5; }
+.dispute-attachment-note svg { flex: 0 0 auto; margin-top: 2px; }
+.dispute-submit-error { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.dispute-submit-error svg { flex: 0 0 auto; margin-top: 2px; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
+@media (max-width: 620px) {
+  .lot-timeline-meta { grid-template-columns: 1fr; }
+  .lot-timeline-time { white-space: normal; }
+  .modal-actions { flex-direction: column-reverse; align-items: stretch; }
+}

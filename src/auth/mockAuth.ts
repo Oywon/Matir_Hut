@@ -10,7 +10,7 @@ export const DEV_MOCK_OTP = '123456'
 
 export const DEV_MOCK_USERS: Record<UserRole, User> = {
   farmer: {
-    id: 'dev-mock-farmer',
+    id: 'usr-farmer-01',
     name: 'ডেমো কৃষক (Dev Mock)',
     phone: '+8801700000001',
     role: 'farmer',
@@ -19,28 +19,28 @@ export const DEV_MOCK_USERS: Record<UserRole, User> = {
     district: 'Faridpur',
   },
   buyer: {
-    id: 'dev-mock-buyer',
+    id: 'usr-buyer-01',
     name: 'ডেমো ক্রেতা (Dev Mock)',
     phone: '+8801700000002',
     role: 'buyer',
     phone_verified: true,
   },
   moderator: {
-    id: 'dev-mock-moderator',
+    id: 'usr-moderator-01',
     name: 'ডেমো মডারেটর (Dev Mock)',
     phone: '+8801700000003',
     role: 'moderator',
     phone_verified: true,
   },
   authority: {
-    id: 'dev-mock-authority',
+    id: 'usr-authority-01',
     name: 'ডেমো কর্তৃপক্ষ (Dev Mock)',
     phone: '+8801700000004',
     role: 'authority',
     phone_verified: true,
   },
   admin: {
-    id: 'dev-mock-admin',
+    id: 'usr-admin-01',
     name: 'ডেমো অ্যাডমিন (Dev Mock)',
     phone: '+8801700000005',
     role: 'admin',

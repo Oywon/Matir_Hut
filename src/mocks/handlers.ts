@@ -11,6 +11,7 @@ import {
   MOCK_NOTIFICATIONS,
   MOCK_PUBLIC_SUMMARY,
   MOCK_RADAR,
+  MOCK_TRANSACTION_EVENTS,
   MOCK_TRANSACTIONS,
   MOCK_USERS,
 } from './fixtures'
@@ -130,6 +131,14 @@ export const handlers = [
   }),
 
   http.get(apiUrl(ENDPOINTS.transactions.list), () => HttpResponse.json(MOCK_TRANSACTIONS)),
+
+  http.get(apiUrl('/transactions/:transactionId/history'), ({ params }) => {
+    const id = String(params.transactionId)
+    return HttpResponse.json({
+      events: MOCK_TRANSACTION_EVENTS[id] ?? [],
+      chain_valid: true,
+    })
+  }),
 
   http.post(apiUrl(ENDPOINTS.transactions.create), async ({ request }) => {
     const body = (await request.json().catch(() => ({}))) as Record<string, string>

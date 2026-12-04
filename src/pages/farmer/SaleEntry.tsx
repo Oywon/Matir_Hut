@@ -1,11 +1,11 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, AlertTriangle, ArrowRight, RefreshCw, TrendingUp, Wheat } from 'lucide-react'
-import type { BuyerOption, SaleCreatePayload } from '../../api/types'
-import { apiClient, useFairPriceQuery } from '../../api/useApi'
+import type { SaleCreatePayload } from '../../api/types'
+import { apiClient, useBuyersQuery, useFairPriceQuery } from '../../api/useApi'
 import { useAuth } from '../../app/useAuth'
 import { normalizeDigits } from '../../auth/phone'
 import { formatNumericDisplay, getTodayLocalDate } from '../../i18n/format'
@@ -67,11 +67,7 @@ export function SaleEntry({ supportedCrops = DEFAULT_SUPPORTED_CROPS }: SaleEntr
   const effectiveDistrict = profileDistrict || manualDistrict.trim()
   const effectiveUpazila = profileUpazila || manualUpazila.trim()
 
-  const buyersQuery = useQuery<BuyerOption[]>({
-    queryKey: ['buyers'],
-    queryFn: apiClient.getBuyers,
-    enabled: Boolean(user),
-  })
+  const buyersQuery = useBuyersQuery(Boolean(user))
   const buyers = buyersQuery.data ?? []
 
   const fairPriceEnabled = Boolean(user && effectiveUpazila)
