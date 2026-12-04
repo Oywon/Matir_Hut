@@ -102,6 +102,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'txn-001',
     farmer_id: 'usr-farmer-01',
+    farmer_name: 'মোঃ রহিম উদ্দিন (ডেমো কৃষক)',
     buyer_id: 'usr-buyer-01',
     crop: 'onion',
     quantity_kg: '250.000',
@@ -115,6 +116,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'txn-002',
     farmer_id: 'usr-farmer-01',
+    farmer_name: 'মোঃ রহিম উদ্দিন (ডেমো কৃষক)',
     buyer_id: 'usr-buyer-01',
     crop: 'onion',
     quantity_kg: '500.000',

@@ -306,9 +306,9 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .auth-brand { top: 18px; left: 16px; right: 16px; }
   .auth-card { padding: 25px 20px; }
   .dashboard-main { padding-top: 26px; }
-  .welcome-row { align-items: flex-start; }
+  .welcome-row { flex-direction: column; align-items: flex-start; gap: 12px; }
   .welcome-row h1 { font-size: 21px; }
-  .welcome-row .button { min-height: 37px; padding: 0 10px; font-size: 10px; white-space: nowrap; }
+  .welcome-row .button { min-height: 44px; padding: 0 14px; font-size: 13px; white-space: nowrap; }
   .dash-metrics { grid-template-columns: 1fr; gap: 8px; }
   .dash-metric { min-height: 72px; }
   .workspace-grid { grid-template-columns: 1fr; }
@@ -534,4 +534,26 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .lot-timeline-meta { grid-template-columns: 1fr; }
   .lot-timeline-time { white-space: normal; }
   .modal-actions { flex-direction: column-reverse; align-items: stretch; }
+}
+
+/* Phase 6.1 Buyer Pending Lots (mobile-first, 44x44 touch targets, visible focus) */
+.buyer-pending-page { display: flex; flex-direction: column; gap: 16px; }
+.buyer-pending-page .button:focus-visible,
+.buyer-pending-page textarea:focus-visible,
+.modal-card .button:focus-visible,
+.modal-card textarea:focus-visible { outline: 3px solid #2e6b3e; outline-offset: 2px; }
+.buyer-pending-list-card { min-width: 0; }
+.pending-lots-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pending-lot-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; min-width: 0; }
+.pending-lot-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #edf0ea; }
+.pending-lot-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pending-lot-title strong { display: block; color: var(--green-950); font-size: 15.5px; }
+.pending-lot-id { display: block; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; margin-top: 2px; }
+.pending-lot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.pending-lot-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid #edf0ea; }
+
+@media (max-width: 767px) {
+  .pending-lots-list { grid-template-columns: 1fr; }
+  .pending-lot-grid { grid-template-columns: 1fr; }
+  .pending-lot-actions { flex-direction: column-reverse; align-items: stretch; }
 }

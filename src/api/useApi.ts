@@ -212,11 +212,16 @@ export const apiClient = {
   /**
    * Backend uses POST /transactions/{id}/confirm with { confirm: false, reason } for both rejecting and disputing.
    */
-  rejectLot: (transactionId: string, reason: string): Promise<Transaction> =>
-    apiRequest<Transaction>(ENDPOINTS.transactions.confirm(transactionId), {
+  rejectLot: (
+    transactionId: string,
+    reasonOrPayload: string | { reason: string },
+  ): Promise<Transaction> => {
+    const reason = typeof reasonOrPayload === 'string' ? reasonOrPayload : reasonOrPayload.reason
+    return apiRequest<Transaction>(ENDPOINTS.transactions.confirm(transactionId), {
       method: 'POST',
       body: JSON.stringify({ confirm: false, reason } satisfies ConfirmationPayload),
-    }),
+    })
+  },
 
   disputeLot: (transactionId: string, reason: string): Promise<Transaction> =>
     apiRequest<Transaction>(ENDPOINTS.transactions.confirm(transactionId), {
@@ -425,6 +430,39 @@ export function useDisputeLotMutation() {
         queryClient.invalidateQueries({ queryKey: ['farmer-lot', transactionId] }),
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
         queryClient.invalidateQueries({ queryKey: ['transaction-history', transactionId] }),
+      ])
+    },
+  })
+}
+
+export function useConfirmLotMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (transactionId: string) => apiClient.confirmLot(transactionId),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData<Transaction[]>(['transactions'], (previous) =>
+        previous ? previous.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)) : previous,
+      )
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['lots'] }),
+      ])
+    },
+  })
+}
+
+export function useRejectLotMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ transactionId, reason }: { transactionId: string; reason: string }) =>
+      apiClient.rejectLot(transactionId, { reason }),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData<Transaction[]>(['transactions'], (previous) =>
+        previous ? previous.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)) : previous,
+      )
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['lots'] }),
       ])
     },
   })

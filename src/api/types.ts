@@ -130,6 +130,8 @@ export interface SaleCreatePayload {
 export interface Transaction {
   id: string
   farmer_id: string
+  /** Optional farmer display name if provided by API; backend SaleResponse returns farmer_id only. NEVER includes phone. */
+  farmer_name?: string | null
   buyer_id: string
   /** Optional buyer display name if provided by API; backend SaleResponse returns buyer_id only. */
   buyer_name?: string | null

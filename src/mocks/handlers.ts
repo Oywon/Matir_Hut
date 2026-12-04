@@ -17,6 +17,17 @@ import {
 } from './fixtures'
 
 const apiUrl = (path: string) => `${API_BASE_URL}${path}`
+const devTransactionStatuses = new Map<string, string>()
+
+function getDevMockTransactions() {
+  if (import.meta.env.MODE === 'test') {
+    return MOCK_TRANSACTIONS
+  }
+  return MOCK_TRANSACTIONS.map((txn) => {
+    const updatedStatus = devTransactionStatuses.get(txn.id)
+    return updatedStatus ? { ...txn, status: updatedStatus } : txn
+  })
+}
 
 export const handlers = [
   http.get(apiUrl(ENDPOINTS.health), () => HttpResponse.json({ status: 'alive' })),
@@ -130,7 +141,7 @@ export const handlers = [
     })
   }),
 
-  http.get(apiUrl(ENDPOINTS.transactions.list), () => HttpResponse.json(MOCK_TRANSACTIONS)),
+  http.get(apiUrl(ENDPOINTS.transactions.list), () => HttpResponse.json(getDevMockTransactions())),
 
   http.get(apiUrl('/transactions/:transactionId/history'), ({ params }) => {
     const id = String(params.transactionId)
@@ -162,16 +173,28 @@ export const handlers = [
 
   http.post(apiUrl('/transactions/:transactionId/confirm'), async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { confirm?: boolean; reason?: string }
+    const transactionId = String(params.transactionId)
     if (body.confirm === false && !body.reason?.trim()) {
       return HttpResponse.json(
         { detail: 'A reason is required when disputing a transaction' },
         { status: 422 },
       )
     }
+    const nextStatus = body.confirm ? 'confirmed' : 'disputed'
+    const base = getDevMockTransactions().find((t) => t.id === transactionId) ?? MOCK_TRANSACTIONS[0]
+    if (import.meta.env.MODE !== 'test') {
+      if (base.status !== 'pending') {
+        return HttpResponse.json(
+          { detail: `Transaction is already ${base.status}` },
+          { status: 409 },
+        )
+      }
+      devTransactionStatuses.set(transactionId, nextStatus)
+    }
     return HttpResponse.json({
-      ...MOCK_TRANSACTIONS[0],
-      id: String(params.transactionId),
-      status: body.confirm ? 'confirmed' : 'disputed',
+      ...base,
+      id: transactionId,
+      status: nextStatus,
     })
   }),
 
