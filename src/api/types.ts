@@ -6,6 +6,12 @@ export interface User {
   phone: string
   role: UserRole | string
   phone_verified: boolean
+  /**
+   * Optional location fields: backend UserResponse does not currently return upazila/district;
+   * included as optional so FairPrice handles profile location when available without fabricating it.
+   */
+  upazila?: string
+  district?: string
 }
 
 export interface BuyerOption {
@@ -76,24 +82,36 @@ export interface MarketObservation {
   simulated: boolean
 }
 
+export interface FairPriceBreakdownItem {
+  name: string
+  value: string | number
+  source_label?: string | null
+}
+
 export interface PriceRange {
   crop: string
   district: string
   upazila: string
   minimum: string
   maximum: string
+  /** Optional midpoint if provided by an API response; backend PriceRangeResponse does not return it. */
+  midpoint?: string | null
   currency: string
   unit: string
   methodology: string
   production_cost_per_kg: string
   market_observations: MarketObservation[]
+  /** Optional generic breakdown array; backend returns market_observations[] and production_cost_per_kg instead. */
+  breakdown?: FairPriceBreakdownItem[]
   source_label: string
   simulated: boolean
+  /** Optional alias supported when inspecting simulation status; backend uses `simulated`. */
+  is_simulated?: boolean
   updated_at: string
 }
 
 export interface PriceQueryParams {
-  district: string
+  district?: string
   upazila: string
   crop?: string
 }

@@ -111,9 +111,18 @@ export const apiClient = {
     }),
 
   // Prices
-  getFairPrice: ({ district, upazila, crop = 'onion' }: PriceQueryParams): Promise<PriceRange> => {
-    const query = new URLSearchParams({ district, upazila, crop })
-    return apiRequest<PriceRange>(`${ENDPOINTS.prices.fairRange}?${query.toString()}`, { skipAuth: true })
+  getFairPrice: (
+    { district, upazila, crop = 'onion' }: PriceQueryParams,
+    signal?: AbortSignal,
+  ): Promise<PriceRange> => {
+    const query = new URLSearchParams({ upazila, crop })
+    if (district) {
+      query.set('district', district)
+    }
+    return apiRequest<PriceRange>(`${ENDPOINTS.prices.fairRange}?${query.toString()}`, {
+      skipAuth: true,
+      signal,
+    })
   },
 
   /**
@@ -313,10 +322,20 @@ export function useApi() {
   }
 }
 
-export function useFairPriceQuery(params: PriceQueryParams) {
+export function useFairPriceQuery(
+  params: PriceQueryParams,
+  options: { enabled?: boolean; dateKey?: string } = {},
+) {
   return useQuery({
-    queryKey: ['fair-range', params.district, params.upazila, params.crop ?? 'onion'],
-    queryFn: () => apiClient.getFairPrice(params),
+    queryKey: [
+      'fair-range',
+      params.district ?? '',
+      params.upazila,
+      params.crop ?? 'onion',
+      options.dateKey ?? '',
+    ],
+    queryFn: ({ signal }) => apiClient.getFairPrice(params, signal),
+    enabled: options.enabled ?? Boolean(params.upazila),
   })
 }
 

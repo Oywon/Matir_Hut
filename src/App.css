@@ -380,3 +380,45 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 .otp-actions-row { display: flex; align-items: center; gap: 8px; }
 .form-stack label.checkbox-row { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 1.5; cursor: pointer; }
 .form-stack label.checkbox-row input[type="checkbox"] { width: 16px; height: 16px; min-height: 16px; margin-top: 2px; flex: 0 0 auto; accent-color: var(--green-800); }
+
+/* Phase 3 Farmer FairPrice screen (mobile-first, 375px safe, 44px touch targets) */
+.fair-price-page { display: flex; flex-direction: column; gap: 16px; }
+.fair-price-header h1 { margin: 8px 0 4px; color: var(--green-950); font-size: clamp(24px, 4vw, 32px); }
+.fair-price-subtitle { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.fair-price-content { display: flex; flex-direction: column; gap: 16px; }
+.fair-price-hero { display: flex; flex-direction: column; gap: 12px; }
+.fair-price-range-value { font-size: clamp(24px, 6.5vw, 38px); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.fair-price-midpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: #e6f2e6; }
+.fair-simulated-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #fff4d6; color: #6f4e11; font-size: 12px; font-weight: 700; }
+
+.fair-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.fair-meta-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fair-meta-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.fair-meta-item strong { color: var(--green-950); font-size: 14px; overflow-wrap: anywhere; }
+
+.fair-breakdown-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid #edf0ea; }
+.fair-breakdown-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf0ea; }
+.fair-breakdown-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.fair-breakdown-info strong { color: var(--green-950); font-size: 14px; overflow-wrap: anywhere; }
+.fair-breakdown-info small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.fair-breakdown-value { font-weight: 700; font-size: 15px; color: var(--green-800); white-space: nowrap; }
+
+.state-card-vertical { display: flex; flex-direction: column; gap: 12px; }
+.state-header { display: flex; align-items: center; gap: 10px; color: var(--green-950); }
+.state-header h2 { margin: 0; font-size: 18px; }
+.state-description { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+.fair-price-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.touch-target { min-height: 44px; min-width: 44px; padding: 0 18px; }
+
+.fair-price-skeleton { display: flex; flex-direction: column; gap: 12px; }
+.fair-price-loading-label { margin: 0; color: var(--muted); font-size: 13px; }
+.skeleton-line { border-radius: 8px; background: linear-gradient(90deg, #eef1e6 25%, #f7f8f2 50%, #eef1e6 75%); background-size: 200% 100%; }
+.skeleton-title { height: 20px; width: 45%; }
+.skeleton-price { height: 42px; width: 75%; }
+.skeleton-body { height: 64px; width: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+
+@media (max-width: 620px) {
+  .fair-meta-grid { grid-template-columns: 1fr; }
+  .fair-breakdown-row { align-items: flex-start; flex-direction: column; }
+}

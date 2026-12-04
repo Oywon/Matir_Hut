@@ -10,6 +10,7 @@ import { LoginPage } from './pages/auth/Login'
 import { OnboardingPage } from './pages/auth/Onboarding'
 import { BuyerAppealsPage, BuyerLotsPage, BuyerPendingPage } from './pages/BuyerPages'
 import { FarmerLotsPage, FarmerPricePage, FarmerSalePage } from './pages/FarmerPages'
+import { FairPrice } from './pages/farmer/FairPrice'
 import { HomePage } from './pages/HomePage'
 import { DocsPage, PublicPage } from './pages/PublicPages'
 import { AdminPage, AuthorityPage, ModeratorPage } from './pages/StaffPages'
@@ -29,7 +30,7 @@ export function AppRoutes() {
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/public" element={<PublicPage />} />
       <Route path="/docs" element={<DocsPage />} />
-      <Route path="/farmer/price" element={<FarmerPricePage />} />
+      <Route path="/farmer/price" element={<FairPrice />} />
 
       <Route
         path="/farmer/sale"

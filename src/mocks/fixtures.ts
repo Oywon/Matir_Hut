@@ -20,6 +20,8 @@ export const MOCK_USERS: Record<string, User> = {
     phone: '+8801700000001',
     role: 'farmer',
     phone_verified: true,
+    upazila: 'Faridpur Sadar',
+    district: 'Faridpur',
   },
   buyer: {
     id: 'usr-buyer-01',
