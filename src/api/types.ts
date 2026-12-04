@@ -1,0 +1,396 @@
+export type UserRole = 'farmer' | 'buyer' | 'moderator' | 'authority' | 'admin'
+
+export interface User {
+  id: string
+  name: string
+  phone: string
+  role: UserRole | string
+  phone_verified: boolean
+}
+
+export interface BuyerOption {
+  id: string
+  name: string
+  role: string
+}
+
+export interface AuthResponse {
+  access_token: string
+  refresh_token: string
+  token_type: string
+  expires_in: number
+  user: User
+}
+
+export interface RegistrationPendingResponse {
+  verification_required: true
+  phone: string
+  message: string
+}
+
+export interface LoginPayload {
+  phone: string
+  password: string
+}
+
+export interface RegisterPayload {
+  name: string
+  phone: string
+  password: string
+  role: 'farmer' | 'buyer'
+}
+
+export interface OtpRequestPayload {
+  phone: string
+}
+
+export interface OtpVerifyPayload {
+  phone: string
+  code: string
+}
+
+export interface PasswordResetConfirmPayload {
+  phone: string
+  code: string
+  new_password: string
+}
+
+export interface MarketObservation {
+  market: string
+  price_per_kg: string
+  source: string
+  observed_at?: string
+  simulated: boolean
+}
+
+export interface PriceRange {
+  crop: string
+  district: string
+  upazila: string
+  minimum: string
+  maximum: string
+  currency: string
+  unit: string
+  methodology: string
+  production_cost_per_kg: string
+  market_observations: MarketObservation[]
+  source_label: string
+  simulated: boolean
+  updated_at: string
+}
+
+export interface PriceQueryParams {
+  district: string
+  upazila: string
+  crop?: string
+}
+
+export interface SaleCreatePayload {
+  buyer_id: string
+  crop?: string
+  quantity_kg: string
+  price_per_kg: string
+  district: string
+  upazila: string
+  sale_date: string
+  notes?: string | null
+}
+
+export interface Transaction {
+  id: string
+  farmer_id: string
+  buyer_id: string
+  crop: string
+  quantity_kg: string
+  price_per_kg: string
+  district: string
+  upazila: string
+  sale_date: string
+  status: 'pending' | 'confirmed' | 'disputed' | 'unconfirmed' | string
+  notes?: string | null
+  created_at: string
+}
+
+export interface ConfirmationPayload {
+  confirm: boolean
+  reason?: string
+}
+
+export type DeclarationPurpose = 'storage' | 'resale' | 'wholesale' | 'processing' | 'other'
+
+export interface StockDeclaration {
+  purpose: DeclarationPurpose
+  storage_location: string
+  expected_release_date: string
+}
+
+export interface Lot {
+  id: string
+  transaction_id: string
+  buyer_id?: string
+  crop: string
+  original_quantity_kg: string
+  remaining_quantity_kg: string
+  purpose: DeclarationPurpose | string | null
+  storage_location: string | null
+  expected_release_date: string | null
+  created_at?: string
+}
+
+export interface StockMovementCreate {
+  movement_type: 'release' | 'loss'
+  quantity_kg: string
+  note?: string | null
+}
+
+export interface StockMovement {
+  id: string
+  lot_id: string
+  actor_id: string
+  movement_type: 'release' | 'loss' | string
+  quantity_kg: string
+  note: string | null
+  created_at?: string
+}
+
+export interface StockMovementResponse {
+  movement: StockMovement
+  remaining_quantity_kg: string
+}
+
+export interface LotEvent {
+  id: string
+  entity_type?: string
+  entity_id?: string
+  actor_id: string
+  event_type: string
+  payload_json?: string
+  payload?: Record<string, unknown>
+  payload_valid_json?: boolean
+  occurred_at: string
+  previous_hash: string
+  event_hash: string
+}
+
+export interface AuditHistoryResponse {
+  events: LotEvent[]
+  chain_valid: boolean
+}
+
+export interface RadarFlag {
+  type:
+    | 'price_outlier'
+    | 'high_transaction_velocity'
+    | 'repeated_sale_terms'
+    | 'declared_stock_past_release_date'
+    | string
+  entity_type: 'transaction' | 'user' | 'lot' | string
+  entity_id: string
+  moderation_case_id?: string | null
+  explanation: string
+  requires_human_review: boolean
+  observed_price_per_kg?: string
+  reference_price_per_kg?: string
+  simulated_reference?: boolean
+  transaction_count_24h?: number
+  remaining_quantity_kg?: string
+  expected_release_date?: string
+  [key: string]: unknown
+}
+
+export interface RadarResponse {
+  method: string
+  calibration_status: string
+  flags: RadarFlag[]
+  automated_decision: boolean
+}
+
+export interface NotificationItem {
+  id: string
+  user_id?: string
+  title: string
+  message: string
+  read_at: string | null
+  created_at?: string
+}
+
+export type Alert =
+  | ({ kind: 'radar' } & RadarFlag)
+  | ({ kind: 'notification' } & NotificationItem)
+
+export interface Appeal {
+  id: string
+  case_id: string
+  appellant_id: string
+  reason: string
+  status: 'pending' | 'upheld' | 'rejected' | string
+  decision_reason?: string | null
+  reviewed_by?: string | null
+  reviewed_at?: string | null
+  created_at?: string
+}
+
+export interface AppealCreatePayload {
+  reason: string
+}
+
+export interface AppealDecisionPayload {
+  upheld: boolean
+  reason: string
+}
+
+export interface CaseEvidence {
+  id: string
+  case_id: string
+  submitted_by: string
+  evidence_type: 'text' | 'reference' | 'file' | string
+  description: string
+  created_at?: string
+}
+
+export interface CaseEvidenceFile {
+  id: string
+  evidence_id: string
+  original_filename: string
+  content_type: string
+  size_bytes: number
+  sha256: string
+  created_at?: string
+}
+
+export interface ModerationCase {
+  id: string
+  transaction_id: string
+  title: string
+  summary: string
+  source: 'dispute' | 'radar' | 'manual' | string
+  status: 'open' | 'reviewing' | 'resolved' | string
+  decision: 'upheld' | 'dismissed' | 'needs_more_information' | string | null
+  decision_reason: string | null
+  reviewed_by: string | null
+  reviewed_at: string | null
+  created_at: string
+  evidence: CaseEvidence[]
+  appeal: Appeal | null
+}
+
+export interface CaseCreatePayload {
+  transaction_id: string
+  source: 'dispute' | 'radar' | 'manual'
+  title: string
+  summary: string
+}
+
+export interface CaseDecisionPayload {
+  decision: 'upheld' | 'dismissed' | 'needs_more_information'
+  reason: string
+}
+
+export interface CaseEvidenceCreatePayload {
+  evidence_type?: 'text' | 'reference'
+  description: string
+}
+
+export interface EvidencePackage {
+  package_version: number
+  case: ModerationCase
+  transaction: Transaction
+  evidence: CaseEvidence[]
+  evidence_files: CaseEvidenceFile[]
+  appeal: Appeal | null
+  audit: {
+    case_events: LotEvent[]
+    case_chain_valid: boolean
+    transaction_events: LotEvent[]
+    transaction_chain_valid: boolean
+  }
+  package_sha256: string
+}
+
+export interface PublicMarketGroup {
+  upazila: string
+  transaction_count_band: string
+  average_price_per_kg: number
+  total_quantity_band: string
+}
+
+export interface PublicMarketSummary {
+  district: string
+  crop: string
+  privacy_threshold: number
+  suppressed: boolean
+  groups: PublicMarketGroup[]
+  contribution_method: string
+  source: string
+}
+
+export interface CitationExcerpt {
+  id?: string
+  title?: string
+  source_label: string
+  source_uri?: string | null
+  excerpt: string
+  content_sha256?: string
+  synthetic?: boolean
+}
+
+export interface AssistantAnswerResponse {
+  mode: string
+  answer: string | null
+  message: string
+  evidence_count?: number
+  citations: CitationExcerpt[]
+}
+
+export interface PriceInputUpsertPayload {
+  crop: string
+  district: string
+  upazila: string
+  cost_per_kg: string
+  margin_rate: string
+  range_rate: string
+  source_label: string
+  simulated?: boolean
+}
+
+export interface PriceInputResponse extends PriceInputUpsertPayload {
+  id: string
+  updated_at: string
+}
+
+export interface MarketObservationCreatePayload {
+  crop: string
+  district: string
+  upazila: string
+  market: string
+  price_per_kg: string
+  source_label: string
+  simulated?: boolean
+}
+
+export interface MarketObservationResponse extends MarketObservationCreatePayload {
+  id: string
+  observed_at: string
+}
+
+export interface KnowledgeDocumentCreatePayload {
+  title: string
+  language: 'bn' | 'en'
+  content: string
+  source_label: string
+  source_uri?: string | null
+  synthetic?: boolean
+}
+
+export interface KnowledgeDocument {
+  id: string
+  title: string
+  language: string
+  content: string
+  content_sha256: string
+  source_label: string
+  source_uri: string | null
+  synthetic: boolean
+  is_verified: boolean
+  is_public: boolean
+}

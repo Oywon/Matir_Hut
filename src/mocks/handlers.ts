@@ -1,0 +1,238 @@
+import { http, HttpResponse } from 'msw'
+import { API_BASE_URL, ENDPOINTS } from '../api/endpoints'
+import {
+  MOCK_ASSISTANT_ANSWER,
+  MOCK_AUTH_RESPONSE,
+  MOCK_BUYERS,
+  MOCK_CASES,
+  MOCK_FAIR_PRICE,
+  MOCK_LOTS,
+  MOCK_LOT_EVENTS,
+  MOCK_NOTIFICATIONS,
+  MOCK_PUBLIC_SUMMARY,
+  MOCK_RADAR,
+  MOCK_TRANSACTIONS,
+  MOCK_USERS,
+} from './fixtures'
+
+const apiUrl = (path: string) => `${API_BASE_URL}${path}`
+
+export const handlers = [
+  http.get(apiUrl(ENDPOINTS.health), () => HttpResponse.json({ status: 'alive' })),
+  http.get(apiUrl(ENDPOINTS.ready), () => HttpResponse.json({ status: 'ready' })),
+
+  http.post(apiUrl(ENDPOINTS.auth.login), async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as { phone?: string; password?: string } | null
+    if (!body?.phone || !body?.password) {
+      return HttpResponse.json({ detail: 'Phone number or password is incorrect' }, { status: 401 })
+    }
+    const normalizedPhone = body.phone.trim()
+    const matchedUser =
+      Object.values(MOCK_USERS).find((u) => u.phone === normalizedPhone) ?? MOCK_USERS.farmer
+    return HttpResponse.json({
+      ...MOCK_AUTH_RESPONSE,
+      user: matchedUser,
+    })
+  }),
+
+  http.post(apiUrl(ENDPOINTS.auth.register), async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as
+      | { name?: string; phone?: string; role?: 'farmer' | 'buyer' }
+      | null
+    if (!body?.name || !body?.phone) {
+      return HttpResponse.json({ detail: 'Invalid registration details' }, { status: 422 })
+    }
+    return HttpResponse.json(
+      {
+        ...MOCK_AUTH_RESPONSE,
+        user: {
+          id: 'usr-new-01',
+          name: body.name,
+          phone: body.phone,
+          role: body.role ?? 'farmer',
+          phone_verified: true,
+        },
+      },
+      { status: 201 },
+    )
+  }),
+
+  http.post(apiUrl(ENDPOINTS.auth.refresh), () => HttpResponse.json(MOCK_AUTH_RESPONSE)),
+  http.post(apiUrl(ENDPOINTS.auth.logout), () => new HttpResponse(null, { status: 204 })),
+
+  http.post(apiUrl(ENDPOINTS.auth.requestPhoneVerification), () =>
+    HttpResponse.json({ message: 'If verification is needed, a code will be sent.' }, { status: 202 }),
+  ),
+
+  http.post(apiUrl(ENDPOINTS.auth.confirmPhoneVerification), async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as { code?: string } | null
+    if (body?.code === '000000') {
+      return HttpResponse.json({ detail: 'Verification code is invalid or expired' }, { status: 400 })
+    }
+    return HttpResponse.json({ phone_verified: true })
+  }),
+
+  http.post(apiUrl(ENDPOINTS.auth.requestPasswordReset), () =>
+    HttpResponse.json(
+      { message: 'If the account exists, recovery instructions will be sent.' },
+      { status: 202 },
+    ),
+  ),
+
+  http.post(apiUrl(ENDPOINTS.auth.confirmPasswordReset), () =>
+    HttpResponse.json({ message: 'Password updated. Sign in with the new password.' }),
+  ),
+
+  http.get(apiUrl(ENDPOINTS.users.me), ({ request }) => {
+    const authHeader = request.headers.get('Authorization')
+    if (!authHeader) {
+      return HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 })
+    }
+    return HttpResponse.json(MOCK_USERS.farmer)
+  }),
+
+  http.get(apiUrl(ENDPOINTS.users.buyers), () => HttpResponse.json(MOCK_BUYERS)),
+
+  http.get(apiUrl(ENDPOINTS.prices.fairRange), ({ request }) => {
+    const url = new URL(request.url)
+    const upazila = url.searchParams.get('upazila') ?? MOCK_FAIR_PRICE.upazila
+    const district = url.searchParams.get('district') ?? MOCK_FAIR_PRICE.district
+    if (upazila === 'Unavailable') {
+      return HttpResponse.json(
+        { detail: 'No price calculation inputs are available for this location' },
+        { status: 404 },
+      )
+    }
+    return HttpResponse.json({
+      ...MOCK_FAIR_PRICE,
+      district,
+      upazila,
+    })
+  }),
+
+  http.get(apiUrl(ENDPOINTS.transactions.list), () => HttpResponse.json(MOCK_TRANSACTIONS)),
+
+  http.post(apiUrl(ENDPOINTS.transactions.create), async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as Record<string, string>
+    return HttpResponse.json(
+      {
+        id: 'txn-mock-new',
+        farmer_id: MOCK_USERS.farmer.id,
+        buyer_id: body.buyer_id ?? MOCK_USERS.buyer.id,
+        crop: body.crop ?? 'onion',
+        quantity_kg: body.quantity_kg ?? '100.000',
+        price_per_kg: body.price_per_kg ?? '45.00',
+        district: body.district ?? 'Faridpur',
+        upazila: body.upazila ?? 'Faridpur Sadar',
+        sale_date: body.sale_date ?? '2026-12-04T00:00:00Z',
+        status: 'pending',
+        created_at: new Date().toISOString(),
+      },
+      { status: 201 },
+    )
+  }),
+
+  http.post(apiUrl('/transactions/:transactionId/confirm'), async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { confirm?: boolean; reason?: string }
+    if (body.confirm === false && !body.reason?.trim()) {
+      return HttpResponse.json(
+        { detail: 'A reason is required when disputing a transaction' },
+        { status: 422 },
+      )
+    }
+    return HttpResponse.json({
+      ...MOCK_TRANSACTIONS[0],
+      id: String(params.transactionId),
+      status: body.confirm ? 'confirmed' : 'disputed',
+    })
+  }),
+
+  http.get(apiUrl(ENDPOINTS.inventory.lots), () => HttpResponse.json(MOCK_LOTS)),
+
+  http.post(apiUrl('/inventory/lots/:lotId/declaration'), async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as Record<string, string>
+    return HttpResponse.json({
+      ...MOCK_LOTS[0],
+      id: String(params.lotId),
+      purpose: body.purpose ?? 'storage',
+      storage_location: body.storage_location ?? 'Faridpur warehouse',
+      expected_release_date: body.expected_release_date ?? '2026-12-20',
+    })
+  }),
+
+  http.post(apiUrl('/inventory/lots/:lotId/movements'), async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      movement_type?: string
+      quantity_kg?: string
+      note?: string
+    }
+    return HttpResponse.json({
+      movement: {
+        id: 'mov-001',
+        lot_id: String(params.lotId),
+        actor_id: MOCK_USERS.buyer.id,
+        movement_type: body.movement_type ?? 'release',
+        quantity_kg: body.quantity_kg ?? '20.000',
+        note: body.note ?? null,
+      },
+      remaining_quantity_kg: '360.000',
+    })
+  }),
+
+  http.get(apiUrl('/inventory/lots/:lotId/history'), () =>
+    HttpResponse.json({
+      events: MOCK_LOT_EVENTS,
+      chain_valid: true,
+    }),
+  ),
+
+  http.get(apiUrl(ENDPOINTS.moderation.radar), () => HttpResponse.json(MOCK_RADAR)),
+  http.get(apiUrl(ENDPOINTS.moderation.cases), () => HttpResponse.json(MOCK_CASES)),
+
+  http.post(apiUrl('/moderation/cases/:caseId/decision'), async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { decision?: string; reason?: string }
+    return HttpResponse.json({
+      ...MOCK_CASES[0],
+      id: String(params.caseId),
+      status: body.decision === 'needs_more_information' ? 'reviewing' : 'resolved',
+      decision: body.decision ?? 'upheld',
+      decision_reason: body.reason ?? 'Reviewed in dev mock',
+    })
+  }),
+
+  http.post(apiUrl('/moderation/cases/:caseId/appeal'), async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { reason?: string }
+    return HttpResponse.json(
+      {
+        id: 'appeal-001',
+        case_id: String(params.caseId),
+        appellant_id: MOCK_USERS.buyer.id,
+        reason: body.reason ?? 'Mock appeal reason',
+        status: 'pending',
+      },
+      { status: 201 },
+    )
+  }),
+
+  http.get(apiUrl(ENDPOINTS.notifications.list), () => HttpResponse.json(MOCK_NOTIFICATIONS)),
+  http.post(apiUrl('/notifications/:notificationId/read'), ({ params }) =>
+    HttpResponse.json({
+      id: String(params.notificationId),
+      read_at: new Date().toISOString(),
+    }),
+  ),
+
+  http.get(apiUrl(ENDPOINTS.publicSummary), () => HttpResponse.json(MOCK_PUBLIC_SUMMARY)),
+  http.get(apiUrl(ENDPOINTS.knowledge.assistantAnswer), () =>
+    HttpResponse.json(MOCK_ASSISTANT_ANSWER),
+  ),
+]
+
+export const errorHandlers = {
+  unauthorizedMe: http.get(apiUrl(ENDPOINTS.users.me), () =>
+    HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 }),
+  ),
+  fairPriceServerError: http.get(apiUrl(ENDPOINTS.prices.fairRange), () =>
+    HttpResponse.json({ detail: 'Database is unavailable' }, { status: 503 }),
+  ),
+}
