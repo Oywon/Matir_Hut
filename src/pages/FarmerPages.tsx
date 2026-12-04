@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ArrowDownRight,
   ArrowRight,
@@ -339,6 +339,9 @@ export function FarmerSalePage() {
 
 export function FarmerLotsPage() {
   const { t } = useTranslation()
+  const location = useLocation()
+  const initialNotice = (location.state as { saleCreatedNotice?: string } | null)?.saleCreatedNotice ?? ''
+  const [notice, setNotice] = useState(initialNotice)
   const transactionsQuery = useTransactionsQuery()
 
   return (
@@ -354,6 +357,16 @@ export function FarmerLotsPage() {
             {t('nav.farmerSale')}
           </Link>
         </div>
+
+        {notice ? (
+          <div className="notice-banner" role="status">
+            <Check size={17} />
+            {notice}
+            <button onClick={() => setNotice('')} aria-label={t('common.dismiss')}>
+              <X size={16} />
+            </button>
+          </div>
+        ) : null}
 
         <div className="buyer-sections">
           {transactionsQuery.isPending ? (
