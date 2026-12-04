@@ -1,0 +1,70 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it } from 'vitest'
+import App from '../App'
+import i18n, { LANGUAGE_STORAGE_KEY } from '../i18n'
+
+function renderApp(initialPath = '/') {
+  window.history.pushState({}, '', initialPath)
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  })
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>,
+  )
+}
+
+describe('SwachchhoHat App foundation', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('bn')
+  })
+
+  it('renders the application with Bangla as default language and header brand "স্বচ্ছহাট"', () => {
+    renderApp('/')
+
+    const header = screen.getByRole('banner')
+    expect(header).toHaveTextContent('স্বচ্ছহাট')
+    expect(i18n.language).toBe('bn')
+    expect(document.documentElement.lang).toBe('bn')
+    expect(screen.getByRole('note')).toHaveTextContent('সিমুলেটেড / ডেমো তথ্য')
+  })
+
+  it('provides basic primary navigation links and language toggle with persistence', async () => {
+    const user = userEvent.setup()
+    renderApp('/')
+
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' })
+    expect(nav).toHaveTextContent('মূল পাতা')
+    expect(nav).toHaveTextContent('বাজারদর')
+    expect(nav).toHaveTextContent('সর্বজনীন সারসংক্ষেপ')
+    expect(nav).toHaveTextContent('তথ্য ও সহায়িকা')
+
+    const enButton = screen.getAllByRole('button', { name: 'EN' })[0]
+    await user.click(enButton)
+
+    await waitFor(() => {
+      expect(i18n.language).toBe('en')
+      expect(document.documentElement.lang).toBe('en')
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en')
+      expect(nav).toHaveTextContent('Market prices')
+    })
+  })
+
+  it('renders unfinished placeholder route /docs with Bangla "শীঘ্রই আসছে"', async () => {
+    renderApp('/docs')
+
+    expect(await screen.findByText('শীঘ্রই আসছে')).toBeInTheDocument()
+  })
+
+  it('redirects unauthenticated users from protected role routes to /login', async () => {
+    renderApp('/farmer/sale')
+
+    expect(await screen.findByRole('heading', { name: 'আবার স্বাগতম' })).toBeInTheDocument()
+  })
+})

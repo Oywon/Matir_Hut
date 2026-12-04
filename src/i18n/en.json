@@ -1,0 +1,165 @@
+{
+  "brand": {
+    "name": "স্বচ্ছহাট",
+    "latin": "SwachchhoHat",
+    "tagline": "Fair prices, transparent market.",
+    "homeAria": "SwachchhoHat home"
+  },
+  "common": {
+    "comingSoon": "Coming soon",
+    "loading": "Loading…",
+    "errorTitle": "Unable to load data",
+    "empty": "No records found.",
+    "submit": "Submit",
+    "submitting": "Please wait…",
+    "backHome": "Return home",
+    "backToPortal": "Return to your portal",
+    "dismiss": "Dismiss",
+    "toggleMenu": "Toggle navigation menu",
+    "languageLabel": "Switch language",
+    "bangla": "বাংলা",
+    "english": "EN",
+    "simulatedBadge": "Simulated / Demo Data",
+    "simulatedNotice": "Prices and market observations in this pilot environment may be simulated; they are guidance, not mandatory or official prices.",
+    "devMockNotice": "Development mock authentication is active — this is not production authentication.",
+    "unauthorizedTitle": "Access restricted",
+    "unauthorizedBody": "Your current account role is not authorized for this page. Please return to your assigned workspace."
+  },
+  "roles": {
+    "farmer": "Farmer",
+    "buyer": "Buyer / Trader",
+    "moderator": "Moderator",
+    "authority": "Authority",
+    "admin": "Administrator",
+    "guest": "Guest"
+  },
+  "nav": {
+    "home": "Home",
+    "market": "Market prices",
+    "publicSummary": "Public summary",
+    "docs": "Docs & guides",
+    "login": "Sign in",
+    "register": "Get started",
+    "onboarding": "Onboarding",
+    "logout": "Sign out",
+    "portal": "Dashboard",
+    "farmerPrice": "Fair price",
+    "farmerSale": "Submit sale",
+    "farmerLots": "My sales & lots",
+    "buyerPending": "Pending approvals",
+    "buyerLots": "Inventory lots",
+    "buyerAppeals": "Appeals & alerts",
+    "moderatorPortal": "Moderation & Radar",
+    "adminPortal": "Admin console",
+    "authorityPortal": "Authority Radar"
+  },
+  "footer": {
+    "tagline": "Fair prices, transparent market.",
+    "demoNote": "Demo environment · All simulated information is explicitly labeled",
+    "copyright": "© SwachchhoHat"
+  },
+  "auth": {
+    "loginEyebrow": "Your account",
+    "registerEyebrow": "New account",
+    "loginTitle": "Welcome back",
+    "registerTitle": "Join SwachchhoHat",
+    "loginSubtitle": "Sign in with your phone number and password.",
+    "registerSubtitle": "Register as a farmer or buyer.",
+    "name": "Full name",
+    "namePlaceholder": "Your name",
+    "phone": "Phone number",
+    "phonePlaceholder": "+8801XXXXXXXXX",
+    "password": "Password",
+    "passwordPlaceholder": "Your password",
+    "newPasswordPlaceholder": "At least 10 characters",
+    "role": "Account role",
+    "loginSubmit": "Sign in",
+    "registerSubmit": "Create account",
+    "forgotPassword": "Forgot password?",
+    "verifyPhone": "Verify phone",
+    "otp": "OTP code",
+    "newPassword": "New password",
+    "requestCode": "Request code",
+    "confirm": "Confirm",
+    "back": "Back",
+    "hasAccount": "Already have an account?",
+    "noAccount": "New here?",
+    "disclaimer": "Production phone verification requires configured SMS delivery.",
+    "devMockTitle": "Development mock session (local testing only)",
+    "devMockHint": "In production, roles and tokens are strictly enforced by the backend.",
+    "signInAsMock": "Enter as dev mock:"
+  },
+  "pages": {
+    "onboarding": {
+      "eyebrow": "Platform onboarding & registration",
+      "title": "Get started with SwachchhoHat",
+      "subtitle": "Choose your role to register a new account or sign in to an existing one.",
+      "comingSoonNote": "Guided multi-step verification and profile setup"
+    },
+    "farmerPrice": {
+      "kicker": "Market intelligence · Latest calculation from API",
+      "title": "Today's onion fair-price range",
+      "subtitle": "Guidance only; not a mandatory or government-set price.",
+      "demoBannerTitle": "DEMO DATA",
+      "demoBannerBody": "Data shown in this pilot environment is simulated, not live verified market pricing.",
+      "errorTitle": "Price data unavailable for this area",
+      "errorHint": "Check whether the backend is running and demo seed data has been loaded."
+    },
+    "farmerSale": {
+      "eyebrow": "Farmer portal · Sale submission",
+      "title": "Submit a sale record",
+      "subtitle": "A sale does not create a verified lot until the assigned buyer confirms it."
+    },
+    "farmerLots": {
+      "eyebrow": "Farmer portal · Sales & lot status",
+      "title": "Your sales & lot status",
+      "subtitle": "Track submitted transactions and buyer confirmation status.",
+      "placeholderTitle": "Detailed lot audit timeline",
+      "placeholderBody": "Full per-lot history and receipt attachment views will be expanded in the next phase."
+    },
+    "buyerPending": {
+      "eyebrow": "Buyer portal · Confirmations",
+      "title": "Pending sale confirmations",
+      "subtitle": "Verify farmer-submitted records to create inventory lots or dispute with a reason."
+    },
+    "buyerLots": {
+      "eyebrow": "Buyer portal · Inventory management",
+      "title": "Verified inventory lots",
+      "subtitle": "Declare lot storage purpose and record stock releases or losses."
+    },
+    "buyerAppeals": {
+      "eyebrow": "Buyer portal · Appeals & notifications",
+      "title": "Notifications, evidence & appeals",
+      "subtitle": "Submit case evidence and appeals for disputed or reviewed transactions.",
+      "placeholderTitle": "Appeal status tracker",
+      "placeholderBody": "Step-by-step appeal tracking UI will be completed in the next phase."
+    },
+    "moderator": {
+      "eyebrow": "Moderator portal · Human review",
+      "title": "Radar screening & case review",
+      "subtitle": "Radar signals are screening heuristics only; every decision requires human review."
+    },
+    "admin": {
+      "eyebrow": "Admin portal · Configuration & moderation",
+      "title": "Cost inputs, market observations & knowledge sources",
+      "subtitle": "Manage source-labeled price inputs, verified knowledge documents, and maintenance."
+    },
+    "authority": {
+      "eyebrow": "Authority portal · Market oversight",
+      "title": "Explainable Radar & market summary",
+      "subtitle": "Monitor pilot screening indicators and privacy-thresholded district summaries."
+    },
+    "public": {
+      "eyebrow": "Public dashboard",
+      "title": "Privacy-protected market summary & assistant",
+      "subtitle": "Aggregates appear only when at least 5 distinct farmers have confirmed sales."
+    },
+    "docs": {
+      "eyebrow": "Documentation & guides",
+      "title": "SwachchhoHat documentation & source guide",
+      "subtitle": "Transparency methodology, usage rules, and source-grounded assistant.",
+      "placeholderTitle": "Full documentation portal",
+      "placeholderBody": "Interactive user guides and policy documentation will be added here."
+    }
+  }
+}
