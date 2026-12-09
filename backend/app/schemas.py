@@ -163,6 +163,38 @@ class MovementCreate(BaseModel):
     }]})
 
 
+class MarketBandResponse(BaseModel):
+    """Settled market range for one location, derived from confirmed sales.
+
+    The band is suppressed rather than estimated when fewer than
+    ``privacy_threshold`` distinct farmers contributed.
+    """
+
+    suppressed: bool
+    minimum: Decimal | None = None
+    maximum: Decimal | None = None
+    average_price_per_kg: Decimal | None = None
+    farmer_count_band: str | None = None
+    method: str
+    source: str
+    window_days: int
+    sufficient_history: bool
+    privacy_threshold: int
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "suppressed": False,
+        "minimum": "42",
+        "maximum": "55",
+        "average_price_per_kg": "48",
+        "farmer_count_band": "5-9",
+        "method": "Earliest confirmed sale per farmer and upazila within the last 30 days; quantity capped at 1000 kg per farmer",
+        "source": "Prices actually settled by farmers and confirmed by buyers in this location; not an official market survey",
+        "window_days": 30,
+        "sufficient_history": True,
+        "privacy_threshold": 5,
+    }]})
+
+
 class PriceRangeResponse(BaseModel):
     crop: str
     district: str
@@ -177,6 +209,9 @@ class PriceRangeResponse(BaseModel):
     source_label: str
     simulated: bool
     updated_at: datetime
+    # Side-by-side guidance: the cost floor above, the settled market beside it.
+    cost_floor: Decimal | None = None
+    market_band: MarketBandResponse | None = None
 
 
 class PriceInputUpsert(BaseModel):
