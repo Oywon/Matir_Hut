@@ -448,10 +448,79 @@
   line-height: 1.7;
 }
 
+/* Moderator Queue Layout */
+.sh-mod-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: var(--sh-space-3);
+  align-items: end;
+}
+.sh-mod-split {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  gap: var(--sh-space-4);
+  align-items: start;
+}
+.sh-mod-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sh-space-2);
+}
+.sh-mod-queue-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--sh-border-subtle);
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.sh-mod-queue-item:hover {
+  border-color: var(--sh-border-strong);
+  background: var(--sh-surface);
+}
+.sh-mod-queue-item[aria-selected='true'] {
+  border-color: var(--sh-primary);
+  background: var(--sh-primary-soft);
+}
+.sh-mod-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sh-space-2);
+}
+.sh-mod-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sh-space-2) var(--sh-space-3);
+  color: var(--sh-text-muted);
+  font-size: 12px;
+}
+.sh-mod-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sh-space-2);
+}
+.sh-mod-section {
+  padding-top: var(--sh-space-4);
+  margin-top: var(--sh-space-4);
+  border-top: 1px solid var(--sh-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sh-space-3);
+}
+
 @media (max-width: 900px) {
   .sh-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sh-public-grid,
-  .sh-method-grid { grid-template-columns: 1fr; }
+  .sh-method-grid,
+  .sh-mod-split { grid-template-columns: 1fr; }
+  .sh-mod-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 620px) {
@@ -459,4 +528,5 @@
   .sh-source-footer { align-items: flex-start; flex-direction: column; }
   .sh-chart-box { height: 245px; }
   .sh-kpi-grid { grid-template-columns: 1fr; }
+  .sh-mod-filters { grid-template-columns: 1fr; }
 }
