@@ -98,15 +98,18 @@ Install the required dependencies:
 pip install -r requirements.txt
 ```
 
-Create the environment configuration file:
+Create the environment configuration file, apply the schema migrations, and seed synthetic development accounts and data:
+
+```powershell
+python -m app.setup_local
+```
+
+This one command creates `.env` from `.env.example` if it is missing, applies every Alembic migration, seeds the demo accounts and sample market data, and writes the generated demo password to `backend/demo-credentials.txt` (git-ignored) so you can sign in.
+
+To run the steps individually:
 
 ```powershell
 Copy-Item .env.example .env
-```
-
-Apply the schema migrations, then seed synthetic development accounts and data:
-
-```powershell
 alembic upgrade head
 python -m app.seed
 ```
@@ -179,7 +182,7 @@ The Vercel project `oywons-projects/swachchhohat` is linked to this local checko
 
 ## Development Accounts
 
-The database seed script creates the following development-only accounts. On the first seed run, it generates a random shared password and prints it once. To choose a local password explicitly, set `DEMO_PASSWORD` in the development shell before running the seeder. Existing demo account passwords are not reset by later seed runs.
+The database seed script creates the following development-only accounts. On the first seed run, it generates a random shared password, prints it once, and writes it to `backend/demo-credentials.txt` (git-ignored) so you can retrieve it later. To choose a local password explicitly, set `DEMO_PASSWORD` in the development shell before running the seeder. Existing demo account passwords are not reset by later seed runs.
 
 | Role | Phone Number |
 |---|---|
@@ -188,10 +191,17 @@ The database seed script creates the following development-only accounts. On the
 | Moderator | +8801700000003 |
 | Authority | +8801700000004 |
 | Administrator | +8801700000005 |
+| Extra farmers (demo sales) | +8801700000101 – +8801700000105 |
+
+All demo accounts share one password, shown in `backend/demo-credentials.txt`:
+
+```powershell
+Get-Content backend\demo-credentials.txt
+```
 
 **Important:** The seeder refuses to run unless `APP_ENV=development`. These accounts are intended exclusively for local development and demonstration. Never reuse their credentials in a deployed environment.
 
-Phone number and OTP verification are not currently implemented.
+Phone number verification is implemented. In production, registration issues an SMS OTP and returns `202` with `verification_required: true`; no access token is issued until the phone is confirmed, and login is denied for unverified accounts. In development, registrations are pre-verified so teammates can work without an SMS provider. Verification codes expire after ten minutes, allow five attempts, and are one-use. Password recovery uses the same SMS webhook. Both require `SMS_WEBHOOK_URL` and `SMS_WEBHOOK_SECRET`; see [Environment Configuration](#environment-configuration).
 
 The seeded Faridpur price inputs and market observations are simulated data. They are explicitly intended for development and demonstration, not as verified market information.
 

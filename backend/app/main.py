@@ -5,15 +5,36 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect
 
 from app.api import router
 from app.core.config import settings
+from app.core.db import engine
 
 request_logger = logging.getLogger("app.request")
 request_logger.setLevel(logging.INFO)
 
+
+def _check_local_schema() -> None:
+    """Fail loudly when a local database has no schema yet.
+
+    In production the schema is owned by Alembic and this check is skipped.
+    Locally, a missing table otherwise surfaces as an opaque
+    "no such table: users" error on the first signup.
+    """
+    if settings.app_env == "production":
+        return
+    if not engine.dialect.has_table(engine.connect(), "users"):
+        raise RuntimeError(
+            "The local database has no schema. Run 'python -m app.setup_local' "
+            "from the backend directory to create it, seed demo data, and "
+            "print the demo passwords."
+        )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    _check_local_schema()
     yield
 
 

@@ -1,8 +1,13 @@
 import secrets
 from functools import lru_cache
+from typing import Any
 
 from pydantic import model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 
 class Settings(BaseSettings):
@@ -12,7 +17,52 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    # Declared so that a populated .env file always validates. Unknown keys are
+    # ignored rather than rejected: a stray variable must not stop the
+    # backend from starting.
+    db_pool_size: int = 2
+    db_max_overflow: int = 0
+    ollama_base_url: str = ""
+    ollama_model: str = ""
+    ollama_timeout_seconds: int = 20
+    n8n_webhook_url: str = ""
+    n8n_webhook_secret: str = ""
+    evidence_s3_bucket: str = ""
+    evidence_s3_endpoint_url: str = ""
+    evidence_s3_region: str = "us-east-1"
+    evidence_s3_access_key_id: str = ""
+    evidence_s3_secret_access_key: str = ""
+    sms_webhook_url: str = ""
+    sms_webhook_secret: str = ""
+    demo_password: str = ""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Real environment variables take precedence over the .env file.
+
+        Without this ordering a developer's local .env silently overrides
+        the test suite's own database configuration, and the tests run
+        against the development database.
+        """
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     @model_validator(mode="after")
     def validate_secret(self):
