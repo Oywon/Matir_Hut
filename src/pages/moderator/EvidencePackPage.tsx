@@ -15,6 +15,7 @@ import {
   NoticeBanner,
   SelectField,
   SimulatedBadge,
+  formatNumberBn,
 } from '../../components'
 import { EvidencePackAuditCard } from './EvidencePackAuditCard'
 import { EvidencePackDraftEditor } from './EvidencePackDraftEditor'
@@ -55,7 +56,7 @@ export function EvidencePackPage({
       <header className="sh-public-hero">
         <div>
           {onBackToQueue && (
-            <div style={{ marginBottom: 8 }}>
+            <div className="sh-no-print" style={{ marginBottom: 8 }}>
               <Button size="sm" variant="quiet" onClick={onBackToQueue}>
                 <ArrowLeft size={15} aria-hidden="true" />
                 মডারেটর কিউতে ফিরুন
@@ -67,7 +68,7 @@ export function EvidencePackPage({
           <p className="sh-public-subtitle">{pkg.case.summary}</p>
         </div>
 
-        <div style={{ minWidth: 260 }}>
+        <div className="sh-header-select sh-no-print">
           <SelectField
             label="মামলা নির্বাচন করুন"
             value={selectedCaseId}
@@ -112,13 +113,13 @@ export function EvidencePackPage({
           </Card>
           <Card subtle className="sh-kpi-card">
             <span className="sh-kpi-label">সক্রিয় নির্দেশক</span>
-            <strong className="sh-kpi-value">{viewModel.indicators.length}টি</strong>
+            <strong className="sh-kpi-value">{formatNumberBn(viewModel.indicators.length)}টি</strong>
             <span className="sh-kpi-note">কেবল পর্যালোচনার সংকেত</span>
           </Card>
           <Card subtle className="sh-kpi-card">
             <span className="sh-kpi-label">প্রমাণ ও ফাইল</span>
             <strong className="sh-kpi-value">
-              {pkg.evidence.length} / {pkg.evidence_files.length}
+              {formatNumberBn(pkg.evidence.length)} / {formatNumberBn(pkg.evidence_files.length)}
             </strong>
             <span className="sh-kpi-note">রেকর্ড / সংযুক্ত ফাইল</span>
           </Card>

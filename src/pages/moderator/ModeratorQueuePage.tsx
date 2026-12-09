@@ -224,6 +224,7 @@ export function ModeratorQueuePage({ onInspectEvidencePack }: ModeratorQueuePage
           onSelect={(item) => setSelectedQueueId(item.queueId)}
         />
         <ModeratorCaseDetail
+          key={activeItem?.queueId ?? 'none'}
           item={activeItem}
           busy={busy}
           onOpenCase={handleOpenCase}
