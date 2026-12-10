@@ -44,6 +44,7 @@ export function LotAgeDistributionChart({
       <Button
         size="sm"
         variant={metric === 'quantityKg' ? 'primary' : 'outline'}
+        aria-pressed={metric === 'quantityKg'}
         onClick={() => setMetric('quantityKg')}
       >
         পরিমাণ (কেজি)
@@ -51,6 +52,7 @@ export function LotAgeDistributionChart({
       <Button
         size="sm"
         variant={metric === 'lotCount' ? 'primary' : 'outline'}
+        aria-pressed={metric === 'lotCount'}
         onClick={() => setMetric('lotCount')}
       >
         লট সংখ্যা

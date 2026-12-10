@@ -16,6 +16,7 @@ export {
   LOT_STATUS_META,
   cn,
   formatLastUpdated,
+  formatNumberBn,
 } from './tokens'
 export type {
   AlertLevel,

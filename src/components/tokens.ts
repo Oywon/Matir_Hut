@@ -58,6 +58,10 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ')
 }
 
+export function formatNumberBn(value: number): string {
+  return new Intl.NumberFormat('bn-BD').format(value)
+}
+
 export function formatLastUpdated(
   value: string | Date | null | undefined,
   locale: 'bn' | 'en' = 'bn',
