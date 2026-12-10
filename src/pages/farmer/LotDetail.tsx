@@ -20,7 +20,7 @@ import {
   useTransactionHistoryQuery,
 } from '../../api/useApi'
 import { useAuth } from '../../app/useAuth'
-import { formatDate, formatNumericDisplay, formatTimestamp } from '../../i18n/format'
+import { formatCurrency, formatDate, formatNumericDisplay, formatTimestamp } from '../../i18n/format'
 import { AppShell } from '../../layout/AppShell'
 import { LotTimeline } from '../shared/LotTimeline'
 import { DisputeModal } from './DisputeModal'
@@ -261,7 +261,9 @@ export function LotDetail() {
                 <div className="lot-detail-field">
                   <dt>{t('pages.farmerLots.colPrice')}</dt>
                   <dd>
-                    ৳ {formatNumericDisplay(lot.price_per_kg, language)} / {t('pages.farmerPrice.perKg')}
+                    {formatCurrency(lot.price_per_kg, language) ??
+                      `৳ ${formatNumericDisplay(lot.price_per_kg, language)}`}{' '}
+                    / {t('pages.farmerPrice.perKg')}
                   </dd>
                 </div>
                 <div className="lot-detail-field">

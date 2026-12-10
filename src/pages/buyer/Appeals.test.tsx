@@ -5,6 +5,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../App'
+import { ToastProvider } from '../../app/ToastProvider'
 import { clearAuthTokens, storeAuthTokens } from '../../api/client'
 import { API_BASE_URL, ENDPOINTS } from '../../api/endpoints'
 import type { Appeal, NotificationItem } from '../../api/types'
@@ -395,5 +396,36 @@ describe('Buyer Appeals & Alerts (Phase 8.1)', () => {
       await within(dialog).findByText('Unable to load your alerts right now.'),
     ).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /Retry loading alerts/ })).toBeInTheDocument()
+  })
+  it('surfaces a sanitized Bangla error toast when mark-notification-read fails', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get(apiUrl(ENDPOINTS.notifications.list), () => HttpResponse.json(MOCK_NOTIFICATIONS)),
+      http.post(apiUrl('/notifications/:id/read'), () =>
+        HttpResponse.json({ detail: 'Traceback internal SQL failure' }, { status: 500 }),
+      ),
+    )
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={['/buyer/appeals']}>
+              <AppRoutes />
+            </MemoryRouter>
+          </AuthProvider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    const markBtn = await screen.findByRole('button', { name: 'পঠিত চিহ্নিত করুন' })
+    await user.click(markBtn)
+
+    const toastAlert = await screen.findByRole('alert')
+    expect(toastAlert).toHaveTextContent('সার্ভারে সমস্যা')
+    expect(toastAlert).not.toHaveTextContent(/Traceback|SQL/i)
   })
 })

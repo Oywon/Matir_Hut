@@ -6,7 +6,7 @@ import { ApiError } from '../../api/client'
 import type { Transaction } from '../../api/types'
 import { useConfirmLotMutation, useRejectLotMutation, useTransactionsQuery } from '../../api/useApi'
 import { useAuth } from '../../app/useAuth'
-import { formatDate, formatNumericDisplay } from '../../i18n/format'
+import { formatCurrency, formatDate, formatNumericDisplay } from '../../i18n/format'
 import { AppShell } from '../../layout/AppShell'
 import { LotStatusBadge } from '../farmer/LotStatusBadge'
 import { MAX_DISPUTE_REASON_LENGTH } from '../farmer/lotStatus'
@@ -332,7 +332,10 @@ export function Pending() {
                       </div>
                       <div className="lot-detail-field">
                         <dt>{t('pages.buyerPending.priceLabel')}</dt>
-                        <dd>৳ {formatNumericDisplay(item.price_per_kg, language)}</dd>
+                        <dd>
+                          {formatCurrency(item.price_per_kg, language) ??
+                            `৳ ${formatNumericDisplay(item.price_per_kg, language)}`}
+                        </dd>
                       </div>
                       <div className="lot-detail-field">
                         <dt>{t('pages.buyerPending.saleDateLabel')}</dt>

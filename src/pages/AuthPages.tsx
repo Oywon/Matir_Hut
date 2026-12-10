@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ShieldCheck, Sprout } from 'lucide-react'
+import { getApiErrorMessage } from '../api/errorMessages'
 import type { UserRole } from '../api/types'
 import { apiClient } from '../api/useApi'
 import { getHomeRouteForRole } from '../auth/navigation'
@@ -43,19 +44,19 @@ function AuthFormView({ mode, headingAs = 'h1' }: { mode: 'login' | 'register'; 
       }
       setVerifyPhone('')
       setRecovery(false)
-      setOtpMessage('Completed. Please sign in.')
+      setOtpMessage(t('auth.otpCompletedNeedLogin'))
       navigate('/login')
     } catch (err) {
-      setOtpMessage(err instanceof Error ? err.message : String(err))
+      setOtpMessage(getApiErrorMessage(err, { t }))
     }
   }
 
   async function requestCode(phone: string) {
     try {
       await apiClient.requestOtp(phone, recovery ? 'password_reset' : 'phone_verification')
-      setOtpMessage('If eligible, a code will be sent.')
+      setOtpMessage(t('auth.otpSentNotice'))
     } catch (err) {
-      setOtpMessage(err instanceof Error ? err.message : String(err))
+      setOtpMessage(getApiErrorMessage(err, { t }))
     }
   }
 
@@ -77,13 +78,13 @@ function AuthFormView({ mode, headingAs = 'h1' }: { mode: 'login' | 'register'; 
         return
       }
       if (!('user' in result)) {
-        setError('No access token returned')
+        setError(t('auth.noAccessTokenReturned'))
         return
       }
       setError('')
       navigate(fromState || getHomeRouteForRole(result.user.role), { replace: true })
     },
-    onError: (reason) => setError(reason instanceof Error ? reason.message : String(reason)),
+    onError: (reason) => setError(getApiErrorMessage(reason, { t })),
   })
 
   function submit(event: FormEvent<HTMLFormElement>) {

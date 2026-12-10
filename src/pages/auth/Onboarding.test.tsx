@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { API_BASE_URL, ENDPOINTS } from '../../api/endpoints'
 import { storeAuthTokens } from '../../api/client'
@@ -25,6 +25,10 @@ function renderOnboarding() {
 describe('Onboarding page', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('bn')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('requires mandatory consent before submitting onboarding', async () => {
@@ -68,5 +72,27 @@ describe('Onboarding page', () => {
     await user.click(screen.getByRole('button', { name: /অনবোর্ডিং সম্পন্ন করুন/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('প্রোফাইল যাচাইয়ের সময় সমস্যা হয়েছে')
+  })
+
+  it('validates short fullName, missing upazila, and degrades gracefully when localStorage fails', async () => {
+    const user = userEvent.setup()
+    renderOnboarding()
+
+    await user.type(screen.getByLabelText('পূর্ণ নাম'), 'ক')
+    await user.click(screen.getByRole('button', { name: /অনবোর্ডিং সম্পন্ন করুন/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('কমপক্ষে ২ অক্ষর')
+
+    await user.type(screen.getByLabelText('পূর্ণ নাম'), 'রিম')
+    await user.click(screen.getByRole('button', { name: /অনবোর্ডিং সম্পন্ন করুন/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('উপজেলা নির্বাচন করুন')
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError')
+    })
+    await user.selectOptions(screen.getByLabelText('উপজেলা'), 'Faridpur Sadar')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /অনবোর্ডিং সম্পন্ন করুন/ }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('স্থানীয়ভাবে সংরক্ষিত হয়েছে')
   })
 })

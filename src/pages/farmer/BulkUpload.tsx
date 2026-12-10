@@ -14,7 +14,8 @@ import {
 } from 'lucide-react'
 import type { BulkConfirmResponse, BulkPreviewResponse } from '../../api/types'
 import { useBulkConfirmMutation, useBulkPreviewMutation } from '../../api/useApi'
-import { formatNumericDisplay, formatTimestamp, getTodayLocalDate } from '../../i18n/format'
+import { useToast } from '../../app/useToast'
+import { formatDate, formatNumericDisplay, formatTimestamp, getTodayLocalDate } from '../../i18n/format'
 import { AppShell } from '../../layout/AppShell'
 import {
   buildSampleBulkCsv,
@@ -38,10 +39,12 @@ function formatTranslationParams(
 
 export function BulkUpload() {
   const { t, i18n } = useTranslation()
+  const toast = useToast()
   const language = i18n.language || 'bn'
 
   const fileInputId = useId()
   const fileHintId = useId()
+  const fileErrorId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const previewLockRef = useRef(false)
   const confirmLockRef = useRef(false)
@@ -93,6 +96,7 @@ export function BulkUpload() {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
+    toast.info(t('toasts.sampleCsvDownloaded'), { dedupeKey: 'bulk-sample-csv' })
   }
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -219,7 +223,10 @@ export function BulkUpload() {
               id={fileInputId}
               type="file"
               accept=".csv,text/csv,application/csv"
-              aria-describedby={fileHintId}
+              aria-describedby={
+                clientResult && !clientResult.ok ? `${fileHintId} ${fileErrorId}` : fileHintId
+              }
+              aria-invalid={Boolean(clientResult && !clientResult.ok)}
               disabled={isBusy}
               onChange={handleFileChange}
               className="bulk-file-input"
@@ -251,7 +258,7 @@ export function BulkUpload() {
           ) : null}
 
           {clientResult && !clientResult.ok ? (
-            <div className="notice-banner error-state" role="alert">
+            <div id={fileErrorId} className="notice-banner error-state" role="alert">
               <AlertCircle size={18} aria-hidden="true" />
               <span>
                 {t(
@@ -315,6 +322,7 @@ export function BulkUpload() {
                 type="button"
                 className="button button-primary touch-target"
                 disabled={isBusy}
+                aria-busy={previewMutation.isPending}
                 onClick={handlePreviewOnServer}
               >
                 <Upload size={16} aria-hidden="true" />
@@ -339,19 +347,19 @@ export function BulkUpload() {
               </div>
             </div>
 
-            <div className="lots-table-desktop" aria-label={t('pages.farmerBulk.clientPreviewTitle')}>
+            <div className="table-scroll lots-table-desktop" aria-label={t('pages.farmerBulk.clientPreviewTitle')}>
               <table className="lots-table">
                 <thead>
                   <tr>
-                    <th>{t('pages.farmerBulk.colRowNumber')}</th>
-                    <th>{t('pages.farmerBulk.colStatus')}</th>
-                    <th>{t('pages.farmerBulk.colBuyer')}</th>
-                    <th>{t('pages.farmerBulk.colCrop')}</th>
-                    <th>{t('pages.farmerBulk.colQuantity')}</th>
-                    <th>{t('pages.farmerBulk.colPrice')}</th>
-                    <th>{t('pages.farmerBulk.colLocation')}</th>
-                    <th>{t('pages.farmerBulk.colDate')}</th>
-                    <th>{t('pages.farmerBulk.colIssues')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colRowNumber')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colStatus')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colBuyer')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colCrop')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colQuantity')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colPrice')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colLocation')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colDate')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colIssues')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -385,7 +393,7 @@ export function BulkUpload() {
                           ? `${row.district || '—'}, ${row.upazila || '—'}`
                           : '—'}
                       </td>
-                      <td>{row.saleDate || '—'}</td>
+                      <td>{row.saleDate ? (formatDate(row.saleDate, language) ?? row.saleDate) : '—'}</td>
                       <td>
                         {row.errors.length > 0 ? (
                           <ul className="bulk-cell-error-list">
@@ -448,7 +456,7 @@ export function BulkUpload() {
                     </div>
                     <div>
                       <dt>{t('pages.farmerBulk.colDate')}</dt>
-                      <dd>{row.saleDate || '—'}</dd>
+                      <dd>{row.saleDate ? (formatDate(row.saleDate, language) ?? row.saleDate) : '—'}</dd>
                     </div>
                   </dl>
                   {row.errors.length > 0 ? (
@@ -489,6 +497,7 @@ export function BulkUpload() {
                   type="button"
                   className="button button-primary touch-target"
                   disabled={serverPreview.valid_count === 0 || isBusy}
+                  aria-busy={confirmMutation.isPending}
                   onClick={handleConfirmBatch}
                 >
                   <CheckCircle2 size={16} aria-hidden="true" />
@@ -533,19 +542,19 @@ export function BulkUpload() {
               </div>
             ) : null}
 
-            <div className="lots-table-desktop" aria-label={t('pages.farmerBulk.serverPreviewTitle')}>
+            <div className="table-scroll lots-table-desktop" aria-label={t('pages.farmerBulk.serverPreviewTitle')}>
               <table className="lots-table">
                 <thead>
                   <tr>
-                    <th>{t('pages.farmerBulk.colRowNumber')}</th>
-                    <th>{t('pages.farmerBulk.colStatus')}</th>
-                    <th>{t('pages.farmerBulk.colBuyer')}</th>
-                    <th>{t('pages.farmerBulk.colCrop')}</th>
-                    <th>{t('pages.farmerBulk.colQuantity')}</th>
-                    <th>{t('pages.farmerBulk.colPrice')}</th>
-                    <th>{t('pages.farmerBulk.colLocation')}</th>
-                    <th>{t('pages.farmerBulk.colDate')}</th>
-                    <th>{t('pages.farmerBulk.colIssues')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colRowNumber')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colStatus')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colBuyer')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colCrop')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colQuantity')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colPrice')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colLocation')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colDate')}</th>
+                    <th scope="col">{t('pages.farmerBulk.colIssues')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -589,7 +598,7 @@ export function BulkUpload() {
                             ? `${districtText || '—'}, ${upazilaText || '—'}`
                             : '—'}
                         </td>
-                        <td>{dateText}</td>
+                        <td>{dateText !== '—' ? (formatDate(dateText, language) ?? dateText) : '—'}</td>
                         <td>
                           {row.errors.length > 0 ? (
                             <ul className="bulk-cell-error-list">
@@ -659,7 +668,7 @@ export function BulkUpload() {
                       </div>
                       <div>
                         <dt>{t('pages.farmerBulk.colDate')}</dt>
-                        <dd>{dateText}</dd>
+                        <dd>{dateText !== '—' ? (formatDate(dateText, language) ?? dateText) : '—'}</dd>
                       </div>
                     </dl>
                     {row.errors.length > 0 ? (

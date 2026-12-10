@@ -370,7 +370,7 @@ export function StockDeclaration() {
 
                 <form className="stock-declaration-form" onSubmit={handleSubmit} noValidate>
                   <div className="form-field">
-                    <label htmlFor="declaration-purpose">
+                    <label htmlFor="declaration-purpose" data-required="true">
                       {t('pages.buyerStockDeclaration.purposeLabel')}
                     </label>
                     <select
@@ -383,6 +383,7 @@ export function StockDeclaration() {
                           setFieldErrors((prev) => ({ ...prev, purpose: undefined }))
                         }
                       }}
+                      aria-required="true"
                       aria-invalid={Boolean(fieldErrors.purpose)}
                       aria-describedby={fieldErrors.purpose ? 'declaration-purpose-error' : undefined}
                       disabled={declareMutation.isPending}
@@ -401,7 +402,7 @@ export function StockDeclaration() {
                   </div>
 
                   <div className="form-field">
-                    <label htmlFor="declaration-storage-location">
+                    <label htmlFor="declaration-storage-location" data-required="true">
                       {t('pages.buyerStockDeclaration.storageLocationLabel')}
                     </label>
                     <input
@@ -416,6 +417,7 @@ export function StockDeclaration() {
                           setFieldErrors((prev) => ({ ...prev, storage_location: undefined }))
                         }
                       }}
+                      aria-required="true"
                       aria-invalid={Boolean(fieldErrors.storage_location)}
                       aria-describedby={
                         fieldErrors.storage_location
@@ -439,7 +441,7 @@ export function StockDeclaration() {
                   </div>
 
                   <div className="form-field">
-                    <label htmlFor="declaration-release-date">
+                    <label htmlFor="declaration-release-date" data-required="true">
                       {t('pages.buyerStockDeclaration.expectedReleaseDateLabel')}
                     </label>
                     <input
@@ -454,6 +456,7 @@ export function StockDeclaration() {
                           setFieldErrors((prev) => ({ ...prev, expected_release_date: undefined }))
                         }
                       }}
+                      aria-required="true"
                       aria-invalid={Boolean(fieldErrors.expected_release_date)}
                       aria-describedby={
                         fieldErrors.expected_release_date
@@ -477,6 +480,7 @@ export function StockDeclaration() {
                       type="submit"
                       className="button button-primary touch-target"
                       disabled={declareMutation.isPending}
+                      aria-busy={declareMutation.isPending}
                     >
                       {declareMutation.isPending
                         ? t('pages.buyerStockDeclaration.submitting')

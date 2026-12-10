@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { ApiError } from '../../api/client'
+import { getApiErrorMessage } from '../../api/errorMessages'
 import type { Appeal } from '../../api/types'
 import {
   useBuyerAlertsQuery,
@@ -24,6 +25,7 @@ import {
   useNotificationsQuery,
   usePostAppealMutation,
 } from '../../api/useApi'
+import { useToast } from '../../app/useToast'
 import { useAuth } from '../../app/useAuth'
 import { formatTimestamp, formatNumericDisplay } from '../../i18n/format'
 import { AppShell } from '../../layout/AppShell'
@@ -79,6 +81,7 @@ function AppealStatusBadge({ status }: { status: string }) {
 export function Appeals({ initialAppeals = [] }: { initialAppeals?: Appeal[] }) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
+  const toast = useToast()
 
   const notificationsQuery = useNotificationsQuery(Boolean(user))
   const markReadMutation = useMarkNotificationReadMutation()
@@ -147,6 +150,13 @@ export function Appeals({ initialAppeals = [] }: { initialAppeals?: Appeal[] }) 
     setMarkingId(notificationId)
     try {
       await markReadMutation.mutateAsync(notificationId)
+      toast.success(t('toasts.notificationMarkedRead'), {
+        dedupeKey: `mark-read-${notificationId}`,
+      })
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, { t }), {
+        dedupeKey: `mark-read-error-${notificationId}`,
+      })
     } finally {
       setMarkingId(null)
     }
@@ -442,6 +452,7 @@ export function Appeals({ initialAppeals = [] }: { initialAppeals?: Appeal[] }) 
                             className="button button-outline touch-target"
                             onClick={() => void handleMarkRead(item.id)}
                             disabled={Boolean(markingId) || markReadMutation.isPending}
+                            aria-busy={isThisMarking}
                           >
                             {isThisMarking
                               ? t('pages.buyerAppeals.markingReadButton')

@@ -412,7 +412,9 @@ export function Release() {
                   </div>
 
                   <div className="form-field">
-                    <label htmlFor="release-quantity">{t('pages.buyerRelease.quantityLabel')}</label>
+                    <label htmlFor="release-quantity" data-required="true">
+                      {t('pages.buyerRelease.quantityLabel')}
+                    </label>
                     <input
                       id="release-quantity"
                       type="text"
@@ -426,6 +428,7 @@ export function Release() {
                           setFieldErrors((prev) => ({ ...prev, quantity_kg: undefined }))
                         }
                       }}
+                      aria-required="true"
                       aria-invalid={Boolean(fieldErrors.quantity_kg)}
                       aria-describedby={
                         fieldErrors.quantity_kg
@@ -507,6 +510,7 @@ export function Release() {
                       type="submit"
                       className="button button-primary touch-target"
                       disabled={releaseMutation.isPending}
+                      aria-busy={releaseMutation.isPending}
                     >
                       {releaseMutation.isPending
                         ? t('pages.buyerRelease.submitting')

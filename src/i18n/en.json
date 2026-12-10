@@ -15,6 +15,7 @@
     "backHome": "Return home",
     "backToPortal": "Return to your portal",
     "dismiss": "Dismiss",
+    "skipToContent": "Skip to main content",
     "toggleMenu": "Toggle navigation menu",
     "languageLabel": "Switch language",
     "bangla": "বাংলা",
@@ -106,9 +107,45 @@
     "disclaimer": "Production phone verification requires configured SMS delivery.",
     "devMockTitle": "Development mock session (local testing only)",
     "devMockHint": "In production, roles and tokens are strictly enforced by the backend.",
-    "signInAsMock": "Enter as dev mock:"
+    "signInAsMock": "Enter as dev mock:",
+    "otpCompletedNeedLogin": "Verification completed. Please sign in.",
+    "noAccessTokenReturned": "Account created. Please sign in to continue."
   },
   "pages": {
+    "home": {
+      "eyebrow": "A new standard for agricultural transparency",
+      "heroTitleLine1": "Fair prices for farmers,",
+      "heroTitleLine2": "transparency for markets.",
+      "heroDescription": "Explainable price guidance, two-party verified sale records, and human-reviewed oversight in one place.",
+      "primaryCta": "View today's fair prices",
+      "secondaryCta": "Join the platform",
+      "heroNote": "Verifiable records, protected personal information",
+      "visualAria": "Illustration of an agricultural market",
+      "floatingLabel": "Fair price",
+      "floatingValue": "Evidence-based",
+      "visualCaption": "Faridpur · Pilot market",
+      "heroBottomLeft": "Built for farmers, designed for transparency",
+      "heroBottomPilot": "Faridpur pilot",
+      "heroBottomCrop": "Onion market",
+      "trustTitle": "A fair market requires",
+      "trust1": "Verifiable transactions",
+      "trust2": "Explainable pricing",
+      "trust3": "Visible inventory",
+      "howEyebrow": "Three steps to transparency",
+      "howTitleLine1": "From a single sale to",
+      "howTitleLine2": "trustworthy market intelligence.",
+      "howSubtitle": "Responsible people remain in control at every step; technology organizes data without forcing decisions.",
+      "step1Title": "Know the fair range",
+      "step1Body": "Inspect transparent calculations based on production costs and local market observations.",
+      "step2Title": "Two-party agreement",
+      "step2Body": "Farmers submit sale records; verified inventory lots are created only after buyer confirmation.",
+      "step3Title": "Human-supervised oversight",
+      "step3Body": "Unusual signals route to human review—they are screening indicators, not automated verdicts.",
+      "ctaEyebrow": "Transparent markets, empowered farmers",
+      "ctaTitleLine1": "Start by checking",
+      "ctaTitleLine2": "prices in your area.",
+      "ctaButton": "Check market prices"
+    },
     "onboarding": {
       "eyebrow": "Platform onboarding & profile setup",
       "title": "Get started with SwachchhoHat",
@@ -674,5 +711,51 @@
       "placeholderTitle": "Full documentation portal",
       "placeholderBody": "Interactive user guides and policy documentation will be added here."
     }
+  },
+  "errors": {
+    "api": {
+      "badRequest": "Invalid request or input data",
+      "unauthorized": "Please sign in to continue",
+      "forbidden": "You do not have permission for this action",
+      "notFound": "Requested item was not found",
+      "conflict": "This record has changed. Please refresh and try again.",
+      "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+      "timeout": "Request timed out. Please try again.",
+      "serverError": "Server error. Please try again later.",
+      "network": "No internet connection",
+      "unexpected": "Received an unexpected server response. Please try again.",
+      "unknown": "Something went wrong. Please try again."
+    }
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "description": "An unexpected error prevented this view from loading. Please reload the page or try again.",
+    "retry": "Try again",
+    "reload": "Reload page",
+    "retryExhausted": "The error persisted across retries. Please reload the page.",
+    "devDetailsTitle": "Development error details"
+  },
+  "toasts": {
+    "regionLabel": "Notifications",
+    "dismissLabel": "Dismiss notification",
+    "types": {
+      "success": "Success",
+      "error": "Error",
+      "warning": "Warning",
+      "info": "Info"
+    },
+    "signedOut": "You have signed out.",
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "sampleCsvDownloaded": "Sample CSV template downloaded.",
+    "notificationMarkedRead": "Notification marked as read."
+  },
+  "lowBandwidth": {
+    "toggleLabel": "Low-data",
+    "toggleAria": "Toggle Low-Bandwidth Mode",
+    "on": "On",
+    "off": "Off",
+    "activeBadge": "Low-Bandwidth Mode active",
+    "activeNotice": "Animations and automatic background refreshes are paused to save data; all essential forms and workflows remain active.",
+    "turnOff": "Turn off"
   }
 }

@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, AlertTriangle, ArrowRight, RefreshCw, TrendingUp, Wheat } from 'lucide-react'
+import { ApiError } from '../../api/client'
+import { getApiErrorMessage } from '../../api/errorMessages'
 import type { SaleCreatePayload } from '../../api/types'
 import { apiClient, useBuyersQuery, useFairPriceQuery } from '../../api/useApi'
 import { useAuth } from '../../app/useAuth'
@@ -121,8 +123,15 @@ export function SaleEntry({ supportedCrops = DEFAULT_SUPPORTED_CROPS }: SaleEntr
         state: { saleCreatedNotice: t('pages.farmerSale.submitSuccess') },
       })
     },
-    onError: () => {
+    onError: (err) => {
       submittingLockRef.current = false
+      if (
+        err instanceof ApiError &&
+        (err.status === 400 || err.status === 401 || err.status === 403 || err.status === 422 || err.status === 429)
+      ) {
+        setSubmitError(getApiErrorMessage(err, { t }))
+        return
+      }
       setSubmitError(t('pages.farmerSale.submitError'))
     },
   })
@@ -244,6 +253,7 @@ export function SaleEntry({ supportedCrops = DEFAULT_SUPPORTED_CROPS }: SaleEntr
                     }}
                     aria-describedby={fieldErrors.crop ? `${cropId}-error` : undefined}
                     aria-invalid={Boolean(fieldErrors.crop)}
+                    aria-required="true"
                     required
                   >
                     {supportedCrops.map((cropOption) => (
@@ -484,6 +494,7 @@ export function SaleEntry({ supportedCrops = DEFAULT_SUPPORTED_CROPS }: SaleEntr
                 type="submit"
                 className="button button-primary button-full touch-target"
                 disabled={submitDisabled}
+                aria-busy={mutation.isPending}
               >
                 {mutation.isPending ? t('pages.farmerSale.submittingSale') : t('pages.farmerSale.submitSale')}{' '}
                 <ArrowRight size={16} aria-hidden="true" />

@@ -17,6 +17,7 @@ export function OnboardingPage() {
   const upazilaId = useId()
   const languageId = useId()
   const consentId = useId()
+  const errorId = useId()
 
   const [fullNameInput, setFullNameInput] = useState<string | null>(null)
   const [upazila, setUpazila] = useState('')
@@ -26,6 +27,7 @@ export function OnboardingPage() {
   const [consentChecked, setConsentChecked] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [errorField, setErrorField] = useState<'fullName' | 'upazila' | 'consent' | null>(null)
   const [savedSuccess, setSavedSuccess] = useState(false)
 
   const fullName = fullNameInput ?? user?.name ?? ''
@@ -33,18 +35,22 @@ export function OnboardingPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    setErrorField(null)
     setSavedSuccess(false)
 
     const trimmedName = fullName.trim()
     if (trimmedName.length < 2) {
+      setErrorField('fullName')
       setError(t('pages.onboarding.nameRequiredError'))
       return
     }
     if (!ONBOARDING_UPAZILAS.includes(upazila as (typeof ONBOARDING_UPAZILAS)[number])) {
+      setErrorField('upazila')
       setError(t('pages.onboarding.upazilaRequiredError'))
       return
     }
     if (!consentChecked) {
+      setErrorField('consent')
       setError(t('pages.onboarding.consentRequiredError'))
       return
     }
@@ -83,7 +89,7 @@ export function OnboardingPage() {
     <AppShell>
       <main className="auth-page-embedded">
         <div className="auth-card">
-          <span className="auth-icon">
+          <span className="auth-icon" aria-hidden="true">
             <Sprout size={22} />
           </span>
           <span className="eyebrow plain">{t('pages.onboarding.eyebrow')}</span>
@@ -91,7 +97,7 @@ export function OnboardingPage() {
           <p>{t('pages.onboarding.subtitle')}</p>
 
           <form className="form-stack" onSubmit={handleSubmit} noValidate>
-            <label htmlFor={nameId}>
+            <label htmlFor={nameId} data-required="true">
               {t('pages.onboarding.fullNameLabel')}
               <input
                 id={nameId}
@@ -101,18 +107,36 @@ export function OnboardingPage() {
                 maxLength={120}
                 placeholder={t('pages.onboarding.fullNamePlaceholder')}
                 value={fullName}
-                onChange={(e) => setFullNameInput(e.target.value)}
+                onChange={(e) => {
+                  setFullNameInput(e.target.value)
+                  if (errorField === 'fullName') {
+                    setError('')
+                    setErrorField(null)
+                  }
+                }}
+                aria-invalid={errorField === 'fullName'}
+                aria-describedby={error && errorField === 'fullName' ? errorId : undefined}
+                aria-required="true"
                 required
               />
             </label>
 
-            <label htmlFor={upazilaId}>
+            <label htmlFor={upazilaId} data-required="true">
               {t('pages.onboarding.upazilaLabel')}
               <select
                 id={upazilaId}
                 name="upazila"
                 value={upazila}
-                onChange={(e) => setUpazila(e.target.value)}
+                onChange={(e) => {
+                  setUpazila(e.target.value)
+                  if (errorField === 'upazila') {
+                    setError('')
+                    setErrorField(null)
+                  }
+                }}
+                aria-invalid={errorField === 'upazila'}
+                aria-describedby={error && errorField === 'upazila' ? errorId : undefined}
+                aria-required="true"
                 required
               >
                 <option value="" disabled>
@@ -145,27 +169,41 @@ export function OnboardingPage() {
                 name="consent"
                 type="checkbox"
                 checked={consentChecked}
-                onChange={(e) => setConsentChecked(e.target.checked)}
+                onChange={(e) => {
+                  setConsentChecked(e.target.checked)
+                  if (errorField === 'consent') {
+                    setError('')
+                    setErrorField(null)
+                  }
+                }}
+                aria-invalid={errorField === 'consent'}
+                aria-describedby={error && errorField === 'consent' ? errorId : undefined}
+                aria-required="true"
                 required
               />
               <span>{t('pages.onboarding.consentLabel')}</span>
             </label>
 
             {error && (
-              <div className="form-error" role="alert">
+              <div id={errorId} className="form-error" role="alert">
                 {error}
               </div>
             )}
 
             {savedSuccess && (
               <div className="notice-banner" role="status">
-                <Check size={16} /> {t('pages.onboarding.savedLocallyNotice')}
+                <Check size={16} aria-hidden="true" /> {t('pages.onboarding.savedLocallyNotice')}
               </div>
             )}
 
-            <button className="button button-primary button-full" type="submit" disabled={isSubmitting}>
+            <button
+              className="button button-primary button-full touch-target"
+              type="submit"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+            >
               {isSubmitting ? t('pages.onboarding.submitting') : t('pages.onboarding.submit')}{' '}
-              <ArrowRight size={16} />
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </form>
 

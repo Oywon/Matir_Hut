@@ -1,6 +1,15 @@
 import './i18n'
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import './App.css'
+import { AUTH_EXPIRED_EVENT } from './api/client'
+import { ErrorBoundary } from './app/ErrorBoundary'
+import { LowBandwidthProvider } from './app/LowBandwidthProvider'
+import { ToastProvider } from './app/ToastProvider'
+import { useLowBandwidth } from './app/useLowBandwidth'
+import { useToast } from './app/useToast'
 import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { getHomeRouteForRole } from './auth/navigation'
@@ -149,13 +158,56 @@ export function AppRoutes() {
   )
 }
 
+function AuthSessionToastBridge() {
+  const { t } = useTranslation()
+  const toast = useToast()
+
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      toast.warning(t('toasts.sessionExpired'), { dedupeKey: 'auth-expired' })
+    }
+    globalThis.addEventListener?.(AUTH_EXPIRED_EVENT, handleAuthExpired)
+    return () => {
+      globalThis.removeEventListener?.(AUTH_EXPIRED_EVENT, handleAuthExpired)
+    }
+  }, [t, toast])
+
+  return null
+}
+
+function LowBandwidthQuerySync() {
+  const queryClient = useQueryClient()
+  const { isLowBandwidth } = useLowBandwidth()
+
+  useEffect(() => {
+    const prevQueries = queryClient.getDefaultOptions().queries ?? {}
+    queryClient.setDefaultOptions({
+      queries: {
+        ...prevQueries,
+        refetchOnWindowFocus: !isLowBandwidth,
+        refetchOnReconnect: !isLowBandwidth,
+      },
+    })
+  }, [queryClient, isLowBandwidth])
+
+  return null
+}
+
 export function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <ErrorBoundary>
+      <LowBandwidthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AuthSessionToastBridge />
+            <LowBandwidthQuerySync />
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
+      </LowBandwidthProvider>
+    </ErrorBoundary>
   )
 }
 

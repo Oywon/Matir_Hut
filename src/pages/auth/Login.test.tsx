@@ -127,4 +127,50 @@ describe('Login OTP authentication', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('অনেকবার চেষ্টা করা হয়েছে')
   })
+
+  it('supports password login tab, redirects by role, and sanitizes raw backend errors', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(`${API_BASE_URL}${ENDPOINTS.auth.login}`, async ({ request }) => {
+        const body = (await request.json().catch(() => null)) as { password?: string } | null
+        if (body?.password === 'wrong') {
+          return HttpResponse.json(
+            { detail: 'Traceback sqlalchemy.exc.OperationalError secret' },
+            { status: 401 },
+          )
+        }
+        return HttpResponse.json({
+          access_token: 'mock-dev-access-token-farmer',
+          refresh_token: 'mock-dev-refresh-token-farmer',
+          token_type: 'bearer',
+          expires_in: 900,
+          user: {
+            id: 'usr-farmer-01',
+            name: 'মোঃ রহিম উদ্দিন',
+            phone: '+8801700000001',
+            role: 'farmer',
+            phone_verified: true,
+          },
+        })
+      }),
+    )
+
+    renderAt('/login')
+    await user.click(screen.getByRole('tab', { name: 'পাসওয়ার্ড দিয়ে প্রবেশ' }))
+    await user.type(screen.getByLabelText('মোবাইল নম্বর'), '01700000001')
+    await user.type(screen.getByLabelText('পাসওয়ার্ড'), 'wrong')
+    await user.click(screen.getByRole('button', { name: /লগইন করুন/ }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('লগইন করুন')
+    expect(alert).not.toHaveTextContent(/Traceback|sqlalchemy|secret/i)
+
+    await user.clear(screen.getByLabelText('পাসওয়ার্ড'))
+    await user.type(screen.getByLabelText('পাসওয়ার্ড'), 'valid-demo-pass')
+    await user.click(screen.getByRole('button', { name: /লগইন করুন/ }))
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/farmer/price')
+    })
+  })
 })
