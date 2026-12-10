@@ -657,3 +657,69 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   resize: vertical;
 }
 .release-notes-textarea:focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; }
+
+/* Phase 8.1 Buyer Appeals & Alerts */
+.buyer-appeals-page { display: flex; flex-direction: column; gap: 16px; }
+.buyer-appeals-header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.buyer-appeals-section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.buyer-appeals-note-body { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; }
+.buyer-appeals-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.buyer-appeal-card { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; min-width: 0; }
+.buyer-notification-message { margin: 0; color: var(--green-950); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.appeal-modal-title-row { color: var(--green-800); }
+.dispute-modal-form select { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cfd8cc; font: inherit; font-size: 14px; background: #fff; color: var(--green-950); }
+.dispute-modal-form select:focus-visible { outline: 3px solid #2e6b3e; outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .buyer-appeals-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .buyer-appeals-header-actions { flex-direction: column; align-items: stretch; }
+  .buyer-appeals-page .welcome-row .button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* Phase 8.2 Farmer Bulk CSV Upload */
+.bulk-upload-page { display: flex; flex-direction: column; gap: 16px; }
+.bulk-upload-page .button:focus-visible,
+.bulk-upload-page input:focus-visible { outline: 3px solid #2e6b3e; outline-offset: 2px; }
+.bulk-header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.bulk-instructions-card,
+.bulk-picker-card,
+.bulk-preview-card,
+.bulk-success-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bulk-instructions-head { display: flex; align-items: center; gap: 8px; color: var(--green-800); }
+.bulk-instructions-head h2,
+.bulk-picker-card h2,
+.bulk-preview-header h2,
+.bulk-success-header h2 { margin: 0; font-size: 18px; color: var(--green-950); }
+.bulk-rules-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #364538; overflow-wrap: anywhere; }
+.bulk-file-label { font-weight: 600; font-size: 13.5px; color: var(--green-950); display: block; margin-bottom: 6px; }
+.bulk-file-input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px dashed #9fb39f; border-radius: 10px; background: #fcfdf9; font: inherit; font-size: 13.5px; color: var(--green-950); }
+.bulk-selected-file-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #dce5da; border-radius: 10px; background: #f7faf4; }
+.bulk-selected-file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.bulk-preview-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.bulk-actions-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.bulk-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.bulk-summary-stat { padding: 12px 14px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; display: flex; flex-direction: column; gap: 4px; }
+.bulk-summary-stat span { font-size: 12px; color: var(--muted); }
+.bulk-summary-stat strong { font-size: 20px; color: var(--green-950); }
+.bulk-stat-valid { border-color: #c8dfc9; background: #f2f9f2; }
+.bulk-stat-invalid { border-color: #f0cbc8; background: #fdf4f3; }
+.bulk-warning-banner { background: #fff9eb; border: 1px solid #ecd49d; color: #7a5815; }
+.bulk-success-card { border-color: #c8dfc9; background: #f4faf4; }
+.bulk-success-header { color: var(--green-800); }
+.bulk-cell-error-list { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; color: #8c2620; font-size: 12px; }
+
+@media (max-width: 767px) {
+  .bulk-summary-grid { grid-template-columns: 1fr; }
+  .bulk-preview-header,
+  .bulk-actions-row,
+  .bulk-selected-file-bar,
+  .bulk-header-actions { flex-direction: column; align-items: stretch; }
+  .bulk-upload-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .bulk-upload-page .button { width: 100%; justify-content: center; min-height: 44px; padding: 0 14px; font-size: 13.5px; }
+}

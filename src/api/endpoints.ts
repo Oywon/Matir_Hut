@@ -37,6 +37,11 @@ export const ENDPOINTS = {
     expirePending: '/maintenance/transactions/expire-pending',
   },
 
+  bulkLots: {
+    preview: '/lots/bulk/preview',
+    confirm: '/lots/bulk/confirm',
+  },
+
   inventory: {
     lots: '/inventory/lots',
     declare: (lotId: string) => `/inventory/lots/${encodeURIComponent(lotId)}/declaration`,

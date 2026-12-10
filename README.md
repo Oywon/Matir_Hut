@@ -231,7 +231,12 @@ The current backend provides the following API functionality under `/api/v1`.
 | GET | `/transactions` | Retrieve transaction records |
 | POST | `/transactions/{id}/confirm` | Confirm a transaction |
 | GET | `/transactions/{id}/history` | Inspect participant-visible transaction audit history |
+| POST | `/lots/bulk/preview` | Validate up to 500 CSV rows and return row-level errors without creating transactions |
+| POST | `/lots/bulk/confirm` | Create only the valid preview rows as pending buyer confirmation |
 | POST | `/maintenance/transactions/expire-pending` | Admin-triggered expiry of unanswered sales past 48 hours |
+| POST | `/internal/jobs/unconfirmed-lots` | Key-protected scheduler hook for the 48-hour confirmation expiry job |
+| GET | `/admin/audit/verify` | Admin-only verification of every hash-linked audit chain |
+| GET / PUT | `/admin/config` | Inspect and append versioned, source-labeled screening thresholds |
 
 ### Inventory Management
 
@@ -335,6 +340,7 @@ Important configuration variables include:
 |---|---|
 | `APP_ENV` | Application environment |
 | `SECRET_KEY` | Application signing key |
+| `INTERNAL_API_KEY` | Secret header key for the scheduled unconfirmed-lot job |
 | `DATABASE_URL` | Database connection string |
 | `CORS_ORIGINS` | Allowed frontend origins |
 
@@ -344,12 +350,29 @@ Before deploying the backend, configure:
 
 - `APP_ENV=production`
 - A strong `SECRET_KEY` containing at least 32 characters
+- A separate `INTERNAL_API_KEY` containing at least 32 characters
 - A valid production `DATABASE_URL`
 - A restricted `CORS_ORIGINS` value containing only trusted frontend origins
 
 In development mode, the application generates an ephemeral signing key when `SECRET_KEY` is not configured. Production deployments must explicitly provide a persistent secret key.
 
 Never commit `.env` files or production secrets to GitHub.
+
+The scheduler sends `X-Internal-API-Key: <INTERNAL_API_KEY>` to
+`POST /api/v1/internal/jobs/unconfirmed-lots`. The database rejects direct
+updates or deletes of audit rows; administrators can inspect chain integrity
+through `GET /api/v1/admin/audit/verify`, and operators can run
+`python -m app.verify_audit` from `backend/`.
+
+For `POST /api/v1/transactions`, clients may send an `Idempotency-Key` header
+to make network retries return the original sale instead of creating a second
+record. Keys are stored only as keyed hashes. Bulk CSV files use the columns
+`buyer_phone,crop,quantity_kg,price_per_kg,district,upazila,sale_date,notes`;
+previews expire after 30 minutes, flag duplicate rows inside the file, and do
+not create sales until confirmed. CSV-created sales still require buyer
+confirmation. Cost inputs and screening thresholds retain numbered revisions
+and audit events. `normal_storage_days` remains an explicitly marked
+placeholder until a DAE/BARI source is verified.
 
 For Vercel's same-origin frontend/API routing, `VITE_API_BASE_URL` can be left unset. If explicitly configured, use:
 

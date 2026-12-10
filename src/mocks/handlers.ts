@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw'
+import Papa from 'papaparse'
 import { formatMilliKg, parsePositiveDecimalKg, toMilliKgBigInt } from '../pages/buyer/buyerLotUtils'
 import { API_BASE_URL, ENDPOINTS } from '../api/endpoints'
+import type { BulkPreviewRow, BulkPreviewResponse } from '../api/types'
 import {
   MOCK_ASSISTANT_ANSWER,
   MOCK_AUTH_RESPONSE,
@@ -21,6 +23,35 @@ const apiUrl = (path: string) => `${API_BASE_URL}${path}`
 const devDeclaredLots = new Map<string, (typeof MOCK_LOTS)[number]>()
 const VALID_PURPOSES = new Set(['storage', 'resale', 'wholesale', 'processing', 'other'])
 const devTransactionStatuses = new Map<string, string>()
+const devReadNotifications = new Map<string, string>()
+const devBulkBatches = new Map<string, { status: 'pending' | 'confirmed'; preview: BulkPreviewResponse }>()
+const REQUIRED_BULK_HEADERS = [
+  'buyer_phone',
+  'crop',
+  'quantity_kg',
+  'price_per_kg',
+  'district',
+  'upazila',
+  'sale_date',
+] as const
+
+async function readUploadedCsvText(file: FormDataEntryValue | null): Promise<{ size: number; text: string } | null> {
+  if (!file || typeof file === 'string') return null
+  if (typeof file.text === 'function') {
+    return { size: file.size, text: await file.text() }
+  }
+  return { size: file.size, text: await new Response(file).text() }
+}
+
+function getDevMockNotifications() {
+  if (import.meta.env.MODE === 'test') {
+    return MOCK_NOTIFICATIONS
+  }
+  return MOCK_NOTIFICATIONS.map((item) => {
+    const readAt = devReadNotifications.get(item.id)
+    return readAt ? { ...item, read_at: readAt } : item
+  })
+}
 
 function getEffectiveLots() {
   if (import.meta.env.MODE === 'test') {
@@ -358,13 +389,170 @@ export const handlers = [
     )
   }),
 
-  http.get(apiUrl(ENDPOINTS.notifications.list), () => HttpResponse.json(MOCK_NOTIFICATIONS)),
-  http.post(apiUrl('/notifications/:notificationId/read'), ({ params }) =>
-    HttpResponse.json({
-      id: String(params.notificationId),
-      read_at: new Date().toISOString(),
-    }),
-  ),
+  http.get(apiUrl(ENDPOINTS.notifications.list), () => HttpResponse.json(getDevMockNotifications())),
+  http.post(apiUrl('/notifications/:notificationId/read'), ({ params }) => {
+    const id = String(params.notificationId)
+    const readAt = new Date().toISOString()
+    if (import.meta.env.MODE !== 'test') {
+      devReadNotifications.set(id, readAt)
+    }
+    return HttpResponse.json({
+      id,
+      read_at: readAt,
+    })
+  }),
+
+  http.post(apiUrl(ENDPOINTS.bulkLots.preview), async ({ request }) => {
+    const formData = await request.formData().catch(() => null)
+    const uploaded = await readUploadedCsvText(formData?.get('file') ?? null)
+    if (!uploaded) {
+      return HttpResponse.json({ detail: 'CSV file is required' }, { status: 422 })
+    }
+    if (uploaded.size > 2_000_000) {
+      return HttpResponse.json({ detail: 'CSV exceeds the 2 MB upload limit' }, { status: 413 })
+    }
+    const cleanText = uploaded.text.replace(/^\uFEFF/, '')
+    const parsed = Papa.parse<Record<string, string>>(cleanText, {
+      header: true,
+      skipEmptyLines: 'greedy',
+      transformHeader: (header) => header.trim().toLowerCase(),
+    })
+    const fields = (parsed.meta.fields ?? []).filter(Boolean)
+    if (fields.length === 0) {
+      return HttpResponse.json({ detail: 'CSV header row is required' }, { status: 422 })
+    }
+    const missing = REQUIRED_BULK_HEADERS.filter((col) => !fields.includes(col))
+    if (missing.length > 0) {
+      return HttpResponse.json(
+        { detail: `CSV is missing required columns: ${missing.join(', ')}` },
+        { status: 422 },
+      )
+    }
+    if (parsed.data.length === 0) {
+      return HttpResponse.json({ detail: 'CSV contains no non-empty data rows' }, { status: 422 })
+    }
+    if (parsed.data.length > 500) {
+      return HttpResponse.json({ detail: 'CSV may contain at most 500 non-empty rows' }, { status: 413 })
+    }
+
+    const seen = new Set<string>()
+    const rows: BulkPreviewRow[] = parsed.data.map((rawRow, index) => {
+      const rowNumber = index + 2
+      const buyerPhone = (rawRow.buyer_phone ?? '').trim()
+      const crop = (rawRow.crop ?? '').trim()
+      const quantityRaw = (rawRow.quantity_kg ?? '').trim()
+      const priceRaw = (rawRow.price_per_kg ?? '').trim()
+      const district = (rawRow.district ?? '').trim()
+      const upazila = (rawRow.upazila ?? '').trim()
+      const saleDate = (rawRow.sale_date ?? '').trim()
+      const notes = (rawRow.notes ?? '').trim() || null
+      const errors: string[] = []
+
+      const buyer =
+        Object.values(MOCK_USERS).find((u) => u.role === 'buyer' && u.phone === buyerPhone) ??
+        (buyerPhone === '01700000002' ? MOCK_USERS.buyer : undefined)
+
+      if (!buyer) {
+        errors.push('buyer_phone: buyer account not found')
+      }
+      if (crop.length < 2 || crop.length > 80) {
+        errors.push('crop: must be between 2 and 80 characters')
+      }
+      const qtyNum = Number(quantityRaw)
+      if (!/^\d+(?:\.\d{1,3})?$/.test(quantityRaw) || !Number.isFinite(qtyNum) || qtyNum <= 0) {
+        errors.push('quantity_kg: must be greater than 0')
+      }
+      const priceNum = Number(priceRaw)
+      if (!/^\d+(?:\.\d{1,2})?$/.test(priceRaw) || !Number.isFinite(priceNum) || priceNum <= 0) {
+        errors.push('price_per_kg: must be greater than 0')
+      }
+      if (district.length < 2 || district.length > 80) {
+        errors.push('district: must be between 2 and 80 characters')
+      }
+      if (upazila.length < 2 || upazila.length > 80) {
+        errors.push('upazila: must be between 2 and 80 characters')
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) {
+        errors.push('sale_date: invalid date format')
+      }
+
+      let values: BulkPreviewRow['values'] = null
+      if (errors.length === 0 && buyer) {
+        const dedupeKey = [
+          buyer.id,
+          crop.toLowerCase(),
+          qtyNum.toString(),
+          priceNum.toString(),
+          district.toLowerCase(),
+          upazila.toLowerCase(),
+          saleDate,
+        ].join('|')
+        if (seen.has(dedupeKey)) {
+          errors.push('duplicate: matching row already appears in this CSV')
+        } else {
+          seen.add(dedupeKey)
+          values = {
+            buyer_id: buyer.id,
+            buyer_name: buyer.name,
+            crop,
+            quantity_kg: quantityRaw,
+            price_per_kg: priceRaw,
+            district,
+            upazila,
+            sale_date: saleDate,
+            notes,
+          }
+        }
+      }
+
+      return {
+        row_number: rowNumber,
+        valid: errors.length === 0,
+        errors,
+        values,
+      }
+    })
+
+    const validCount = rows.filter((row) => row.valid).length
+    const batchId = `11111111-1111-4111-8111-${String(Date.now()).slice(-12).padStart(12, '0')}`
+    const preview: BulkPreviewResponse = {
+      batch_id: batchId,
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      row_count: rows.length,
+      valid_count: validCount,
+      invalid_count: rows.length - validCount,
+      rows,
+    }
+    devBulkBatches.set(batchId, { status: 'pending', preview })
+    return HttpResponse.json(preview, { status: 201 })
+  }),
+
+  http.post(apiUrl(ENDPOINTS.bulkLots.confirm), async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as { batch_id?: string } | null
+    const batchId = body?.batch_id
+    if (!batchId) {
+      return HttpResponse.json({ detail: 'Bulk preview not found' }, { status: 404 })
+    }
+    const stored = devBulkBatches.get(batchId)
+    if (!stored) {
+      return HttpResponse.json({ detail: 'Bulk preview not found' }, { status: 404 })
+    }
+    if (stored.status !== 'pending') {
+      return HttpResponse.json({ detail: 'Bulk preview has already been used' }, { status: 409 })
+    }
+    const validRows = stored.preview.rows.filter((row) => row.valid && row.values)
+    if (validRows.length === 0) {
+      return HttpResponse.json({ detail: 'Bulk preview contains no valid rows' }, { status: 409 })
+    }
+    stored.status = 'confirmed'
+    return HttpResponse.json({
+      batch_id: batchId,
+      created_count: validRows.length,
+      invalid_count: stored.preview.invalid_count,
+      transaction_ids: validRows.map((row) => `txn-bulk-${row.row_number}`),
+      status: 'pending_buyer_confirmation',
+    })
+  }),
 
   http.get(apiUrl(ENDPOINTS.publicSummary), () => HttpResponse.json(MOCK_PUBLIC_SUMMARY)),
   http.get(apiUrl(ENDPOINTS.knowledge.assistantAnswer), () =>

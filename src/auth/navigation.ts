@@ -17,6 +17,7 @@ export const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
   farmer: [
     { to: '/farmer/price', labelKey: 'nav.farmerPrice', roles: ['farmer'] },
     { to: '/farmer/sale', labelKey: 'nav.farmerSale', roles: ['farmer'] },
+    { to: '/farmer/bulk', labelKey: 'nav.farmerBulk', roles: ['farmer'] },
     { to: '/farmer/lots', labelKey: 'nav.farmerLots', roles: ['farmer'] },
     { to: '/public', labelKey: 'nav.publicSummary' },
     { to: '/docs', labelKey: 'nav.docs' },

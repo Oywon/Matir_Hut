@@ -1,5 +1,18 @@
 # Backend completion progress
 
+## Oywon masterplan follow-up — 2026-12-10
+
+Delivered to `main` in commit `2972991` (`feat(backend): complete Oywon masterplan scope`).
+
+- Added a production-required internal API key and authenticated `POST /internal/jobs/unconfirmed-lots` so the 48-hour expiry workflow can be invoked by a trusted scheduler.
+- Enforced append-only audit events at the database layer for SQLite and PostgreSQL. Added an admin integrity endpoint and `python -m app.verify_audit` CLI that reports broken chains and exits unsuccessfully on corruption.
+- Added versioned administrator configuration and price-input updates, with bounded Radar thresholds and an explicit guard against presenting the placeholder storage-duration value as verified data.
+- Added CSV bulk-import preview/confirm flows with row-level validation, duplicate detection, expiry, audit events, and buyer-pending sale creation.
+- Added transaction idempotency keys and the shared `/lots` workflow aliases documented in the masterplan.
+- Added migrations, focused regression coverage, deployment environment updates, and API integration documentation for these features.
+- Local verification on 2026-12-10: `python -m pytest backend/tests -q` passed (72 passed, 5 PostgreSQL-only tests skipped on local SQLite); the targeted lot-alias test passed; `python -m pip check` passed; Alembic reports one merged head.
+- `git diff --check` passed. Docker is unavailable locally; production PostgreSQL, SMS, object storage, and deployment credentials are not configured, so no live provider or deployment verification is claimed.
+
 Updated: 2026-12-02
 Branch: `feature/backend-completion`
 Pull request: https://github.com/Oywon/ShwachhaHut/pull/1
