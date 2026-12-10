@@ -327,3 +327,31 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 .staff-workspace .content-card h2 { color:var(--brand-forest); }
 .staff-workspace .content-card { min-width:0; }
 .auth-switch button { margin:4px; }
+
+.demo-launcher { padding: 54px 0 72px; }
+.demo-launcher > h1 { max-width: 760px; margin: 12px 0 10px; color: var(--green-900); font-size: clamp(30px, 4vw, 46px); letter-spacing: -.04em; }
+.demo-intro { max-width: 760px; margin: 0; color: var(--muted); line-height: 1.75; }
+.demo-role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 30px; }
+.demo-role-card { display: flex; min-height: 246px; flex-direction: column; align-items: flex-start; padding: 21px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 10px 28px rgba(30, 58, 36, .045); }
+.demo-role-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 13px; color: var(--green-700); background: var(--green-50); }
+.demo-role-card h2 { margin: 15px 0 5px; color: var(--green-900); font-size: 18px; }
+.demo-role-card p { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.demo-role-card small { margin-top: auto; color: #747d72; font-size: 11px; }
+.demo-role-card .button { margin-top: 14px; }
+.demo-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.demo-session-banner { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; padding: 12px 15px; border: 1px solid #e9d59a; border-radius: 11px; color: #73531d; background: #fff8df; font-size: 12px; }
+.demo-session-banner strong { white-space: nowrap; }
+.demo-session-banner span { flex: 1; }
+.demo-session-banner a { color: inherit; font-weight: 700; white-space: nowrap; }
+.market-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 900px) {
+  .demo-role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .demo-launcher { padding: 34px 0 48px; }
+  .demo-role-grid { grid-template-columns: 1fr; gap: 11px; margin-top: 22px; }
+  .demo-role-card { min-height: 0; padding: 17px; }
+  .demo-session-banner { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .market-filters { width: 100%; }
+}

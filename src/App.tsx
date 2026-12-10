@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
@@ -24,6 +24,20 @@ import {
 } from 'lucide-react'
 import './App.css'
 import { PublicTools, StaffWorkspace, ParticipantTools } from './Workspaces'
+import {
+  clearDemoSession,
+  DEMO_BD_REGIONS,
+  DEMO_CROPS,
+  DEMO_USERS,
+  demoApi,
+  getBangladeshDemoPrice,
+  resetDemoData,
+  startDemo,
+} from './demo/demoApi'
+
+const AdminDashboardPage = lazy(() => import('./pages/admin').then((module) => ({ default: module.AdminDashboardPage })))
+const AuthorityDashboardPage = lazy(() => import('./pages/authority').then((module) => ({ default: module.AuthorityDashboardPage })))
+const ModeratorWorkspacePage = lazy(() => import('./pages/moderator').then((module) => ({ default: module.ModeratorWorkspacePage })))
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const TODAY = new Date().toISOString().slice(0, 10)
@@ -67,6 +81,7 @@ type PriceData = {
 }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (sessionStorage.getItem('demo_mode') === 'true') return demoApi<T>(path, init)
   const token = sessionStorage.getItem('access_token')
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -91,12 +106,14 @@ function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/market" element={<MarketPage />} />
+        <Route path="/demo" element={<DemoLauncher />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route
           path="/app"
           element={<DashboardPage onSignOut={() => {
             sessionStorage.removeItem('access_token')
+            clearDemoSession()
             queryClient.clear()
           }} />}
         />
@@ -126,6 +143,7 @@ function SiteHeader() {
         </button>
         <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`}>
           <Link to="/market">বাজারদর <span>Market prices</span></Link>
+          <Link to="/demo">ইন্টারেক্টিভ ডেমো</Link>
           <a href="/#how-it-works">যেভাবে কাজ করে</a>
           <a href="/#radar">AI Radar</a>
           <Link className="nav-login" to="/login">লগইন</Link>
@@ -152,6 +170,7 @@ function HomePage() {
               <div className="hero-actions">
                 <Link className="button button-primary" to="/market">আজকের বাজারদর দেখুন <ArrowRight size={17} /></Link>
                 <Link className="button button-quiet" to="/register">প্ল্যাটফর্মে যোগ দিন</Link>
+                <Link className="button button-outline" to="/demo">ইন্টারেক্টিভ ডেমো দেখুন</Link>
               </div>
               <div className="hero-note"><ShieldCheck size={16} /> তথ্য যাচাইযোগ্য, ব্যক্তিগত তথ্য সুরক্ষিত</div>
             </div>
@@ -222,19 +241,75 @@ function HomePage() {
   )
 }
 
+function DemoLauncher() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const roles = [
+    { key: 'farmer', title: 'কৃষক', description: 'বিক্রির তথ্য দিন, ক্রেতার নিশ্চিতকরণ ও মজুত দেখুন।', person: DEMO_USERS.farmer },
+    { key: 'buyer', title: 'ক্রেতা / ব্যবসায়ী', description: 'বিক্রি নিশ্চিত বা আপত্তি জানান, মজুত ঘোষণা ও ছাড় পরিচালনা করুন।', person: DEMO_USERS.buyer },
+    { key: 'moderator', title: 'মডারেটর', description: 'সিমুলেটেড Radar সংকেত ও পর্যালোচনা কিউ দেখুন।', person: DEMO_USERS.moderator },
+    { key: 'authority', title: 'কৃষি কর্মকর্তা', description: 'নামবিহীন বাজার সূচক ও সমষ্টিগত প্রতিবেদন দেখুন।', person: DEMO_USERS.authority },
+    { key: 'admin', title: 'অ্যাডমিন', description: 'ডেমো কনফিগারেশন, থ্রেশহোল্ড ও audit chain explorer ব্যবহার করুন।', person: DEMO_USERS.admin },
+  ] as const
+  function enter(role: (typeof roles)[number]['key']) {
+    startDemo(role)
+    queryClient.clear()
+    navigate('/app')
+  }
+  function resetSamples() {
+    resetDemoData()
+    clearDemoSession()
+    queryClient.clear()
+  }
+  return (
+    <div className="home-page">
+      <SiteHeader />
+      <main className="container demo-launcher">
+        <span className="eyebrow plain">বাংলাদেশ কৃষি বাজার · ইন্টারেক্টিভ ডেমো</span>
+        <h1>আপনি কোন অভিজ্ঞতাটি দেখতে চান?</h1>
+        <p className="demo-intro">যেকোনো role বেছে নিয়ে sample workflow চালান। এখানে দেখানো নাম, লেনদেন, দাম ও বাজারের সব তথ্য কাল্পনিক; এগুলো কোনো বাস্তব কৃষক বা বাজারের তথ্য নয়।</p>
+        <div className="demo-role-grid">
+          {roles.map((item) => (
+            <article className="demo-role-card" key={item.key}>
+              <span className="demo-role-icon">{item.key === 'farmer' ? <Wheat size={20} /> : item.key === 'buyer' ? <PackageCheck size={20} /> : <ShieldCheck size={20} />}</span>
+              <h2>{item.title}</h2>
+              <p>{item.description}</p>
+              <small>{item.person.name} · {item.person.phone}</small>
+              <button className="button button-primary" onClick={() => enter(item.key)}>এই role-এ ডেমো খুলুন <ArrowRight size={16} /></button>
+            </article>
+          ))}
+        </div>
+        <div className="demo-actions"><Link className="button button-outline" to="/market">বাংলাদেশের demo বাজারদর দেখুন</Link><button className="button button-quiet" onClick={resetSamples}>ডেমো sample data reset</button></div>
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}
+
 function MarketPage() {
   const [upazila, setUpazila] = useState('Faridpur Sadar')
+  const [crop, setCrop] = useState('onion')
+  const area = DEMO_BD_REGIONS.find((item) => item.upazila === upazila) ?? DEMO_BD_REGIONS[0]
   const price = useQuery({
-    queryKey: ['fair-range', upazila],
-    queryFn: () => api<PriceData>(`/prices/fair-range?district=Faridpur&upazila=${encodeURIComponent(upazila)}&crop=onion`),
+    queryKey: ['fair-range', area.district, upazila, crop],
+    queryFn: async () => {
+      try {
+        return await api<PriceData>(`/prices/fair-range?district=${encodeURIComponent(area.district)}&upazila=${encodeURIComponent(upazila)}&crop=${encodeURIComponent(crop)}`)
+      } catch {
+        return getBangladeshDemoPrice(area.district, upazila, crop) as PriceData
+      }
+    },
   })
   return (
     <div className="app-shell">
       <SiteHeader />
       <main className="container market-main">
-        <div className="page-kicker"><span className="eyebrow plain">বাজার তথ্য</span><span className="fresh-dot" /> API থেকে সর্বশেষ হিসাব</div>
-        <div className="market-heading"><div><h1>আজকের পেঁয়াজের দাম</h1><p>দাম নির্দেশনামূলক; এটি বাধ্যতামূলক বা সরকারি নির্ধারিত মূল্য নয়।</p></div>
-          <label className="location-select"><MapPin size={16} /><select value={upazila} onChange={(event) => setUpazila(event.target.value)}><option>Faridpur Sadar</option><option>Boalmari</option><option>Nagarkanda</option></select><ChevronDown size={15} /></label>
+        <div className="page-kicker"><span className="eyebrow plain">বাজার তথ্য</span><span className="fresh-dot" /> {price.data?.simulated ? 'বাংলাদেশি ডেমো · সিমুলেটেড' : 'API থেকে সর্বশেষ হিসাব'}</div>
+        <div className="market-heading"><div><h1>আজকের {DEMO_CROPS.find((item) => item.value === crop)?.label ?? 'ফসল'}র দাম</h1><p>দাম নির্দেশনামূলক; এটি বাধ্যতামূলক বা সরকারি নির্ধারিত মূল্য নয়।</p></div>
+          <div className="market-filters">
+            <label className="location-select"><MapPin size={16} /><select aria-label="জেলা ও উপজেলা বাছাই" value={upazila} onChange={(event) => setUpazila(event.target.value)}>{DEMO_BD_REGIONS.map((item) => <option key={item.upazila} value={item.upazila}>{item.label}</option>)}</select><ChevronDown size={15} /></label>
+            <label className="location-select"><Wheat size={16} /><select aria-label="ফসল বাছাই" value={crop} onChange={(event) => setCrop(event.target.value)}>{DEMO_CROPS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><ChevronDown size={15} /></label>
+          </div>
         </div>
         {price.isPending && <div className="state-card">বাজারের হিসাব লোড হচ্ছে…</div>}
         {price.isError && <div className="state-card error-state"><CircleHelp size={22} /><div><strong>এই এলাকার দামের তথ্য পাওয়া যায়নি</strong><p>{price.error.message}. Backend চালু আছে এবং demo seed করা হয়েছে কি না দেখুন।</p></div></div>}
@@ -332,10 +407,18 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
   const buyers = useQuery({ queryKey: ['buyers'], queryFn: () => api<Buyer[]>('/buyers'), enabled: user.data?.role === 'farmer' })
   const lots = useQuery({ queryKey: ['lots'], queryFn: () => api<Lot[]>('/inventory/lots'), enabled: user.data?.role === 'buyer' })
   const [notice, setNotice] = useState('')
+  const isDemo = sessionStorage.getItem('demo_mode') === 'true'
   const logout = async () => { try { await api('/auth/logout', {method:'POST'}) } catch { /* clear local credentials even if server unavailable */ } finally { onSignOut(); navigate('/') } }
   if (user.isPending) return <div className="state-card dashboard-loading">Հিসাব যাচাই হচ্ছে…</div>
   if (user.isError) return <Navigate to="/login" replace />
   const reload = async () => { await queryClient.invalidateQueries() }
+  const roleWorkspace = user.data.role === 'moderator'
+    ? <Suspense fallback={<div className="state-card">Workspace loading…</div>}><ModeratorWorkspacePage /></Suspense>
+    : user.data.role === 'authority'
+      ? <Suspense fallback={<div className="state-card">Workspace loading…</div>}><AuthorityDashboardPage /></Suspense>
+      : user.data.role === 'admin'
+        ? <Suspense fallback={<div className="state-card">Workspace loading…</div>}><AdminDashboardPage /></Suspense>
+        : <StaffWorkspace api={api} role={user.data.role} />
   async function respond(id: string, confirm: boolean) {
     const reason = confirm ? undefined : window.prompt('বিরোধের কারণ লিখুন:')
     if (!confirm && !reason?.trim()) return
@@ -349,6 +432,7 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
     <div className="dashboard-page">
       <header className="dash-header"><div className="container dash-header-inner"><Brand /><div className="dash-user"><span className="user-avatar">{user.data.name.slice(0, 1)}</span><span><strong>{user.data.name}</strong><small>{user.data.role === 'farmer' ? 'কৃষক' : user.data.role === 'buyer' ? 'ক্রেতা' : user.data.role}</small></span><button className="icon-button" onClick={logout} title="লগআউট"><LogOut size={18} /></button></div></div></header>
       <main className="container dashboard-main">
+        {isDemo && <div className="demo-session-banner"><strong>সিমুলেটেড ডেমো</strong><span>এই browser-এ পরিবর্তনগুলো সংরক্ষিত থাকবে; বাস্তব সার্ভার বা বাজারে যাবে না।</span><Link to="/demo">অন্য role দেখুন</Link></div>}
         <div className="welcome-row"><div><span className="eyebrow plain">{user.data.role === 'farmer' ? 'কৃষক পোর্টাল' : user.data.role === 'buyer' ? 'ক্রেতা পোর্টাল' : user.data.role + ' portal'} · ফরিদপুর</span><h1>স্বাগতম, {user.data.name.split(' ')[0]} <span>👋</span></h1><p>আপনার বাজার কার্যক্রম এক নজরে দেখুন।</p></div><Link to="/market" className="button button-outline">আজকের দাম <ArrowUpRight size={15} /></Link></div>
         {notice && <div className="notice-banner" role="status"><Check size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={16} /></button></div>}
         <section className="dash-metrics">
@@ -358,7 +442,7 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
         </section>
         {user.data.role === 'farmer' ? <FarmerWorkspace buyers={buyers.data ?? []} transactions={transactions.data ?? []} onDone={reload} onError={setNotice} /> :
           user.data.role === 'buyer' ? <BuyerWorkspace transactions={transactions.data ?? []} lots={lots.data ?? []} onRespond={respond} onDone={reload} onError={setNotice} /> :
-            <StaffWorkspace api={api} role={user.data.role} />}
+            roleWorkspace}
         {(user.data.role === "farmer" || user.data.role === "buyer") && <ParticipantTools api={api} />}
       </main>
     </div>
@@ -383,6 +467,7 @@ function FarmerWorkspace({ buyers, transactions, onDone, onError }: { buyers: Bu
       {!buyers.length && <div className="inline-warning">এখনো কোনো ক্রেতা অ্যাকাউন্ট নেই। ক্রেতাকে আগে নিবন্ধন করতে বলুন।</div>}
       <form className="form-stack compact-form" onSubmit={submit}>
         <label>ক্রেতা<select name="buyer_id" required defaultValue=""><option value="" disabled>ক্রেতা নির্বাচন করুন</option>{buyers.map((buyer) => <option value={buyer.id} key={buyer.id}>{buyer.name}</option>)}</select></label>
+        <label>ফসল<select name="crop" defaultValue="onion">{DEMO_CROPS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <div className="form-row"><label>পরিমাণ (কেজি)<input name="quantity_kg" type="number" step="0.001" min="0.001" required /></label><label>দাম / কেজি (৳)<input name="price_per_kg" type="number" step="0.01" min="0.01" required /></label></div>
         <div className="form-row"><label>জেলা<input name="district" defaultValue="Faridpur" required /></label><label>উপজেলা<input name="upazila" defaultValue="Faridpur Sadar" required /></label></div>
         <label>বিক্রির তারিখ<input name="sale_date" type="date" defaultValue={TODAY} required /></label>
