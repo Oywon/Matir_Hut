@@ -1,6 +1,6 @@
 import pytest
 from sqlalchemy import text, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError
 
 from app.core.db import SessionLocal
 from app.models import AuditEvent, User
@@ -31,21 +31,15 @@ def test_audit_rows_reject_update_and_delete(client):
         db.commit()
         event_id = event.id
 
-        try:
+        with pytest.raises(DBAPIError, match="audit_events is append-only"):
             db.execute(update(AuditEvent).where(AuditEvent.id == event_id).values(payload_json='{"value":"changed"}'))
             db.commit()
-        except IntegrityError:
-            db.rollback()
-        else:
-            pytest.fail("database allowed an audit row update")
+        db.rollback()
 
-        try:
+        with pytest.raises(DBAPIError, match="audit_events is append-only"):
             db.execute(text("DELETE FROM audit_events WHERE id = :event_id"), {"event_id": event_id})
             db.commit()
-        except IntegrityError:
-            db.rollback()
-        else:
-            pytest.fail("database allowed an audit row delete")
+        db.rollback()
 
 
 def test_admin_verifier_reports_first_tampered_audit_event(client, disable_audit_update_trigger):
