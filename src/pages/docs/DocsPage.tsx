@@ -8,6 +8,7 @@ import {
   EmptyState,
   InputField,
   NoticeBanner,
+  formatNumberBn,
 } from '../../components'
 import { MarkdownRenderer } from './MarkdownRenderer'
 import { filterDocs, loadDocsCatalog } from './docsLoader'
@@ -43,7 +44,7 @@ export function DocsPage() {
           </p>
         </div>
         <Badge tone={catalog.hasRepoDocs ? 'green' : 'yellow'}>
-          {catalog.hasRepoDocs ? 'docs/ ফোল্ডার সংযুক্ত' : 'Built-in Placeholder Docs'}
+          {catalog.hasRepoDocs ? 'রিপো docs/ ফাইল' : 'প্লেসহোল্ডার ডকুমেন্ট'}
         </Badge>
       </header>
 
@@ -55,8 +56,8 @@ export function DocsPage() {
       )}
 
       <div className="sh-docs-layout">
-        <Card>
-          <CardHeader title="সূচিপত্র" subtitle={`${visibleEntries.length}টি নথি`} />
+        <Card className="sh-no-print">
+          <CardHeader title="সূচিপত্র" subtitle={`${formatNumberBn(visibleEntries.length)}টি নথি`} />
           <div style={{ marginBottom: 12 }}>
             <InputField
               label="ডকুমেন্ট খুঁজুন"

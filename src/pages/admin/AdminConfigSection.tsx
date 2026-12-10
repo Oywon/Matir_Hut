@@ -44,7 +44,7 @@ const CHANGE_LOG_COLUMNS: DataTableColumn<ConfigChangeLogEntry>[] = [
     header: 'সংরক্ষণ',
     render: (row) => (
       <Badge tone={row.persistedLive ? 'green' : 'yellow'}>
-        {row.persistedLive ? 'Live API' : 'Simulated'}
+        {row.persistedLive ? 'লাইভ সার্ভার' : 'সিমুলেটেড'}
       </Badge>
     ),
   },
@@ -250,8 +250,8 @@ export function AdminConfigSection() {
         <Card>
           <CardHeader
             title="২. Radar থ্রেশহোল্ড ও প্লেসহোল্ডার কনফিগ"
-            subtitle={`বর্তমান সংস্করণ: v${thresholds.version} · গ্লোবাল /admin/config endpoint Planned`}
-            action={<Badge tone="yellow">Storage = Placeholder</Badge>}
+            subtitle={`বর্তমান সংস্করণ: v${thresholds.version} · গ্লোবাল /admin/config endpoint পরবর্তীতে যুক্ত হবে`}
+            action={<Badge tone="yellow">সংরক্ষণ সময়: প্লেসহোল্ডার</Badge>}
           />
           <form className="sh-adm-form" onSubmit={handleSaveThresholds}>
             <div className="sh-adm-form-row">

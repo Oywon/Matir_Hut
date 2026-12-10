@@ -56,14 +56,20 @@
   border-radius: var(--sh-radius-md);
   background: var(--sh-surface);
   box-shadow: var(--sh-shadow-sm);
+  min-width: 0;
 }
 .sh-card-subtle { background: var(--sh-surface-subtle); }
 .sh-card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--sh-space-3);
   margin-bottom: var(--sh-space-4);
+}
+.sh-header-select {
+  width: min(100%, 260px);
+  min-width: 0;
 }
 .sh-card-title { margin: 0; color: var(--sh-text); font-size: 17px; font-weight: 600; }
 .sh-card-subtitle { margin: 3px 0 0; color: var(--sh-text-muted); font-size: 12px; }
@@ -712,6 +718,28 @@
 }
 .sh-docs-flow-step strong { color: var(--sh-primary); }
 
+/* Prevent grid blowout on 375px viewports */
+.sh-public-grid > *,
+.sh-method-grid > *,
+.sh-mod-split > *,
+.sh-evp-grid > *,
+.sh-auth-grid > *,
+.sh-adm-grid > *,
+.sh-docs-layout > * {
+  min-width: 0;
+}
+
+/* Consistent keyboard focus-visible rings */
+.sh-btn:focus-visible,
+.sh-docs-nav-btn:focus-visible,
+.sh-mod-queue-item:focus-visible,
+.sh-chart-legend-btn:focus-visible,
+.sh-notice-dismiss:focus-visible,
+.sh-calc-panel summary:focus-visible {
+  outline: 3px solid var(--sh-accent-gold);
+  outline-offset: 2px;
+}
+
 @media (max-width: 900px) {
   .sh-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sh-public-grid,
@@ -727,11 +755,24 @@
 }
 
 @media (max-width: 620px) {
+  .sh-public-shell { width: calc(100% - 24px); padding: var(--sh-space-4) 0 40px; }
   .sh-card { padding: var(--sh-space-4); }
+  .sh-header-select { width: 100%; }
   .sh-source-footer { align-items: flex-start; flex-direction: column; }
   .sh-chart-box { height: 245px; }
   .sh-kpi-grid { grid-template-columns: 1fr; }
   .sh-mod-filters,
   .sh-adm-form-row,
   .sh-docs-flow { grid-template-columns: 1fr; }
+  .sh-table th,
+  .sh-table td { padding: 8px 10px; font-size: 12px; }
+}
+
+@media print {
+  .sh-no-print,
+  .sh-tab-bar,
+  .sh-chart-controls,
+  .sh-header-select { display: none !important; }
+  .sh-public-shell { width: 100%; padding: 0; }
+  .sh-card { box-shadow: none; break-inside: avoid; border-color: #C7CEBD; }
 }

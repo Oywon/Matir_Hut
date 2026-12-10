@@ -15,6 +15,7 @@ import {
   LoadingState,
   NoticeBanner,
   SimulatedBadge,
+  formatNumberBn,
   type DataTableColumn,
 } from '../../components'
 import { fetchAuthorityOverview } from './authorityApi'
@@ -75,7 +76,7 @@ export function AuthorityDashboardPage() {
         </div>
         <Badge tone="neutral">
           <ShieldCheck size={14} aria-hidden="true" />
-          Read-Only Access
+          শুধুমাত্র পাঠযোগ্য (Read-Only)
         </Badge>
       </header>
 
@@ -88,17 +89,17 @@ export function AuthorityDashboardPage() {
       <div className="sh-kpi-grid">
         <Card subtle className="sh-kpi-card">
           <span className="sh-kpi-label">সক্রিয় স্ক্রিনিং সংকেত</span>
-          <strong className="sh-kpi-value">{model.activeScreeningFlags}টি</strong>
+          <strong className="sh-kpi-value">{formatNumberBn(model.activeScreeningFlags)}টি</strong>
           <span className="sh-kpi-note">কেবল পর্যালোচনার অনুরোধ</span>
         </Card>
         <Card subtle className="sh-kpi-card">
           <span className="sh-kpi-label">উর্ধ্বতন পর্যালোচনা (Red)</span>
-          <strong className="sh-kpi-value">{model.escalatedCount}টি</strong>
+          <strong className="sh-kpi-value">{formatNumberBn(model.escalatedCount)}টি</strong>
           <span className="sh-kpi-note">মানব মডারেটর কর্তৃক প্রেরিত</span>
         </Card>
         <Card subtle className="sh-kpi-card">
           <span className="sh-kpi-label">গোপনীয়তা সুরক্ষিত গ্রুপ</span>
-          <strong className="sh-kpi-value">{model.suppressedGroupsCount}টি</strong>
+          <strong className="sh-kpi-value">{formatNumberBn(model.suppressedGroupsCount)}টি</strong>
           <span className="sh-kpi-note">&lt;৫ কৃষক সীমায় সাপ্রেসড</span>
         </Card>
         <Card subtle className="sh-kpi-card">

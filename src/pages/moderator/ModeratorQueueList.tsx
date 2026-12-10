@@ -6,8 +6,9 @@ import {
   CardHeader,
   EmptyState,
   SimulatedBadge,
+  formatNumberBn,
 } from '../../components'
-import { CASE_STATUS_LABEL_BN, formatAgeLabelBn } from './moderatorApi'
+import { CASE_STATUS_LABEL_BN, SOURCE_LABEL_BN, formatAgeLabelBn } from './moderatorApi'
 import type { ModeratorQueueItem } from './types'
 
 type ModeratorQueueListProps = {
@@ -26,7 +27,7 @@ export function ModeratorQueueList({
       <CardHeader
         title="পর্যালোচনা কিউ"
         subtitle="প্রতিটি সংকেত কেবল পর্যালোচনার অনুরোধ — চূড়ান্ত সিদ্ধান্ত মানুষের"
-        action={<Badge tone="neutral">{items.length}টি আইটেম</Badge>}
+        action={<Badge tone="neutral">{formatNumberBn(items.length)}টি আইটেম</Badge>}
       />
 
       {!items.length ? (
@@ -69,7 +70,7 @@ export function ModeratorQueueList({
                     <Clock size={13} aria-hidden="true" />
                     {formatAgeLabelBn(item.createdAt)}
                   </span>
-                  <span>উৎস: {item.source}</span>
+                  <span>উৎস: {SOURCE_LABEL_BN[item.source]}</span>
                 </div>
               </button>
             )

@@ -12,6 +12,7 @@ import {
   EmptyState,
   SelectField,
   SimulatedBadge,
+  formatNumberBn,
   type DataTableColumn,
 } from '../../components'
 import { FARIDPUR_UPAZILAS } from './mockPublicData'
@@ -75,7 +76,7 @@ export function PublicPriceOverview({
           title={`আজকের পেঁয়াজের ন্যায্য দামের পরিসীমা · ${fairRange.upazila}`}
           subtitle="উৎপাদন ব্যয় ও অনুমোদিত মার্জিন থেকে হিসাবকৃত নির্দেশনামূলক পরিসীমা (সরকারি নির্ধারিত মূল্য নয়)"
           action={
-            <div style={{ minWidth: 230 }}>
+            <div className="sh-header-select">
               <SelectField
                 label="উপজেলা নির্বাচন করুন"
                 value={upazila}
@@ -108,13 +109,17 @@ export function PublicPriceOverview({
 
           <Card subtle className="sh-kpi-card">
             <span className="sh-kpi-label">স্থানীয় বাজার পর্যবেক্ষণ</span>
-            <strong className="sh-kpi-value">{fairRange.market_observations.length}টি</strong>
+            <strong className="sh-kpi-value">
+              {formatNumberBn(fairRange.market_observations.length)}টি
+            </strong>
             <span className="sh-kpi-note">ব্যক্তি বা ব্যবসায়ীর নামবিহীন</span>
           </Card>
 
           <Card subtle className="sh-kpi-card">
             <span className="sh-kpi-label">গোপনীয়তা সীমা</span>
-            <strong className="sh-kpi-value">≥ {marketSummary.privacy_threshold} জন</strong>
+            <strong className="sh-kpi-value">
+              ≥ {formatNumberBn(marketSummary.privacy_threshold)} জন
+            </strong>
             <span className="sh-kpi-note">স্বতন্ত্র কৃষক নিশ্চিত বিক্রি</span>
           </Card>
         </div>
