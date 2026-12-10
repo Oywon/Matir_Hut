@@ -1,6 +1,7 @@
 import pytest
 
 from app.core.db import normalize_database_url, validate_database_url
+from app.core.config import Settings
 
 
 def test_postgres_provider_url_schemes_normalize_to_psycopg():
@@ -25,3 +26,13 @@ def test_development_can_use_sqlite():
 def test_production_accepts_sync_psycopg_url():
     url = "postgresql+psycopg://user:pass@host/db"
     assert validate_database_url(url, "production") == url
+
+
+def test_production_requires_a_dedicated_internal_job_key():
+    with pytest.raises(ValueError, match="INTERNAL_API_KEY"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            secret_key="test-production-key-with-more-than-32-characters",
+            database_url="postgresql+psycopg://user:pass@localhost/db",
+        )

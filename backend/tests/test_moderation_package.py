@@ -16,7 +16,7 @@ def _register(client, name: str, phone: str, role: str) -> dict:
     return response.json()
 
 
-def test_evidence_package_is_staff_only_and_includes_audit_verification(client):
+def test_evidence_package_is_staff_only_and_includes_audit_verification(client, disable_audit_update_trigger):
     farmer = _register(client, "Package farmer", "+8801700000911", "farmer")
     buyer = _register(client, "Package buyer", "+8801700000912", "buyer")
     sale = client.post("/api/v1/transactions", headers={
@@ -68,6 +68,7 @@ def test_evidence_package_is_staff_only_and_includes_audit_verification(client):
         event = db.scalar(select(AuditEvent).where(
             AuditEvent.entity_type == "case", AuditEvent.entity_id == case.json()["id"],
         ))
+        disable_audit_update_trigger(db)
         event.payload_json = "{malformed"
         db.commit()
     tampered = client.get(path, headers=staff_headers)

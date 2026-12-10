@@ -163,11 +163,12 @@ def test_price_range_labels_simulated_inputs(client):
     assert body["simulated"] is True
 
 
-def test_audit_verification_detects_payload_tampering(client):
+def test_audit_verification_detects_payload_tampering(client, disable_audit_update_trigger):
     user = register(client, "Farmer E", "+8801700000401", "farmer")
     with SessionLocal() as db:
         event = db.scalar(select(AuditEvent).where(AuditEvent.entity_type == "user", AuditEvent.entity_id == user["user"]["id"]))
         assert verify_entity_chain(db, "user", user["user"]["id"])
+        disable_audit_update_trigger(db)
         event.payload_json = '{"role":"admin"}'
         db.commit()
         assert not verify_entity_chain(db, "user", user["user"]["id"])
@@ -210,7 +211,18 @@ def test_production_rejects_ephemeral_sqlite_database():
         Settings(
             app_env="production",
             secret_key="test-production-key-with-more-than-32-characters",
+            internal_api_key="test-internal-key-with-more-than-32-characters",
             database_url="sqlite:///./swachchhohat.db",
+        )
+
+
+def test_production_requires_internal_scheduler_secret():
+    with pytest.raises(ValidationError, match="INTERNAL_API_KEY"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            secret_key="test-production-key-with-more-than-32-characters",
+            database_url="postgresql+psycopg://user:pass@localhost/db",
         )
 
 

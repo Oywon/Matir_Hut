@@ -39,10 +39,12 @@ def test_admin_can_upsert_price_inputs_and_append_market_observations(client):
     created = client.put(path, headers=headers, json=payload)
     assert created.status_code == 200
     assert created.json()["simulated"] is True
+    assert created.json()["version"] == 1
     updated = client.put(path, headers=headers, json={**payload, "cost_per_kg": "42.00"})
     assert updated.status_code == 200
     assert updated.json()["id"] == created.json()["id"]
     assert updated.json()["simulated"] is True
+    assert updated.json()["version"] == 2
 
     price = client.get("/api/v1/prices/fair-range?district=Faridpur&upazila=Sadar")
     assert price.status_code == 200
@@ -68,4 +70,5 @@ def test_admin_can_upsert_price_inputs_and_append_market_observations(client):
             AuditEvent.entity_type == "production_cost", AuditEvent.entity_id == config.id,
         )).all()
         assert len(events) == 2
+        assert config.version == 2
         assert verify_entity_chain(db, "production_cost", config.id)

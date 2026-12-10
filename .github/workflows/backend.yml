@@ -10,6 +10,7 @@ jobs:
     env:
       POSTGRES_PASSWORD: ci-only-compose-password
       SECRET_KEY: ci-only-compose-signing-key-not-for-production-123
+      INTERNAL_API_KEY: ci-only-compose-internal-job-key-not-for-production-123
     steps:
       - uses: actions/checkout@v4
       - name: Start PostgreSQL, API, and MCP services

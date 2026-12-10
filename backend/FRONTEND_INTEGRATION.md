@@ -16,8 +16,12 @@ For auth, call `POST /auth/register` or `POST /auth/login`, then send `Authoriza
 - `PUT /admin/prices/cost-input` (admin-managed cost, margin, range, source label; synthetic by default)
 - `POST /admin/prices/observations` (append source-labeled market observation; synthetic by default)
 - `POST /transactions`, `GET /transactions`, `POST /transactions/{id}/confirm`
+- `POST /lots/bulk/preview` and `POST /lots/bulk/confirm` (CSV preview, row errors, and buyer-pending creation)
 - `GET /transactions/{id}/history` (participant/admin/moderator audit history with a chain-integrity flag)
 - `POST /maintenance/transactions/expire-pending` (admin-triggered 48-hour expiry; operators can also schedule `python -m app.expire_transactions`)
+- `POST /internal/jobs/unconfirmed-lots` (scheduler-only 48-hour expiry using `X-Internal-API-Key`)
+- `GET /admin/audit/verify` (admin-only verification of all audit chains; CLI: `python -m app.verify_audit`)
+- `GET/PUT /admin/config` (admin-only versioned thresholds and placeholder management; fair-price cost inputs also carry a version)
 - `GET /inventory/lots`, `POST /inventory/lots/{id}/declaration`, `POST /inventory/lots/{id}/movements`, `GET /inventory/lots/{id}/history`
 - `GET /notifications`
 - `POST /notifications/{id}/read`
@@ -54,6 +58,8 @@ The OpenAPI document is authoritative for field types and status codes. Amounts 
    A `201` response has `status: "pending"`. The buyer assigned in `buyer_id` is the only buyer who can respond.
 3. The assigned buyer calls `POST /api/v1/transactions/{id}/confirm` with `{ "confirm": true }`. A `200` response with `status: "confirmed"` means a verified inventory lot is created. To dispute, send `{ "confirm": false, "reason": "..." }`; the reason is required and the response status becomes `disputed`.
 4. The buyer fetches `GET /api/v1/inventory/lots`, then declares the lot with `POST /api/v1/inventory/lots/{id}/declaration`, for example `{ "purpose": "storage", "storage_location": "Faridpur warehouse", "expected_release_date": "2026-12-10" }`. Once declared, releases or losses can be recorded with `POST /api/v1/inventory/lots/{id}/movements`, for example `{ "movement_type": "release", "quantity_kg": "20.000", "note": "Market dispatch" }`.
+
+For network-safe sale retries, send a unique `Idempotency-Key` header to `POST /api/v1/transactions`; the server stores only a keyed digest. CSV upload accepts `buyer_phone,crop,quantity_kg,price_per_kg,district,upazila,sale_date,notes`; preview reports each row's validation errors and creates no transaction. Confirm the returned `batch_id` within 30 minutes. Valid rows are created as `pending` and still require the assigned buyer's confirmation.
 
 Moderation cases can be opened by moderators or admins for disputed transactions (`source: "dispute"`) or for a Radar/manual referral (`source: "radar"` or `"manual"`). Transaction participants and reviewers may add text/reference evidence while the case is open. Moderators record a reasoned decision; only resolved cases can be appealed by a transaction participant. An appeal can be decided once by a moderator. Binary evidence is accepted at `POST /moderation/cases/{id}/evidence-files` as multipart field `file` (PDF, JPEG, or PNG; max 4 MiB), validated by media type and file signature, and stored in a private S3-compatible bucket. The 4 MiB cap keeps multipart requests under the default Vercel Function request body limit; see [Vercel's function limits](https://vercel.com/docs/functions/limitations). The authenticated participant/reviewer can request a short-lived attachment URL with `GET /moderation/evidence-files/{file_id}/download`. Configure `EVIDENCE_S3_BUCKET`, region, and credentials; an optional endpoint supports S3-compatible services. Keep the bucket private and enable provider-side retention/access controls. Uploads are not malware-scanned by this service. Moderator/admin evidence packages include file metadata, case and transaction details, evidence, appeal state, audit-chain verification, and a deterministic SHA-256 checksum over the exported JSON. Transaction-level Radar flags include `moderation_case_id` when a case has been opened. Radar returns the threshold used for each applicable rule. These initial heuristics are uncalibrated screening rules, can flag legitimate activity, and always require human review.
 

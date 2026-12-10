@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DDL, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -43,6 +43,7 @@ class ProductionCost(Base):
     range_rate: Mapped[Decimal] = mapped_column(Numeric(6, 4))
     source_label: Mapped[str] = mapped_column(String(160))
     simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    version: Mapped[int] = mapped_column(Integer, default=1)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
 
 
@@ -66,6 +67,7 @@ class SaleTransaction(Base):
     __table_args__ = (
         CheckConstraint("quantity_kg > 0", name="ck_transaction_quantity_positive"),
         CheckConstraint("price_per_kg > 0", name="ck_transaction_price_positive"),
+        UniqueConstraint("farmer_id", "idempotency_key_hash", name="uq_transaction_farmer_idempotency"),
         Index("ix_transaction_farmer_created", "farmer_id", "created_at"),
     )
 
@@ -80,6 +82,36 @@ class SaleTransaction(Base):
     sale_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    source: Mapped[str] = mapped_column(String(20), default="app")
+    idempotency_key_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class BulkImportPreview(Base):
+    __tablename__ = "bulk_import_previews"
+    __table_args__ = (Index("ix_bulk_preview_farmer_expiry", "farmer_id", "expires_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    farmer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    rows_json: Mapped[str] = mapped_column(Text)
+    row_count: Mapped[int] = mapped_column(Integer)
+    valid_count: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class RuntimeConfigRevision(Base):
+    __tablename__ = "runtime_config_revisions"
+    __table_args__ = (UniqueConstraint("config_key", "version", name="uq_runtime_config_key_version"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    config_key: Mapped[str] = mapped_column(String(80), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    value_json: Mapped[str] = mapped_column(Text)
+    source_label: Mapped[str] = mapped_column(String(240))
+    placeholder: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
 
 
@@ -132,6 +164,33 @@ class AuditEvent(Base):
     payload_json: Mapped[str] = mapped_column(Text)
     previous_hash: Mapped[str] = mapped_column(String(64), default="")
     event_hash: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+event.listen(
+    AuditEvent.__table__,
+    "after_create",
+    DDL("""CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events
+           BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END""").execute_if(dialect="sqlite"),
+)
+event.listen(
+    AuditEvent.__table__,
+    "after_create",
+    DDL("""CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events
+           BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END""").execute_if(dialect="sqlite"),
+)
+event.listen(
+    AuditEvent.__table__,
+    "after_create",
+    DDL("""CREATE OR REPLACE FUNCTION audit_events_reject_mutation() RETURNS trigger AS $$
+           BEGIN RAISE EXCEPTION 'audit_events is append-only'; END; $$ LANGUAGE plpgsql""").execute_if(dialect="postgresql"),
+)
+for _audit_mutation in ("UPDATE", "DELETE"):
+    event.listen(
+        AuditEvent.__table__,
+        "after_create",
+        DDL(f"CREATE TRIGGER audit_events_no_{_audit_mutation.lower()} BEFORE {_audit_mutation} ON audit_events "
+            "FOR EACH ROW EXECUTE FUNCTION audit_events_reject_mutation()").execute_if(dialect="postgresql"),
+    )
 
 
 class Notification(Base):

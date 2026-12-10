@@ -141,3 +141,42 @@ def verify_entity_chain(db: Session, entity_type: str, entity_id: str) -> bool:
         previous_hash = event.event_hash
     return True
 
+
+def verify_audit_log(db: Session) -> dict[str, Any]:
+    """Verify every entity chain and report the first broken event per chain."""
+    entities = db.execute(
+        select(AuditEvent.entity_type, AuditEvent.entity_id)
+        .distinct()
+        .order_by(AuditEvent.entity_type, AuditEvent.entity_id)
+    ).all()
+    broken: list[dict[str, str]] = []
+    for entity_type, entity_id in entities:
+        events = db.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
+            .order_by(AuditEvent.occurred_at, AuditEvent.id)
+        ).all()
+        previous_hash = ""
+        for event in events:
+            try:
+                payload = json.loads(event.payload_json)
+            except (json.JSONDecodeError, TypeError):
+                broken.append({"entity_type": entity_type, "entity_id": entity_id, "event_id": event.id})
+                break
+            expected_hash = hashlib.sha256(
+                _canonical_event(
+                    event.entity_type,
+                    event.entity_id,
+                    event.actor_id,
+                    event.event_type,
+                    event.occurred_at,
+                    payload,
+                    previous_hash,
+                ).encode("utf-8")
+            ).hexdigest()
+            if event.previous_hash != previous_hash or event.event_hash != expected_hash:
+                broken.append({"entity_type": entity_type, "entity_id": entity_id, "event_id": event.id})
+                break
+            previous_hash = event.event_hash
+    return {"valid": not broken, "entity_count": len(entities), "broken_chains": broken}
+
