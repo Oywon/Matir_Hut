@@ -43,10 +43,10 @@
   --sh-alert-red-border: #EDB6AB;
   --sh-alert-red-text: #9C3224;
 
-  /* Simulated & info surfaces */
+  /* Simulated & info surfaces (WCAG AA >= 4.5:1 on both #FFFAF0 and #F9EDCF) */
   --sh-sim-bg: #FFFAF0;
-  --sh-sim-border: #F1DFBD;
-  --sh-sim-text: #8C6B36;
+  --sh-sim-border: #E5CE9A;
+  --sh-sim-text: #73531D;
   --sh-sim-tag-bg: #F9EDCF;
 
   --sh-info-bg: #EDF3F7;
