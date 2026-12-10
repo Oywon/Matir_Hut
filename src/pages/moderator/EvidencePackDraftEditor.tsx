@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, Copy, Lock, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, Copy, Lock, Printer, ShieldCheck } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -166,10 +166,11 @@ export function EvidencePackDraftEditor({ viewModel }: EvidencePackDraftEditorPr
             </span>
           </div>
 
-          <div className="sh-mod-actions" role="group" aria-label="প্রস্তাবিত সিদ্ধান্ত">
+          <div className="sh-mod-actions sh-no-print" role="group" aria-label="প্রস্তাবিত সিদ্ধান্ত">
             <Button
               size="sm"
               variant={selectedAction === 'explained' ? 'primary' : 'outline'}
+              aria-pressed={selectedAction === 'explained'}
               onClick={() => setSelectedAction('explained')}
             >
               ব্যাখ্যা গৃহীত
@@ -177,6 +178,7 @@ export function EvidencePackDraftEditor({ viewModel }: EvidencePackDraftEditorPr
             <Button
               size="sm"
               variant={selectedAction === 'watch' ? 'primary' : 'outline'}
+              aria-pressed={selectedAction === 'watch'}
               onClick={() => setSelectedAction('watch')}
             >
               নজরদারি / আরও তথ্য
@@ -184,6 +186,7 @@ export function EvidencePackDraftEditor({ viewModel }: EvidencePackDraftEditorPr
             <Button
               size="sm"
               variant={selectedAction === 'escalate' ? 'danger' : 'outline'}
+              aria-pressed={selectedAction === 'escalate'}
               onClick={() => setSelectedAction('escalate')}
             >
               উর্ধ্বতন পর্যালোচনা
@@ -205,7 +208,7 @@ export function EvidencePackDraftEditor({ viewModel }: EvidencePackDraftEditorPr
             }}
           />
 
-          <div className="sh-mod-actions">
+          <div className="sh-mod-actions sh-no-print">
             <Button
               variant="primary"
               loading={busy}
@@ -222,6 +225,14 @@ export function EvidencePackDraftEditor({ viewModel }: EvidencePackDraftEditorPr
             >
               <Copy size={15} aria-hidden="true" />
               অনুমোদিত প্যাক কপি করুন
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!approvedJson}
+              onClick={() => window.print()}
+            >
+              <Printer size={15} aria-hidden="true" />
+              প্রিন্ট / PDF সংরক্ষণ
             </Button>
           </div>
 

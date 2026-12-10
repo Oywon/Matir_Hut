@@ -33,6 +33,18 @@ export const CASE_STATUS_LABEL_BN = {
   resolved: 'নিষ্পন্ন',
 } as const
 
+export const SOURCE_LABEL_BN: Record<ModerationSource, string> = {
+  radar: 'Radar সংকেত',
+  dispute: 'বিরোধ',
+  manual: 'ম্যানুয়াল',
+}
+
+export const UPAZILA_LABELS_BN: Record<string, string> = {
+  'Faridpur Sadar': 'ফরিদপুর সদর (Faridpur Sadar)',
+  Boalmari: 'বোয়ালমারী (Boalmari)',
+  Nagarkanda: 'নগরকান্দা (Nagarkanda)',
+}
+
 function authHeaders(): Record<string, string> {
   const token = sessionStorage.getItem('access_token')
   return {
