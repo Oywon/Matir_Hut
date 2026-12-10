@@ -306,9 +306,9 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .auth-brand { top: 18px; left: 16px; right: 16px; }
   .auth-card { padding: 25px 20px; }
   .dashboard-main { padding-top: 26px; }
-  .welcome-row { align-items: flex-start; }
+  .welcome-row { flex-direction: column; align-items: flex-start; gap: 12px; }
   .welcome-row h1 { font-size: 21px; }
-  .welcome-row .button { min-height: 37px; padding: 0 10px; font-size: 10px; white-space: nowrap; }
+  .welcome-row .button { min-height: 44px; padding: 0 14px; font-size: 13px; white-space: nowrap; }
   .dash-metrics { grid-template-columns: 1fr; gap: 8px; }
   .dash-metric { min-height: 72px; }
   .workspace-grid { grid-template-columns: 1fr; }
@@ -327,6 +327,836 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 .staff-workspace .content-card h2 { color:var(--brand-forest); }
 .staff-workspace .content-card { min-width:0; }
 .auth-switch button { margin:4px; }
+
+/* Phase 1 Application Shell, Language Toggle, User Menu & Placeholders */
+.shell-content { flex: 1; }
+.header-controls { display: flex; align-items: center; gap: 12px; }
+.nav-link { white-space: nowrap; color: #536157; font-size: 13.5px; font-weight: 500; transition: color .18s ease; }
+.nav-link:hover, .nav-link-active { color: var(--green-800); font-weight: 600; }
+.auth-header-actions { display: flex; align-items: center; gap: 10px; }
+
+.lang-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid #dce5da; border-radius: 8px; background: white; color: var(--green-800); }
+.lang-btn { border: 0; background: transparent; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lang-btn.active { background: var(--green-800); color: white; }
+
+.user-menu-wrapper { position: relative; }
+.user-menu-trigger { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px; border: 1px solid #e4e9e1; border-radius: 999px; background: white; color: var(--green-950); }
+.user-menu-meta { display: flex; flex-direction: column; text-align: left; line-height: 1.15; }
+.user-menu-meta strong { font-size: 11px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu-meta small { font-size: 10px; color: var(--muted); }
+.user-menu-dropdown { position: absolute; right: 0; top: calc(100% + 8px); min-width: 175px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: white; box-shadow: 0 12px 26px rgba(32, 55, 35, .12); z-index: 20; display: flex; flex-direction: column; gap: 2px; }
+.user-menu-dropdown a, .user-menu-dropdown button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; text-align: left; font-size: 12px; color: var(--green-950); }
+.user-menu-dropdown a:hover, .user-menu-dropdown button:hover { background: var(--green-50); }
+
+.mobile-drawer { display: none; }
+.simulated-strip { border-bottom: 1px solid #efe0bd; background: #fffaf0; color: #7a5c28; font-size: 11.5px; }
+.simulated-strip-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 0; max-width: 100%; }
+.simulated-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 4px; background: #f9edcf; color: #8c651c; font-weight: 700; font-size: 10.5px; }
+.dev-mock-pill { padding: 2px 7px; border-radius: 4px; background: #fdecea; color: #9c3d31; font-size: 10.5px; max-width: 100%; overflow-wrap: anywhere; }
+
+.auth-page-embedded { display: grid; place-items: center; padding: 48px 24px 64px; background: radial-gradient(ellipse at 50% 30%, #eef4e8 0, #f9faf5 49%, #FAF9F2 78%); }
+.dev-mock-box { margin-top: 16px; padding: 12px; border: 1px dashed #d4c49c; border-radius: 9px; background: #fffcf4; display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: #6e572c; }
+.dev-mock-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+
+.placeholder-card { border-style: dashed; background: #fcfcf7; }
+.placeholder-badge { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; background: #f9edcf; color: #8c651c; font-size: 12px; font-weight: 600; }
+
+@media (max-width: 920px) {
+  .desktop-nav, .auth-header-actions, .header-controls .lang-toggle { display: none; }
+  .mobile-menu { display: grid; place-items: center; width: 38px; height: 38px; }
+  .mobile-drawer { display: flex; flex-direction: column; gap: 8px; position: absolute; top: 100%; left: 0; right: 0; padding: 14px 20px 18px; border-bottom: 1px solid var(--line); background: white; box-shadow: 0 12px 24px rgba(32, 55, 35, .1); z-index: 30; }
+  .mobile-nav-link { padding: 8px 4px; font-size: 14px; font-weight: 500; color: var(--green-900); border-bottom: 1px solid #f2f4ec; }
+  .mobile-drawer-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; }
+  .mobile-auth-links { display: flex; gap: 8px; }
+}
+@media (max-width: 620px) {
+  .user-menu-meta { display: none; }
+}
+
+/* Phase 2 Auth & Onboarding controls */
+.auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+.auth-tabs .button { flex: 1; }
+.field-hint { display: block; margin-top: -6px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.otp-actions-row { display: flex; align-items: center; gap: 8px; }
+.form-stack label.checkbox-row { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 1.5; cursor: pointer; }
+.form-stack label.checkbox-row input[type="checkbox"] { width: 16px; height: 16px; min-height: 16px; margin-top: 2px; flex: 0 0 auto; accent-color: var(--green-800); }
+
+/* Phase 3 Farmer FairPrice screen (mobile-first, 375px safe, 44px touch targets) */
+.fair-price-page { display: flex; flex-direction: column; gap: 16px; }
+.fair-price-header h1 { margin: 8px 0 4px; color: var(--green-950); font-size: clamp(24px, 4vw, 32px); }
+.fair-price-subtitle { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.fair-price-content { display: flex; flex-direction: column; gap: 16px; }
+.fair-price-hero { display: flex; flex-direction: column; gap: 12px; }
+.fair-price-range-value { font-size: clamp(24px, 6.5vw, 38px); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.fair-price-midpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: #e6f2e6; }
+.fair-simulated-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #fff4d6; color: #6f4e11; font-size: 12px; font-weight: 700; }
+
+.fair-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.fair-meta-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fair-meta-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.fair-meta-item strong { color: var(--green-950); font-size: 14px; overflow-wrap: anywhere; }
+
+.fair-breakdown-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid #edf0ea; }
+.fair-breakdown-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf0ea; }
+.fair-breakdown-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.fair-breakdown-info strong { color: var(--green-950); font-size: 14px; overflow-wrap: anywhere; }
+.fair-breakdown-info small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.fair-breakdown-value { font-weight: 700; font-size: 15px; color: var(--green-800); white-space: nowrap; }
+
+.state-card-vertical { display: flex; flex-direction: column; gap: 12px; }
+.state-header { display: flex; align-items: center; gap: 10px; color: var(--green-950); }
+.state-header h2 { margin: 0; font-size: 18px; }
+.state-description { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+.fair-price-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.touch-target { min-height: 44px; min-width: 44px; padding: 0 18px; }
+
+.fair-price-skeleton { display: flex; flex-direction: column; gap: 12px; }
+.fair-price-loading-label { margin: 0; color: var(--muted); font-size: 13px; }
+.skeleton-line { border-radius: 8px; background: linear-gradient(90deg, #eef1e6 25%, #f7f8f2 50%, #eef1e6 75%); background-size: 200% 100%; }
+.skeleton-title { height: 20px; width: 45%; }
+.skeleton-price { height: 42px; width: 75%; }
+.skeleton-body { height: 64px; width: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+
+@media (max-width: 620px) {
+  .fair-meta-grid { grid-template-columns: 1fr; }
+  .fair-breakdown-row { align-items: flex-start; flex-direction: column; }
+}
+
+/* Phase 4 Farmer SaleEntry form (mobile-first, 375px safe, 44px touch targets) */
+.sale-entry-page { display: flex; flex-direction: column; gap: 16px; }
+.sale-entry-layout { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; align-items: start; }
+.sale-entry-card { min-width: 0; }
+.sale-entry-form .form-field { display: flex; flex-direction: column; gap: 5px; }
+.sale-entry-form input, .sale-entry-form select { min-height: 44px; font-size: 14px; }
+.field-error-text { color: #9c3d31; font-size: 12px; font-weight: 500; margin-top: 2px; }
+
+.fair-price-summary-box { padding: 14px; border-radius: 9px; border: 1px solid #e4e9e1; background: #fafbf7; display: flex; flex-direction: column; gap: 8px; }
+.fair-price-summary-box strong { color: var(--green-950); font-size: 15px; }
+.fair-warning-box { padding: 14px; border-radius: 9px; border: 1px solid #e7c882; background: #fff9ea; color: #705014; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.55; }
+.fair-warning-title { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; }
+.fair-warning-box .checkbox-row { color: #543b0c; font-weight: 600; min-height: 44px; align-items: center; }
+
+.buyer-state-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #fffaf0; border: 1px solid #f0dfbd; font-size: 12.5px; color: #7a5c28; }
+
+@media (max-width: 820px) {
+  .sale-entry-layout { grid-template-columns: 1fr; }
+}
+
+/* Phase 5.1 Farmer Lots List & Detail Navigation */
+.lots-page, .lot-detail-page { display: flex; flex-direction: column; gap: 16px; }
+.lots-list-card { min-width: 0; }
+.lots-count-summary { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
+.lot-status-badge { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 11px; padding: 4px 9px; }
+.status-released { color: #1f5c63; background: #e5f3f4; }
+.status-rejected { color: #8c2620; background: #fce8e6; }
+.status-unknown { color: #5b635a; background: #eef0ea; }
+
+.lots-table-desktop { display: block; }
+.lots-cards-mobile { display: none; list-style: none; margin: 0; padding: 0; }
+
+.lot-detail-card { display: flex; flex-direction: column; gap: 18px; }
+.lot-detail-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #edf0ea; }
+.lot-detail-id { margin: 4px 0 0; font-size: 16px; color: var(--green-950); overflow-wrap: anywhere; }
+.lot-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.lot-detail-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lot-detail-field dt { color: var(--muted); font-size: 12px; }
+.lot-detail-field dd { margin: 0; color: var(--green-950); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .lots-table-desktop { display: none; }
+  .lots-cards-mobile { display: flex; flex-direction: column; gap: 12px; }
+  .lot-mobile-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid #e4e9e1; border-radius: 10px; background: #fcfdf9; min-height: 44px; transition: border-color .16s, background .16s; }
+  .lot-mobile-card:hover { border-color: var(--green-600); background: var(--green-50); }
+  .lot-mobile-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .lot-mobile-top strong { display: block; color: var(--green-950); font-size: 15px; }
+  .lot-mobile-id { color: var(--muted); font-size: 11px; }
+  .lot-mobile-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+  .lot-mobile-meta dt { color: var(--muted); font-size: 11px; }
+  .lot-mobile-meta dd { margin: 2px 0 0; color: var(--green-950); font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+  .lot-mobile-cta { color: var(--green-800); font-size: 13px; font-weight: 600; }
+  .lot-detail-grid { grid-template-columns: 1fr; }
+}
+
+/* Phase 5.2 Lot Timeline & Dispute Modal */
+.lot-dispute-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding-top: 16px; border-top: 1px solid #edf0ea; }
+.lot-dispute-info { flex: 1 1 260px; min-width: 0; }
+.lot-dispute-info strong { display: block; color: var(--green-950); font-size: 14.5px; margin-bottom: 4px; }
+.lot-dispute-info p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.lot-dispute-ineligible { display: inline-flex; align-items: flex-start; gap: 6px; }
+.lot-dispute-ineligible svg { flex: 0 0 auto; margin-top: 3px; }
+
+.lot-timeline-card { display: flex; flex-direction: column; gap: 16px; }
+.lot-timeline-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lot-timeline-header h2 { margin: 0; color: var(--green-950); font-size: 18px; }
+.lot-timeline-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.lot-timeline-empty { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 9px; background: #fafbf7; border: 1px solid #e4e9e1; color: var(--muted); }
+.lot-timeline-empty strong { display: block; color: var(--green-950); font-size: 14px; margin-bottom: 3px; }
+.lot-timeline-empty p { margin: 0; font-size: 13px; }
+
+.lot-timeline-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.lot-timeline-item { display: flex; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid #e4e9e1; background: #fcfdf9; position: relative; }
+.lot-timeline-marker { width: 32px; height: 32px; border-radius: 999px; background: var(--green-50); color: var(--green-800); border: 1px solid #d7e5d7; display: grid; place-items: center; flex: 0 0 auto; }
+.lot-timeline-content { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lot-timeline-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lot-timeline-title-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lot-timeline-event-title { color: var(--green-950); font-size: 14.5px; }
+.timeline-event-code { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #eef1ea; color: #394538; word-break: break-word; }
+.lot-timeline-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.lot-timeline-time-missing { font-style: italic; }
+
+.lot-timeline-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.lot-timeline-meta-pair { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lot-timeline-meta-pair dt { color: var(--muted); font-size: 11.5px; }
+.lot-timeline-meta-pair dd { margin: 0; color: var(--green-950); font-size: 13px; font-weight: 600; }
+.lot-timeline-transition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.timeline-arrow { color: var(--muted); flex: 0 0 auto; }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(15, 36, 20, 0.56); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.modal-card { width: min(540px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.24); }
+.modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-title-row { display: flex; align-items: center; gap: 8px; color: #8c2620; }
+.modal-title-row h2 { margin: 0; font-size: 18px; color: var(--green-950); }
+.modal-close-btn { border: 1px solid #d5ddd3; background: #fff; color: var(--green-950); border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.modal-close-btn:hover { background: #f3f6f0; }
+.modal-description { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+.dispute-modal-form textarea { width: 100%; min-height: 104px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cfd8cc; font: inherit; font-size: 14px; resize: vertical; }
+.dispute-char-count { color: var(--muted); font-size: 12px; }
+.dispute-error-inline { display: flex; align-items: flex-start; gap: 6px; }
+.dispute-error-inline svg { flex: 0 0 auto; margin-top: 2px; }
+.dispute-attachment-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #f4f7f2; border: 1px solid #dce4d8; color: #3d4d3c; font-size: 12.5px; line-height: 1.5; }
+.dispute-attachment-note svg { flex: 0 0 auto; margin-top: 2px; }
+.dispute-submit-error { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.dispute-submit-error svg { flex: 0 0 auto; margin-top: 2px; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
+@media (max-width: 620px) {
+  .lot-timeline-meta { grid-template-columns: 1fr; }
+  .lot-timeline-time { white-space: normal; }
+  .modal-actions { flex-direction: column-reverse; align-items: stretch; }
+}
+
+/* Phase 6.1 Buyer Pending Lots (mobile-first, 44x44 touch targets, visible focus) */
+.buyer-pending-page { display: flex; flex-direction: column; gap: 16px; }
+.buyer-pending-page .button:focus-visible,
+.buyer-pending-page textarea:focus-visible,
+.modal-card .button:focus-visible,
+.modal-card textarea:focus-visible { outline: 3px solid #2e6b3e; outline-offset: 2px; }
+.buyer-pending-list-card { min-width: 0; }
+.pending-lots-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pending-lot-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; min-width: 0; }
+.pending-lot-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #edf0ea; }
+.pending-lot-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pending-lot-title strong { display: block; color: var(--green-950); font-size: 15.5px; }
+.pending-lot-id { display: block; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; margin-top: 2px; }
+.pending-lot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.pending-lot-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid #edf0ea; }
+
+@media (max-width: 767px) {
+  .pending-lots-list { grid-template-columns: 1fr; }
+  .pending-lot-grid { grid-template-columns: 1fr; }
+  .pending-lot-actions { flex-direction: column-reverse; align-items: stretch; }
+}
+
+/* Phase 7.3 Buyer Inventory Lots List */
+.buyer-lots-page { display: flex; flex-direction: column; gap: 16px; }
+.buyer-lots-header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.buyer-lots-list-card { min-width: 0; }
+.buyer-lots-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.buyer-lot-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; min-width: 0; }
+.buyer-lot-card .pending-lot-header { flex-wrap: wrap; }
+.buyer-lot-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.buyer-lot-footer { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.buyer-lot-note, .buyer-lot-details-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.buyer-lot-note svg { flex: 0 0 auto; margin-top: 2px; }
+
+@media (max-width: 767px) {
+  .buyer-lots-grid { grid-template-columns: 1fr; }
+  .buyer-lot-badges { justify-content: flex-start; }
+}
+
+@media (max-width: 620px) {
+  .buyer-lots-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .buyer-lots-header-actions { flex-direction: column; align-items: stretch; }
+  .buyer-lots-page .welcome-row .button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* Phase 7.1 Buyer Stock Declaration */
+.stock-declaration-page { display: flex; flex-direction: column; gap: 16px; }
+.stock-declaration-form-card, .stock-declared-card { display: flex; flex-direction: column; gap: 14px; }
+.stock-form-header h2, .stock-declared-card h2 { margin: 0; color: var(--green-950); font-size: 18px; }
+.stock-form-header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.stock-declared-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 9px; background: #f4f7f2; border: 1px solid #dce4d8; color: #364736; font-size: 13px; line-height: 1.55; }
+.stock-declared-note svg { flex: 0 0 auto; margin-top: 2px; }
+.stock-submit-error { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 9px; font-size: 13.5px; line-height: 1.5; }
+.stock-submit-error svg { flex: 0 0 auto; margin-top: 2px; }
+.stock-declaration-form { display: flex; flex-direction: column; gap: 16px; }
+.stock-declaration-form .form-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stock-declaration-form label { font-size: 13.5px; font-weight: 600; color: var(--green-950); }
+.stock-declaration-form input, .stock-declaration-form select { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cfd8cc; font: inherit; font-size: 14px; background: #fff; color: var(--green-950); }
+.stock-declaration-form input:focus-visible, .stock-declaration-form select:focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; }
+.stock-declaration-form .field-hint { margin-top: 2px; font-size: 12px; }
+.field-error { margin: 2px 0 0; color: #9c3d31; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
+.stock-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; padding-top: 4px; }
+
+@media (max-width: 620px) {
+  .stock-declaration-page .welcome-row,
+  .stock-release-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .stock-declaration-page .welcome-row .button,
+  .stock-release-page .welcome-row .button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 13.5px;
+  }
+  .stock-form-actions { flex-direction: column; align-items: stretch; }
+}
+
+/* Phase 7.2 Buyer Stock Release */
+.stock-release-page { display: flex; flex-direction: column; gap: 16px; }
+.stock-release-form-card { display: flex; flex-direction: column; gap: 14px; }
+.release-available-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f3f8f0 0%, #eaf3e5 100%);
+  border: 1px solid #cfe0c9;
+}
+.release-available-label { color: var(--green-800); font-size: 12.5px; font-weight: 600; }
+.release-available-value {
+  color: var(--green-950);
+  font-size: clamp(24px, 5vw, 32px);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.release-available-sub { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.stock-declaration-form input.readonly-field {
+  background: #f5f7f3;
+  color: #364736;
+  cursor: default;
+}
+.release-notes-textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #cfd8cc;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+  color: var(--green-950);
+  resize: vertical;
+}
+.release-notes-textarea:focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; }
+
+/* Phase 8.1 Buyer Appeals & Alerts */
+.buyer-appeals-page { display: flex; flex-direction: column; gap: 16px; }
+.buyer-appeals-header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.buyer-appeals-section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.buyer-appeals-note-body { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; }
+.buyer-appeals-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.buyer-appeal-card { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; min-width: 0; }
+.buyer-notification-message { margin: 0; color: var(--green-950); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.appeal-modal-title-row { color: var(--green-800); }
+.dispute-modal-form select { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cfd8cc; font: inherit; font-size: 14px; background: #fff; color: var(--green-950); }
+.dispute-modal-form select:focus-visible { outline: 3px solid #2e6b3e; outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .buyer-appeals-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .buyer-appeals-header-actions { flex-direction: column; align-items: stretch; }
+  .buyer-appeals-page .welcome-row .button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* Phase 8.2 Farmer Bulk CSV Upload */
+.bulk-upload-page { display: flex; flex-direction: column; gap: 16px; }
+.bulk-upload-page .button:focus-visible,
+.bulk-upload-page input:focus-visible { outline: 3px solid #2e6b3e; outline-offset: 2px; }
+.bulk-header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.bulk-instructions-card,
+.bulk-picker-card,
+.bulk-preview-card,
+.bulk-success-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bulk-instructions-head { display: flex; align-items: center; gap: 8px; color: var(--green-800); }
+.bulk-instructions-head h2,
+.bulk-picker-card h2,
+.bulk-preview-header h2,
+.bulk-success-header h2 { margin: 0; font-size: 18px; color: var(--green-950); }
+.bulk-rules-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #364538; overflow-wrap: anywhere; }
+.bulk-file-label { font-weight: 600; font-size: 13.5px; color: var(--green-950); display: block; margin-bottom: 6px; }
+.bulk-file-input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px dashed #9fb39f; border-radius: 10px; background: #fcfdf9; font: inherit; font-size: 13.5px; color: var(--green-950); }
+.bulk-selected-file-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #dce5da; border-radius: 10px; background: #f7faf4; }
+.bulk-selected-file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.bulk-preview-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.bulk-actions-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.bulk-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.bulk-summary-stat { padding: 12px 14px; border: 1px solid #e2e8df; border-radius: 10px; background: #fcfdf9; display: flex; flex-direction: column; gap: 4px; }
+.bulk-summary-stat span { font-size: 12px; color: var(--muted); }
+.bulk-summary-stat strong { font-size: 20px; color: var(--green-950); }
+.bulk-stat-valid { border-color: #c8dfc9; background: #f2f9f2; }
+.bulk-stat-invalid { border-color: #f0cbc8; background: #fdf4f3; }
+.bulk-warning-banner { background: #fff9eb; border: 1px solid #ecd49d; color: #7a5815; }
+.bulk-success-card { border-color: #c8dfc9; background: #f4faf4; }
+.bulk-success-header { color: var(--green-800); }
+.bulk-cell-error-list { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; color: #8c2620; font-size: 12px; }
+
+@media (max-width: 767px) {
+  .bulk-summary-grid { grid-template-columns: 1fr; }
+  .bulk-preview-header,
+  .bulk-actions-row,
+  .bulk-selected-file-bar,
+  .bulk-header-actions { flex-direction: column; align-items: stretch; }
+  .bulk-upload-page .welcome-row { flex-direction: column; align-items: stretch; }
+  .bulk-upload-page .button { width: 100%; justify-content: center; min-height: 44px; padding: 0 14px; font-size: 13.5px; }
+}
+
+/* Phase 9.1 Error Boundary & Toast System */
+.error-boundary-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--paper, #FAF9F2);
+}
+.error-boundary-card {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.error-boundary-header {
+  color: #8c2620;
+}
+.error-boundary-header h1 {
+  margin: 0;
+  font-size: 22px;
+  color: var(--green-950);
+}
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.error-boundary-details {
+  padding: 10px 12px;
+  border: 1px solid #e4e9e1;
+  border-radius: 8px;
+  background: #f9faf6;
+  font-size: 12px;
+  color: var(--green-950);
+}
+.error-boundary-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.error-boundary-details pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.toast-viewport {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 80;
+  width: min(380px, calc(100vw - 36px));
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.toast-live-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast-item {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #d5ddd3;
+  background: #ffffff;
+  color: var(--green-950);
+  box-shadow: 0 12px 28px rgba(24, 48, 30, 0.14);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.toast-type-success {
+  border-color: #b8dbb6;
+  background: #f3faf2;
+  color: #1f5335;
+}
+.toast-type-error {
+  border-color: #edb6ab;
+  background: #fff3f0;
+  color: #8c2620;
+}
+.toast-type-warning {
+  border-color: #ead39c;
+  background: #fffaf0;
+  color: #705014;
+}
+.toast-type-info {
+  border-color: #c8dae6;
+  background: #f2f7fa;
+  color: #2f4d62;
+}
+.toast-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+}
+.toast-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.toast-type-label {
+  font-size: 12px;
+  font-weight: 700;
+}
+.toast-message {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.toast-dismiss {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: -6px -4px -6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+.toast-dismiss:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.toast-dismiss:focus-visible {
+  outline: 3px solid var(--brand-gold);
+  outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  .toast-viewport {
+    top: auto;
+    bottom: 14px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+
+/* Phase 9.2 Accessibility, Touch Targets, Typography & Responsive Hardening */
+body {
+  min-width: 0;
+}
+.app-shell {
+  overflow-x: clip;
+  max-width: 100%;
+}
+.site-header {
+  height: auto;
+  min-height: 78px;
+}
+.header-inner {
+  min-height: 78px;
+  gap: 14px;
+  min-width: 0;
+}
+.main-nav {
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.header-controls {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+.user-menu-meta strong {
+  max-width: 105px;
+}
+@media (max-width: 1120px) {
+  .main-nav {
+    gap: 12px;
+  }
+  .nav-link {
+    font-size: 13px;
+  }
+}
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -120px;
+  z-index: 120;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--green-950);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+.skip-link:focus {
+  top: 12px;
+  outline: 3px solid var(--brand-gold);
+  outline-offset: 2px;
+}
+
+label[data-required="true"]::after {
+  content: " *";
+  color: #9c3d31;
+  font-weight: 700;
+}
+
+.mobile-menu,
+.user-menu-trigger,
+.notice-banner button,
+.button-small,
+.nav-link,
+.mobile-nav-link {
+  min-height: 44px;
+}
+.mobile-menu,
+.notice-banner button {
+  min-width: 44px;
+}
+.nav-link,
+.mobile-nav-link {
+  display: inline-flex;
+  align-items: center;
+}
+.lang-btn {
+  min-height: 36px;
+  min-width: 44px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.button:focus-visible,
+.nav-link:focus-visible,
+.mobile-nav-link:focus-visible,
+.lang-btn:focus-visible,
+.mobile-menu:focus-visible,
+.user-menu-trigger:focus-visible,
+.user-menu-dropdown a:focus-visible,
+.user-menu-dropdown button:focus-visible,
+.lot-mobile-card:focus-visible,
+.modal-close-btn:focus-visible,
+.notice-banner button:focus-visible,
+.form-stack input:focus-visible,
+.form-stack select:focus-visible,
+.form-stack textarea:focus-visible {
+  outline: 3px solid var(--brand-gold);
+  outline-offset: 2px;
+}
+
+/* Ensure comfortable >= 14px body/form readability across owned pages */
+.auth-card > p,
+.welcome-row p,
+.market-heading p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.form-stack label,
+.declaration-form label {
+  font-size: 13.5px;
+}
+.form-stack input,
+.form-stack select,
+.declaration-form input,
+.declaration-form select,
+.release-row input {
+  min-height: 44px;
+  font-size: 14px;
+}
+.field-hint,
+.form-error,
+.notice-banner,
+.simulated-strip {
+  font-size: 13px;
+}
+.lots-table-desktop th {
+  font-size: 12.5px;
+}
+.lots-table-desktop td {
+  font-size: 13.5px;
+}
+.lots-table-desktop td strong {
+  font-size: 14px;
+}
+.lots-table-desktop td small {
+  font-size: 12px;
+}
+
+@media (max-width: 380px) {
+  .container {
+    width: calc(100% - 20px);
+  }
+  .site-header,
+  .header-inner {
+    min-height: 64px;
+  }
+  .content-card,
+  .auth-card {
+    padding: 16px 14px;
+  }
+  .modal-card {
+    padding: 16px 14px;
+  }
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Phase 9.3 Low-Bandwidth Mode */
+.low-bw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #dce5da;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--green-800);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.low-bw-toggle.active {
+  border-color: var(--green-800);
+  background: #eaf5e9;
+  color: #1f5335;
+}
+.low-bw-state {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(35, 91, 61, 0.1);
+  font-size: 11px;
+  font-weight: 700;
+}
+.low-bw-toggle.active .low-bw-state {
+  background: var(--green-800);
+  color: #ffffff;
+}
+.low-bw-toggle:focus-visible {
+  outline: 3px solid var(--brand-gold);
+  outline-offset: 2px;
+}
+.mobile-drawer-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 920px) {
+  .header-controls .low-bw-toggle {
+    display: none;
+  }
+}
+
+.low-bw-banner {
+  border-bottom: 1px solid #c9dec8;
+  background: #f2f8f1;
+  color: #1f5335;
+  font-size: 13px;
+}
+.low-bw-banner-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 0;
+}
+.low-bw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #d9edd7;
+  color: #1c4a30;
+  font-size: 12px;
+  font-weight: 700;
+}
+.low-bw-banner-text {
+  flex: 1 1 220px;
+}
+
+[data-low-bandwidth="true"] *,
+[data-low-bandwidth="true"] *::before,
+[data-low-bandwidth="true"] *::after,
+.low-bandwidth *,
+.low-bandwidth *::before,
+.low-bandwidth *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+[data-low-bandwidth="true"] .content-card,
+[data-low-bandwidth="true"] .price-feature,
+[data-low-bandwidth="true"] .step-card,
+[data-low-bandwidth="true"] .auth-card,
+[data-low-bandwidth="true"] .toast-item,
+[data-low-bandwidth="true"] .modal-card {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+[data-low-bandwidth="true"] .hero-section,
+[data-low-bandwidth="true"] .cta-panel {
+  background: var(--paper, #FAF9F2) !important;
+}
+[data-low-bandwidth="true"] .visual-orbit,
+[data-low-bandwidth="true"] .sun-disc,
+[data-low-bandwidth="true"] .cta-leaf {
+  display: none !important;
+}
+[data-low-bandwidth="true"] .skeleton-line {
+  background: #eef1e6 !important;
+}
 
 .demo-launcher { padding: 54px 0 72px; }
 .demo-launcher > h1 { max-width: 760px; margin: 12px 0 10px; color: var(--green-900); font-size: clamp(30px, 4vw, 46px); letter-spacing: -.04em; }
