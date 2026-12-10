@@ -9,6 +9,9 @@ import type {
   AssistantAnswerResponse,
   AuditHistoryResponse,
   AuthResponse,
+  BulkConfirmPayload,
+  BulkConfirmResponse,
+  BulkPreviewResponse,
   BuyerOption,
   CaseCreatePayload,
   CaseDecisionPayload,
@@ -229,14 +232,30 @@ export const apiClient = {
       body: JSON.stringify({ confirm: false, reason } satisfies ConfirmationPayload),
     }),
 
-  getLots: (): Promise<Lot[]> => apiRequest<Lot[]>(ENDPOINTS.inventory.lots),
+  getLots: async (signalOrContext?: AbortSignal | { signal?: AbortSignal }): Promise<Lot[]> => {
+    const lots = await apiRequest<Lot[]>(ENDPOINTS.inventory.lots, {
+      signal: resolveAbortSignal(signalOrContext),
+    })
+    if (!Array.isArray(lots)) {
+      throw new ApiError('Unexpected inventory lots response', { status: 500 })
+    }
+    return lots
+  },
 
   /**
    * Backend does not expose GET /inventory/lots/{lotId}; retrieves collection via GET /inventory/lots
    * and locates the matching lot client-side without inventing a backend route.
    */
-  getLot: async (lotId: string): Promise<Lot> => {
-    const lots = await apiRequest<Lot[]>(ENDPOINTS.inventory.lots)
+  getLot: async (
+    lotId: string,
+    signalOrContext?: AbortSignal | { signal?: AbortSignal },
+  ): Promise<Lot> => {
+    const lots = await apiRequest<Lot[]>(ENDPOINTS.inventory.lots, {
+      signal: resolveAbortSignal(signalOrContext),
+    })
+    if (!Array.isArray(lots)) {
+      throw new ApiError('Unexpected inventory lots response', { status: 500 })
+    }
     const match = lots.find((lot) => lot.id === lotId)
     if (!match) {
       throw new ApiError('Lot not found', { status: 404 })
@@ -256,6 +275,21 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
+  previewBulkLots: (file: File): Promise<BulkPreviewResponse> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return apiRequest<BulkPreviewResponse>(ENDPOINTS.bulkLots.preview, {
+      method: 'POST',
+      body: formData,
+    })
+  },
+
+  confirmBulkLots: (payload: BulkConfirmPayload): Promise<BulkConfirmResponse> =>
+    apiRequest<BulkConfirmResponse>(ENDPOINTS.bulkLots.confirm, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   getLotHistory: (
     lotId: string,
     signalOrContext?: AbortSignal | { signal?: AbortSignal },
@@ -267,8 +301,17 @@ export const apiClient = {
   // Alerts, Radar & notifications
   getRadar: (): Promise<RadarResponse> => apiRequest<RadarResponse>(ENDPOINTS.moderation.radar),
 
-  getNotifications: (): Promise<NotificationItem[]> =>
-    apiRequest<NotificationItem[]>(ENDPOINTS.notifications.list),
+  getNotifications: async (
+    signalOrContext?: AbortSignal | { signal?: AbortSignal },
+  ): Promise<NotificationItem[]> => {
+    const items = await apiRequest<NotificationItem[]>(ENDPOINTS.notifications.list, {
+      signal: resolveAbortSignal(signalOrContext),
+    })
+    if (!Array.isArray(items)) {
+      throw new ApiError('Unexpected notifications response', { status: 500 })
+    }
+    return items
+  },
 
   markNotificationRead: (notificationId: string) =>
     apiRequest<{ id: string; read_at: string }>(ENDPOINTS.notifications.markRead(notificationId), {
@@ -279,12 +322,21 @@ export const apiClient = {
    * Backend splits Radar screening flags (GET /moderation/radar) and user notifications (GET /notifications).
    * Calls the appropriate verified endpoint based on scope.
    */
-  getAlerts: async (scope: 'radar' | 'notifications' = 'notifications'): Promise<Alert[]> => {
+  getAlerts: async (
+    scope: 'radar' | 'notifications' = 'notifications',
+    signal?: AbortSignal,
+  ): Promise<Alert[]> => {
     if (scope === 'radar') {
-      const radar = await apiRequest<RadarResponse>(ENDPOINTS.moderation.radar)
-      return radar.flags.map((flag) => ({ ...flag, kind: 'radar' as const }))
+      const radar = await apiRequest<RadarResponse>(ENDPOINTS.moderation.radar, { signal })
+      return (Array.isArray(radar.flags) ? radar.flags : []).map((flag) => ({
+        ...flag,
+        kind: 'radar' as const,
+      }))
     }
-    const items = await apiRequest<NotificationItem[]>(ENDPOINTS.notifications.list)
+    const items = await apiRequest<NotificationItem[]>(ENDPOINTS.notifications.list, { signal })
+    if (!Array.isArray(items)) {
+      throw new ApiError('Unexpected alerts response', { status: 500 })
+    }
     return items.map((item) => ({ ...item, kind: 'notification' as const }))
   },
 
@@ -391,8 +443,16 @@ export function usePublicSummaryQuery(district = 'Faridpur', crop = 'onion') {
 export function useLotsQuery(enabled = true) {
   return useQuery({
     queryKey: ['lots'],
-    queryFn: apiClient.getLots,
+    queryFn: ({ signal }) => apiClient.getLots(signal),
     enabled,
+  })
+}
+
+export function useBuyerLotQuery(lotId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['buyer-lot', lotId ?? ''],
+    queryFn: ({ signal }) => apiClient.getLot(lotId ?? '', signal),
+    enabled: enabled && Boolean(lotId),
   })
 }
 
@@ -487,8 +547,50 @@ export function useRadarQuery(enabled = true) {
 export function useNotificationsQuery(enabled = true) {
   return useQuery({
     queryKey: ['notifications'],
-    queryFn: apiClient.getNotifications,
+    queryFn: ({ signal }) => apiClient.getNotifications(signal),
     enabled,
+  })
+}
+
+export function useMarkNotificationReadMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (notificationId: string) => apiClient.markNotificationRead(notificationId),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData<NotificationItem[]>(['notifications'], (previous) =>
+        previous
+          ? previous.map((item) =>
+              item.id === updated.id ? { ...item, read_at: updated.read_at } : item,
+            )
+          : previous,
+      )
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['buyer-alerts'] }),
+      ])
+    },
+  })
+}
+
+export function useBuyerAlertsQuery(enabled = true) {
+  return useQuery({
+    queryKey: ['buyer-alerts'],
+    queryFn: ({ signal }) => apiClient.getAlerts('notifications', signal),
+    enabled,
+  })
+}
+
+export function usePostAppealMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ caseId, reason }: { caseId: string; reason: string }) =>
+      apiClient.postAppeal(caseId, { reason }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['buyer-alerts'] }),
+      ])
+    },
   })
 }
 
@@ -497,7 +599,14 @@ export function useDeclareStockMutation() {
   return useMutation({
     mutationFn: ({ lotId, payload }: { lotId: string; payload: StockDeclaration }) =>
       apiClient.declareStock(lotId, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lots'] }),
+    onSuccess: async (updatedLot, { lotId }) => {
+      queryClient.setQueryData(['buyer-lot', lotId], updatedLot)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['lots'] }),
+        queryClient.invalidateQueries({ queryKey: ['buyer-lot', lotId] }),
+        queryClient.invalidateQueries({ queryKey: ['lot-history', lotId] }),
+      ])
+    },
   })
 }
 
@@ -506,6 +615,39 @@ export function useRecordReleaseMutation() {
   return useMutation({
     mutationFn: ({ lotId, payload }: { lotId: string; payload: StockMovementCreate }) =>
       apiClient.recordRelease(lotId, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lots'] }),
+    onSuccess: async (result, { lotId }) => {
+      queryClient.setQueryData<Lot | undefined>(['buyer-lot', lotId], (previous) =>
+        previous
+          ? {
+              ...previous,
+              remaining_quantity_kg: result.remaining_quantity_kg,
+            }
+          : previous,
+      )
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['lots'] }),
+        queryClient.invalidateQueries({ queryKey: ['buyer-lot', lotId] }),
+        queryClient.invalidateQueries({ queryKey: ['lot-history', lotId] }),
+      ])
+    },
+  })
+}
+
+export function useBulkPreviewMutation() {
+  return useMutation({
+    mutationFn: (file: File) => apiClient.previewBulkLots(file),
+  })
+}
+
+export function useBulkConfirmMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (batchId: string) => apiClient.confirmBulkLots({ batch_id: batchId }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['lots'] }),
+      ])
+    },
   })
 }

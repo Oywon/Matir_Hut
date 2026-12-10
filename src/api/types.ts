@@ -432,3 +432,43 @@ export interface KnowledgeDocument {
   is_verified: boolean
   is_public: boolean
 }
+
+export interface BulkPreviewRowValues {
+  buyer_id: string
+  crop: string
+  quantity_kg: string
+  price_per_kg: string
+  district: string
+  upazila: string
+  sale_date: string
+  notes?: string | null
+  buyer_name?: string | null
+}
+
+export interface BulkPreviewRow {
+  row_number: number
+  valid: boolean
+  errors: string[]
+  values: BulkPreviewRowValues | null
+}
+
+export interface BulkPreviewResponse {
+  batch_id: string
+  expires_at: string
+  row_count: number
+  valid_count: number
+  invalid_count: number
+  rows: BulkPreviewRow[]
+}
+
+export interface BulkConfirmPayload {
+  batch_id: string
+}
+
+export interface BulkConfirmResponse {
+  batch_id: string
+  created_count: number
+  invalid_count: number
+  transaction_ids: string[]
+  status: string
+}

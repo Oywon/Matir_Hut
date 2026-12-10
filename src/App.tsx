@@ -1,6 +1,15 @@
 import './i18n'
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import './App.css'
+import { AUTH_EXPIRED_EVENT } from './api/client'
+import { ErrorBoundary } from './app/ErrorBoundary'
+import { LowBandwidthProvider } from './app/LowBandwidthProvider'
+import { ToastProvider } from './app/ToastProvider'
+import { useLowBandwidth } from './app/useLowBandwidth'
+import { useToast } from './app/useToast'
 import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { getHomeRouteForRole } from './auth/navigation'
@@ -8,12 +17,16 @@ import { useAuth } from './auth/useAuth'
 import { RegisterPage } from './pages/AuthPages'
 import { LoginPage } from './pages/auth/Login'
 import { OnboardingPage } from './pages/auth/Onboarding'
-import { BuyerAppealsPage, BuyerLotsPage } from './pages/BuyerPages'
+import { Appeals as BuyerAppealsPage } from './pages/buyer/Appeals'
+import { Lots as BuyerLotsPage } from './pages/buyer/Lots'
 import { Pending as BuyerPendingPage } from './pages/buyer/Pending'
+import { Release } from './pages/buyer/Release'
+import { StockDeclaration } from './pages/buyer/StockDeclaration'
 import { FarmerPricePage } from './pages/FarmerPages'
 import { FairPrice } from './pages/farmer/FairPrice'
 import { LotDetail } from './pages/farmer/LotDetail'
 import { Lots } from './pages/farmer/Lots'
+import { BulkUpload } from './pages/farmer/BulkUpload'
 import { SaleEntry } from './pages/farmer/SaleEntry'
 import { HomePage } from './pages/HomePage'
 import { DocsPage, PublicPage } from './pages/PublicPages'
@@ -41,6 +54,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['farmer']}>
             <SaleEntry />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farmer/bulk"
+        element={
+          <ProtectedRoute allowedRoles={['farmer']}>
+            <BulkUpload />
           </ProtectedRoute>
         }
       />
@@ -73,6 +94,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['buyer']}>
             <BuyerLotsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/buyer/lots/:id/declare-stock"
+        element={
+          <ProtectedRoute allowedRoles={['buyer']}>
+            <StockDeclaration />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/buyer/lots/:id/release"
+        element={
+          <ProtectedRoute allowedRoles={['buyer']}>
+            <Release />
           </ProtectedRoute>
         }
       />
@@ -121,13 +158,56 @@ export function AppRoutes() {
   )
 }
 
+function AuthSessionToastBridge() {
+  const { t } = useTranslation()
+  const toast = useToast()
+
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      toast.warning(t('toasts.sessionExpired'), { dedupeKey: 'auth-expired' })
+    }
+    globalThis.addEventListener?.(AUTH_EXPIRED_EVENT, handleAuthExpired)
+    return () => {
+      globalThis.removeEventListener?.(AUTH_EXPIRED_EVENT, handleAuthExpired)
+    }
+  }, [t, toast])
+
+  return null
+}
+
+function LowBandwidthQuerySync() {
+  const queryClient = useQueryClient()
+  const { isLowBandwidth } = useLowBandwidth()
+
+  useEffect(() => {
+    const prevQueries = queryClient.getDefaultOptions().queries ?? {}
+    queryClient.setDefaultOptions({
+      queries: {
+        ...prevQueries,
+        refetchOnWindowFocus: !isLowBandwidth,
+        refetchOnReconnect: !isLowBandwidth,
+      },
+    })
+  }, [queryClient, isLowBandwidth])
+
+  return null
+}
+
 export function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <ErrorBoundary>
+      <LowBandwidthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AuthSessionToastBridge />
+            <LowBandwidthQuerySync />
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
+      </LowBandwidthProvider>
+    </ErrorBoundary>
   )
 }
 

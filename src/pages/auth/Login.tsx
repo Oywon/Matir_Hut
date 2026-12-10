@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ShieldCheck, Sprout } from 'lucide-react'
 import { ApiError } from '../../api/client'
+import { getApiErrorMessage } from '../../api/errorMessages'
 import type { UserRole } from '../../api/types'
 import { apiClient } from '../../api/useApi'
 import { DEV_MOCK_OTP } from '../../auth/mockAuth'
@@ -22,9 +23,15 @@ export function LoginPage() {
   const { login, requestOtp, verifyOtpAndSignIn, loginWithDevMock, devMockAvailable } = useAuth()
 
   const phoneId = useId()
+  const passwordPhoneId = useId()
   const phoneHintId = useId()
   const otpId = useId()
   const passwordId = useId()
+  const otpTabId = useId()
+  const passwordTabId = useId()
+  const otpPanelId = useId()
+  const passwordPanelId = useId()
+  const errorId = useId()
 
   const [authTab, setAuthTab] = useState<'otp' | 'password'>('otp')
   const [phoneInput, setPhoneInput] = useState('')
@@ -82,10 +89,10 @@ export function LoginPage() {
     if ((status !== null && status >= 500) || isNetwork) {
       return t('auth.genericApiError')
     }
-    if (err instanceof Error && err.message) {
-      return err.message
-    }
-    return context === 'otp' ? t('auth.invalidOtpApiError') : t('auth.genericApiError')
+    return getApiErrorMessage(err, {
+      t,
+      fallback: context === 'otp' ? t('auth.invalidOtpApiError') : t('auth.genericApiError'),
+    })
   }
 
   async function handleRequestOtp() {
@@ -163,10 +170,12 @@ export function LoginPage() {
 
     const normalizedPhone = normalizeBangladeshPhone(phoneInput)
     if (!normalizedPhone) {
+      setErrorField('phone')
       setError(t('auth.invalidPhoneError'))
       return
     }
     if (!passwordInput) {
+      setErrorField('password')
       setError(t('auth.genericApiError'))
       return
     }
@@ -177,6 +186,7 @@ export function LoginPage() {
       const profile = await apiClient.getMe().catch(() => authResult.user)
       navigate(resolvePostLoginDestination(profile.role), { replace: true })
     } catch (err) {
+      setErrorField('password')
       setError(mapApiErrorMessage(err, 'general'))
     } finally {
       setIsLoggingInPassword(false)
@@ -194,7 +204,7 @@ export function LoginPage() {
     <AppShell>
       <main className="auth-page-embedded">
         <div className="auth-card">
-          <span className="auth-icon">
+          <span className="auth-icon" aria-hidden="true">
             <Sprout size={22} />
           </span>
           <span className="eyebrow plain">{t('auth.loginEyebrow')}</span>
@@ -203,25 +213,31 @@ export function LoginPage() {
 
           <div className="auth-tabs" role="tablist" aria-label={t('auth.loginEyebrow')}>
             <button
+              id={otpTabId}
               type="button"
               role="tab"
               aria-selected={authTab === 'otp'}
-              className={`button button-small ${authTab === 'otp' ? 'button-primary' : 'button-outline'}`}
+              aria-controls={otpPanelId}
+              className={`button button-small touch-target ${authTab === 'otp' ? 'button-primary' : 'button-outline'}`}
               onClick={() => {
                 setAuthTab('otp')
                 setError('')
+                setErrorField(null)
               }}
             >
               {t('auth.otpTab')}
             </button>
             <button
+              id={passwordTabId}
               type="button"
               role="tab"
               aria-selected={authTab === 'password'}
-              className={`button button-small ${authTab === 'password' ? 'button-primary' : 'button-outline'}`}
+              aria-controls={passwordPanelId}
+              className={`button button-small touch-target ${authTab === 'password' ? 'button-primary' : 'button-outline'}`}
               onClick={() => {
                 setAuthTab('password')
                 setError('')
+                setErrorField(null)
               }}
             >
               {t('auth.passwordTab')}
@@ -229,134 +245,157 @@ export function LoginPage() {
           </div>
 
           {authTab === 'otp' ? (
-            <form className="form-stack" onSubmit={handleOtpSubmit} noValidate>
-              <label htmlFor={phoneId}>
-                {t('auth.phone')}
-                <input
-                  id={phoneId}
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder={t('auth.phonePlaceholder')}
-                  value={phoneInput}
-                  onChange={(e) => setPhoneInput(e.target.value)}
-                  aria-describedby={phoneHintId}
-                  aria-invalid={errorField === 'phone'}
-                  required
-                />
-              </label>
-              <small id={phoneHintId} className="field-hint">
-                {t('auth.phoneHint')}
-              </small>
+            <div role="tabpanel" id={otpPanelId} aria-labelledby={otpTabId}>
+              <form className="form-stack" onSubmit={handleOtpSubmit} noValidate>
+                <label htmlFor={phoneId}>
+                  {t('auth.phone')}
+                  <input
+                    id={phoneId}
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder={t('auth.phonePlaceholder')}
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    aria-describedby={
+                      error && errorField === 'phone' ? `${phoneHintId} ${errorId}` : phoneHintId
+                    }
+                    aria-invalid={errorField === 'phone'}
+                    aria-required="true"
+                    required
+                  />
+                </label>
+                <small id={phoneHintId} className="field-hint">
+                  {t('auth.phoneHint')}
+                </small>
 
-              <div className="otp-actions-row">
+                <div className="otp-actions-row">
+                  <button
+                    type="button"
+                    className="button button-outline button-small touch-target"
+                    disabled={isRequestingOtp || cooldown > 0}
+                    aria-busy={isRequestingOtp}
+                    onClick={() => void handleRequestOtp()}
+                  >
+                    {isRequestingOtp
+                      ? t('auth.sendingOtp')
+                      : cooldown > 0
+                        ? t('auth.resendCooldown', { seconds: cooldown })
+                        : otpRequested
+                          ? t('auth.resendOtp')
+                          : t('auth.sendOtp')}
+                  </button>
+                </div>
+
+                <label htmlFor={otpId}>
+                  {t('auth.otp')}
+                  <input
+                    id={otpId}
+                    name="otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder={t('auth.otpPlaceholder')}
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value)}
+                    aria-describedby={error && errorField === 'otp' ? errorId : undefined}
+                    aria-invalid={errorField === 'otp'}
+                    aria-required="true"
+                    required
+                  />
+                </label>
+
+                {devMockAvailable && (
+                  <p className="field-hint" data-testid="dev-mock-otp-hint">
+                    {t('auth.devMockOtpHint')} ({DEV_MOCK_OTP})
+                  </p>
+                )}
+
+                {statusMessage && (
+                  <div className="notice-banner" role="status">
+                    {statusMessage}
+                  </div>
+                )}
+
+                {error && (
+                  <div id={errorId} className="form-error" role="alert">
+                    {error}
+                  </div>
+                )}
+
                 <button
-                  type="button"
-                  className="button button-outline button-small"
-                  disabled={isRequestingOtp || cooldown > 0}
-                  onClick={() => void handleRequestOtp()}
+                  className="button button-primary button-full touch-target"
+                  type="submit"
+                  disabled={isVerifyingOtp}
+                  aria-busy={isVerifyingOtp}
                 >
-                  {isRequestingOtp
-                    ? t('auth.sendingOtp')
-                    : cooldown > 0
-                      ? t('auth.resendCooldown', { seconds: cooldown })
-                      : otpRequested
-                        ? t('auth.resendOtp')
-                        : t('auth.sendOtp')}
+                  {isVerifyingOtp ? t('auth.verifyingOtp') : t('auth.verifyOtpSubmit')}{' '}
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
-              </div>
-
-              <label htmlFor={otpId}>
-                {t('auth.otp')}
-                <input
-                  id={otpId}
-                  name="otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder={t('auth.otpPlaceholder')}
-                  value={otpInput}
-                  onChange={(e) => setOtpInput(e.target.value)}
-                  aria-invalid={errorField === 'otp'}
-                  required
-                />
-              </label>
-
-              {devMockAvailable && (
-                <p className="field-hint" data-testid="dev-mock-otp-hint">
-                  {t('auth.devMockOtpHint')} ({DEV_MOCK_OTP})
-                </p>
-              )}
-
-              {statusMessage && (
-                <div className="notice-banner" role="status">
-                  {statusMessage}
-                </div>
-              )}
-
-              {error && (
-                <div className="form-error" role="alert">
-                  {error}
-                </div>
-              )}
-
-              <button className="button button-primary button-full" type="submit" disabled={isVerifyingOtp}>
-                {isVerifyingOtp ? t('auth.verifyingOtp') : t('auth.verifyOtpSubmit')} <ArrowRight size={16} />
-              </button>
-            </form>
+              </form>
+            </div>
           ) : (
-            <form className="form-stack" onSubmit={handlePasswordSubmit} noValidate>
-              <label htmlFor={phoneId}>
-                {t('auth.phone')}
-                <input
-                  id={phoneId}
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder={t('auth.phonePlaceholder')}
-                  value={phoneInput}
-                  onChange={(e) => setPhoneInput(e.target.value)}
-                  required
-                />
-              </label>
-              <label htmlFor={passwordId}>
-                {t('auth.password')}
-                <input
-                  id={passwordId}
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder={t('auth.passwordPlaceholder')}
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  required
-                />
-              </label>
+            <div role="tabpanel" id={passwordPanelId} aria-labelledby={passwordTabId}>
+              <form className="form-stack" onSubmit={handlePasswordSubmit} noValidate>
+                <label htmlFor={passwordPhoneId}>
+                  {t('auth.phone')}
+                  <input
+                    id={passwordPhoneId}
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder={t('auth.phonePlaceholder')}
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    aria-describedby={error && errorField === 'phone' ? errorId : undefined}
+                    aria-invalid={errorField === 'phone'}
+                    aria-required="true"
+                    required
+                  />
+                </label>
+                <label htmlFor={passwordId}>
+                  {t('auth.password')}
+                  <input
+                    id={passwordId}
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder={t('auth.passwordPlaceholder')}
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    aria-describedby={error && errorField === 'password' ? errorId : undefined}
+                    aria-invalid={errorField === 'password'}
+                    aria-required="true"
+                    required
+                  />
+                </label>
 
-              {statusMessage && (
-                <div className="notice-banner" role="status">
-                  {statusMessage}
-                </div>
-              )}
+                {statusMessage && (
+                  <div className="notice-banner" role="status">
+                    {statusMessage}
+                  </div>
+                )}
 
-              {error && (
-                <div className="form-error" role="alert">
-                  {error}
-                </div>
-              )}
+                {error && (
+                  <div id={errorId} className="form-error" role="alert">
+                    {error}
+                  </div>
+                )}
 
-              <button
-                className="button button-primary button-full"
-                type="submit"
-                disabled={isLoggingInPassword}
-              >
-                {isLoggingInPassword ? t('common.submitting') : t('auth.loginSubmit')}{' '}
-                <ArrowRight size={16} />
-              </button>
-            </form>
+                <button
+                  className="button button-primary button-full touch-target"
+                  type="submit"
+                  disabled={isLoggingInPassword}
+                  aria-busy={isLoggingInPassword}
+                >
+                  {isLoggingInPassword ? t('common.submitting') : t('auth.loginSubmit')}{' '}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </form>
+            </div>
           )}
 
           <div className="auth-switch">
@@ -384,7 +423,7 @@ export function LoginPage() {
           )}
 
           <div className="auth-disclaimer">
-            <ShieldCheck size={15} /> {t('auth.disclaimer')}
+            <ShieldCheck size={15} aria-hidden="true" /> {t('auth.disclaimer')}
           </div>
         </div>
       </main>

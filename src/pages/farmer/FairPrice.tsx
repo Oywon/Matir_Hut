@@ -6,7 +6,7 @@ import { ApiError } from '../../api/client'
 import type { FairPriceBreakdownItem, PriceRange } from '../../api/types'
 import { useFairPriceQuery } from '../../api/useApi'
 import { useAuth } from '../../app/useAuth'
-import { formatNumericDisplay, formatTimestamp, getTodayLocalDate } from '../../i18n/format'
+import { formatCurrency, formatNumericDisplay, formatTimestamp, getTodayLocalDate } from '../../i18n/format'
 import { AppShell } from '../../layout/AppShell'
 
 interface FairPriceProps {
@@ -184,7 +184,7 @@ export function FairPrice({ crop: cropProp }: FairPriceProps) {
                   {priceData.midpoint !== undefined &&
                   priceData.midpoint !== null &&
                   String(priceData.midpoint).trim() !== ''
-                    ? `৳ ${formatNumericDisplay(priceData.midpoint, language)} / ${t('pages.farmerPrice.perKg')}`
+                    ? `${formatCurrency(priceData.midpoint, language) ?? `৳ ${formatNumericDisplay(priceData.midpoint, language)}`} / ${t('pages.farmerPrice.perKg')}`
                     : t('pages.farmerPrice.unavailable')}
                 </strong>
               </div>
@@ -225,9 +225,10 @@ export function FairPrice({ crop: cropProp }: FairPriceProps) {
                   <h2 id="breakdown-heading">{t('pages.farmerPrice.breakdownTitle')}</h2>
                   {priceData.production_cost_per_kg ? (
                     <p>
-                      {t('pages.farmerPrice.inputValueLabel')}: ৳{' '}
-                      {formatNumericDisplay(priceData.production_cost_per_kg, language)} /{' '}
-                      {t('pages.farmerPrice.perKg')}
+                      {t('pages.farmerPrice.inputValueLabel')}:{' '}
+                      {formatCurrency(priceData.production_cost_per_kg, language) ??
+                        `৳ ${formatNumericDisplay(priceData.production_cost_per_kg, language)}`}{' '}
+                      / {t('pages.farmerPrice.perKg')}
                     </p>
                   ) : null}
                 </div>
@@ -245,7 +246,8 @@ export function FairPrice({ crop: cropProp }: FairPriceProps) {
                         </small>
                       </div>
                       <span className="fair-breakdown-value">
-                        ৳ {formatNumericDisplay(item.value, language)}
+                        {formatCurrency(item.value, language) ??
+                          `৳ ${formatNumericDisplay(item.value, language)}`}
                       </span>
                     </li>
                   ))}

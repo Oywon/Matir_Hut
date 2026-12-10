@@ -142,6 +142,18 @@ export const MOCK_LOTS: Lot[] = [
     expected_release_date: '2026-12-20T00:00:00Z',
     created_at: '2026-11-28T11:20:00Z',
   },
+  {
+    id: 'lot-002',
+    transaction_id: 'txn-001',
+    buyer_id: 'usr-buyer-01',
+    crop: 'onion',
+    original_quantity_kg: '250.000',
+    remaining_quantity_kg: '250.000',
+    purpose: null,
+    storage_location: null,
+    expected_release_date: null,
+    created_at: '2026-12-01T09:15:00Z',
+  },
 ]
 
 export const MOCK_LOT_EVENTS: LotEvent[] = [

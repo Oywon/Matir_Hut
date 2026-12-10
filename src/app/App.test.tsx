@@ -53,6 +53,7 @@ describe('SwachchhoHat App foundation', () => {
       expect(document.documentElement.lang).toBe('en')
       expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en')
       expect(nav).toHaveTextContent('Market prices')
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fair prices for farmers')
     })
   })
 
@@ -62,9 +63,12 @@ describe('SwachchhoHat App foundation', () => {
     expect(await screen.findByText('শীঘ্রই আসছে')).toBeInTheDocument()
   })
 
-  it('redirects unauthenticated users from protected role routes to /login', async () => {
-    renderApp('/farmer/sale')
-
+  it('redirects unauthenticated users from protected role routes to /login and unknown paths to /', async () => {
+    const unauthView = renderApp('/farmer/sale')
     expect(await screen.findByRole('heading', { name: 'আবার স্বাগতম' })).toBeInTheDocument()
+    unauthView.unmount()
+
+    renderApp('/nonexistent-route-xyz')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('কৃষকের ন্যায্য দাম')
   })
 })

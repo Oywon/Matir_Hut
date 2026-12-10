@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { AlertCircle, Check, ClipboardList, Plus, RefreshCw, X } from 'lucide-react'
 import { useBuyersQuery, useTransactionsQuery } from '../../api/useApi'
 import { useAuth } from '../../app/useAuth'
-import { formatDate, formatNumericDisplay } from '../../i18n/format'
+import { formatCurrency, formatDate, formatNumericDisplay } from '../../i18n/format'
 import { AppShell } from '../../layout/AppShell'
 import { LotStatusBadge } from './LotStatusBadge'
 import { formatShortLotId, resolveBuyerDisplayName } from './lotStatus'
@@ -140,7 +140,7 @@ export function Lots() {
                         <td>
                           {formatNumericDisplay(item.quantity_kg, language)} {t('pages.farmerPrice.perKg')}
                         </td>
-                        <td>৳ {formatNumericDisplay(item.price_per_kg, language)}</td>
+                        <td>{formatCurrency(item.price_per_kg, language) ?? `৳ ${formatNumericDisplay(item.price_per_kg, language)}`}</td>
                         <td>{formattedDate ?? t('pages.farmerLots.unavailable')}</td>
                         <td>{buyerName ?? t('pages.farmerLots.unavailable')}</td>
                         <td>
@@ -190,7 +190,7 @@ export function Lots() {
                         </div>
                         <div>
                           <dt>{t('pages.farmerLots.colPrice')}</dt>
-                          <dd>৳ {formatNumericDisplay(item.price_per_kg, language)}</dd>
+                          <dd>{formatCurrency(item.price_per_kg, language) ?? `৳ ${formatNumericDisplay(item.price_per_kg, language)}`}</dd>
                         </div>
                         <div>
                           <dt>{t('pages.farmerLots.colDate')}</dt>
