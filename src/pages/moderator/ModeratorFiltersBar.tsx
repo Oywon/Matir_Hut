@@ -1,6 +1,7 @@
 import type { AlertLevel } from '../../components'
 import { Button, Card, CardHeader, SelectField } from '../../components'
 import { MODERATOR_REGIONS } from './mockModeratorData'
+import { UPAZILA_LABELS_BN } from './moderatorApi'
 import type { AppealFilter, QueueAgeBand, QueueFilters } from './types'
 
 type ModeratorFiltersBarProps = {
@@ -57,7 +58,7 @@ export function ModeratorFiltersBar({
           <option value="all">সব এলাকা</option>
           {MODERATOR_REGIONS.map((region) => (
             <option key={region} value={region}>
-              {region}
+              {UPAZILA_LABELS_BN[region] ?? region}
             </option>
           ))}
         </SelectField>

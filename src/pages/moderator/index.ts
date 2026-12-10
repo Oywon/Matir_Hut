@@ -1,4 +1,5 @@
 export { ModeratorQueuePage } from './ModeratorQueuePage'
+export { ModeratorWorkspacePage } from './ModeratorWorkspacePage'
 export { ModeratorFiltersBar } from './ModeratorFiltersBar'
 export { ModeratorQueueList } from './ModeratorQueueList'
 export { ModeratorCaseDetail } from './ModeratorCaseDetail'
@@ -18,6 +19,8 @@ export {
   ACTION_TO_BACKEND_DECISION,
   CASE_STATUS_LABEL_BN,
   DECISION_LABEL_BN,
+  SOURCE_LABEL_BN,
+  UPAZILA_LABELS_BN,
   deriveAlertLevel,
   fetchModeratorQueue,
   filterModeratorQueue,
