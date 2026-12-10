@@ -9,8 +9,14 @@ import {
   EmptyState,
   SimulatedBadge,
   TextareaField,
+  formatNumberBn,
 } from '../../components'
-import { CASE_STATUS_LABEL_BN, DECISION_LABEL_BN, formatAgeLabelBn } from './moderatorApi'
+import {
+  CASE_STATUS_LABEL_BN,
+  DECISION_LABEL_BN,
+  SOURCE_LABEL_BN,
+  formatAgeLabelBn,
+} from './moderatorApi'
 import type { ModeratorActionKey, ModeratorQueueItem } from './types'
 
 type ModeratorCaseDetailProps = {
@@ -75,7 +81,7 @@ export function ModeratorCaseDetail({
     <Card>
       <CardHeader
         title={item.title}
-        subtitle={`${item.region} · ${formatAgeLabelBn(item.createdAt)} · উৎস: ${item.source}`}
+        subtitle={`${item.region} · ${formatAgeLabelBn(item.createdAt)} · উৎস: ${SOURCE_LABEL_BN[item.source]}`}
         action={<AlertBadge level={item.alertLevel} />}
       />
 
@@ -114,7 +120,7 @@ export function ModeratorCaseDetail({
       </div>
 
       <div className="sh-mod-section">
-        <strong>জমাকৃত প্রমাণ ({item.evidence.length}টি)</strong>
+        <strong>জমাকৃত প্রমাণ ({formatNumberBn(item.evidence.length)}টি)</strong>
         {!item.evidence.length ? (
           <p className="sh-kpi-note" style={{ margin: 0 }}>
             এখনো কোনো প্রমাণ বা রেফারেন্স যোগ করা হয়নি।
