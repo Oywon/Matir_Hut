@@ -155,6 +155,10 @@ Open the local URL displayed in your terminal (typically `http://localhost:5173`
 
 The Vite development server is configured to proxy `/api` requests to the backend running at `http://localhost:8000`.
 
+#### Interactive Bangladesh demo
+
+Open `/demo` (or choose **ইন্টারেক্টিভ ডেমো** from the home page) to explore the farmer, buyer, moderator, authority, and admin views without a backend account. The market page also includes selectable Bangladesh pilot areas and crops. Demo actions such as sale submission, buyer confirmation, stock declaration/release, and notifications update browser-local sample data; use **ডেমো sample data reset** to restore the examples. Names, prices, transactions, and market indicators in this mode are synthetic examples, not current or official Bangladesh market data. They are not sent to the backend.
+
 ## Vercel multi-service deployment
 
 The root `vercel.json` defines two services: `app` (Vite at `/`) and `backend` (FastAPI routed publicly under `/api/*`). The API already mounts its routes at `/api/v1`, and the frontend uses the same-origin `/api/v1` path. Browser requests enter through Vercel's public rewrite; neither service makes a server-side call to the other, so no service binding is needed.
