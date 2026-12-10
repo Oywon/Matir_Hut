@@ -76,6 +76,7 @@ export function PublicDashboardPage() {
               key={tab.key}
               size="sm"
               variant={activeTab === tab.key ? 'primary' : 'outline'}
+              aria-pressed={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
             >
               {tab.label}
