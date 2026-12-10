@@ -4,7 +4,7 @@ Updated: 2026-12-10
 
 ## Oywon masterplan follow-up
 
-Implemented locally on `be/audit-internal-jobs`, based on `origin/main`: internal-key protected expiry job endpoint; database-enforced append-only audit events plus admin/CLI chain verification; versioned admin configuration and price inputs; CSV lot-import preview/confirmation; transaction idempotency; and the masterplan `/lots` route aliases. Added migrations, regression tests, environment configuration, and integration documentation. Changes are not pushed.
+Implemented and pushed to `main` in commit `2972991`: internal-key protected expiry job endpoint; database-enforced append-only audit events plus admin/CLI chain verification; versioned admin configuration and price inputs; CSV lot-import preview/confirmation; transaction idempotency; and the masterplan `/lots` route aliases. Added migrations, regression tests, environment configuration, and integration documentation.
 
 Local verification is recorded in `BACKEND_PROGRESS.md`. Production deployment and live provider verification remain unperformed because production credentials/services are not configured; Docker is unavailable in this local environment.
 

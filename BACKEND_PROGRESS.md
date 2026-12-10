@@ -2,7 +2,7 @@
 
 ## Oywon masterplan follow-up — 2026-12-10
 
-Working branch: `be/audit-internal-jobs` (based on `origin/main`; local changes are not pushed).
+Delivered to `main` in commit `2972991` (`feat(backend): complete Oywon masterplan scope`).
 
 - Added a production-required internal API key and authenticated `POST /internal/jobs/unconfirmed-lots` so the 48-hour expiry workflow can be invoked by a trusted scheduler.
 - Enforced append-only audit events at the database layer for SQLite and PostgreSQL. Added an admin integrity endpoint and `python -m app.verify_audit` CLI that reports broken chains and exits unsuccessfully on corruption.
