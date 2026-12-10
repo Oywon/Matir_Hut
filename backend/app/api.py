@@ -1,14 +1,17 @@
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
+import csv
 import hashlib
 import hmac
+import io
 import json
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -19,6 +22,7 @@ from app.models import (
     CaseAppeal,
     CaseEvidence,
     CaseEvidenceFile,
+    BulkImportPreview,
     InventoryLot,
     KnowledgeDocument,
     LoginAttempt,
@@ -28,6 +32,7 @@ from app.models import (
     PasswordResetChallenge,
     PhoneVerificationChallenge,
     RefreshSession,
+    RuntimeConfigRevision,
     ProductionCost,
     SaleTransaction,
     StockMovement,
@@ -35,13 +40,16 @@ from app.models import (
     new_id,
 )
 from app.schemas import (
+    AdminConfigUpdate,
     AppealCreate,
     AppealDecision,
     AuthResponse,
+    BulkConfirmRequest,
     BuyerOption,
     CaseCreate,
     CaseDecision,
     ConfirmationRequest,
+    DisputeRequest,
     DeclarationCreate,
     EvidenceCreate,
     KnowledgeDocumentCreate,
@@ -64,7 +72,7 @@ from app.schemas import (
     UserResponse,
 )
 from app.security import create_access_token, current_user, hash_password, require_roles, verify_password
-from app.services.audit import record_event, verify_entity_chain
+from app.services.audit import record_event, verify_audit_log, verify_entity_chain
 from app.services.evidence_storage import (
     EvidenceStorageUnavailable,
     create_evidence_download_url,
@@ -88,6 +96,20 @@ PRICE_OUTLIER_HIGH_RATIO = Decimal("2")
 FARMER_VELOCITY_LIMIT = 5
 REPEATED_TERMS_LIMIT = 3
 PUBLIC_FARMER_QUANTITY_CAP_KG = Decimal("1000")
+
+
+def _latest_config_value(db: Session, key: str, default):
+    revision = db.scalar(
+        select(RuntimeConfigRevision)
+        .where(RuntimeConfigRevision.config_key == key)
+        .order_by(RuntimeConfigRevision.version.desc())
+        .limit(1)
+    )
+    return json.loads(revision.value_json) if revision else default
+
+
+def _idempotency_hash(value: str) -> str:
+    return hmac.new(settings.secret_key.encode(), value.encode(), hashlib.sha256).hexdigest()
 MAX_CASE_EVIDENCE_BYTES = 4 * 1024 * 1024
 REFRESH_TOKEN_TTL_DAYS = 30
 REFRESH_FAMILY_TTL_DAYS = 90
@@ -607,6 +629,115 @@ def fair_range(
     )
 
 
+@router.get("/admin/config")
+def get_admin_config(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("admin")),
+):
+    rows = db.scalars(
+        select(RuntimeConfigRevision).order_by(
+            RuntimeConfigRevision.config_key, RuntimeConfigRevision.version.desc()
+        )
+    ).all()
+    latest: dict[str, RuntimeConfigRevision] = {}
+    for row in rows:
+        latest.setdefault(row.config_key, row)
+    cost_inputs = db.scalars(
+        select(ProductionCost).order_by(
+            ProductionCost.crop, ProductionCost.district, ProductionCost.upazila
+        )
+    ).all()
+    return {
+        "thresholds": [
+            {
+                "key": row.config_key,
+                "value": json.loads(row.value_json),
+                "version": row.version,
+                "source_label": row.source_label,
+                "placeholder": row.placeholder,
+                "updated_at": row.created_at,
+            }
+            for row in latest.values()
+        ],
+        "cost_inputs": cost_inputs,
+    }
+
+
+@router.put("/admin/config")
+def update_admin_config(
+    payload: AdminConfigUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin")),
+):
+    bounds = {
+        "price_outlier_low_ratio": (Decimal("0.1"), Decimal("1"), False),
+        "price_outlier_high_ratio": (Decimal("1"), Decimal("10"), False),
+        "farmer_velocity_limit": (Decimal("1"), Decimal("500"), True),
+        "repeated_terms_limit": (Decimal("1"), Decimal("100"), True),
+        "normal_storage_days": (Decimal("1"), Decimal("365"), True),
+    }
+    minimum, maximum, integer_only = bounds[payload.key]
+    try:
+        value = Decimal(str(payload.value))
+    except Exception:
+        raise HTTPException(status_code=422, detail="Configuration value must be numeric") from None
+    if not value.is_finite() or not minimum <= value <= maximum:
+        raise HTTPException(status_code=422, detail="Configuration value is outside the allowed range")
+    if integer_only and value != value.to_integral_value():
+        raise HTTPException(status_code=422, detail="This configuration value must be a whole number")
+    if payload.key == "normal_storage_days" and not payload.placeholder:
+        raise HTTPException(status_code=422, detail="Normal storage days must remain a placeholder until a DAE/BARI source is confirmed")
+    if payload.key != "normal_storage_days" and payload.placeholder:
+        raise HTTPException(status_code=422, detail="Only normal_storage_days may be marked as a placeholder")
+
+    previous = db.scalar(
+        select(RuntimeConfigRevision)
+        .where(RuntimeConfigRevision.config_key == payload.key)
+        .order_by(RuntimeConfigRevision.version.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    revision = RuntimeConfigRevision(
+        id=new_id(),
+        config_key=payload.key,
+        version=(previous.version + 1) if previous else 1,
+        value_json=json.dumps(int(value) if integer_only else str(value)),
+        source_label=payload.source_label,
+        placeholder=payload.placeholder,
+        updated_by=user.id,
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(revision)
+    db.flush()
+    record_event(
+        db,
+        entity_type="runtime_config_revision",
+        entity_id=revision.id,
+        actor_id=user.id,
+        event_type="admin_config_updated",
+        payload={
+            "key": revision.config_key,
+            "value": json.loads(revision.value_json),
+            "version": revision.version,
+            "source_label": revision.source_label,
+            "placeholder": revision.placeholder,
+        },
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Configuration changed concurrently; reload and retry") from None
+    return {
+        "key": revision.config_key,
+        "value": json.loads(revision.value_json),
+        "version": revision.version,
+        "source_label": revision.source_label,
+        "placeholder": revision.placeholder,
+        "updated_at": revision.created_at,
+    }
+
+
 @router.put("/admin/prices/cost-input", response_model=PriceInputResponse)
 def upsert_price_input(
     payload: PriceInputUpsert,
@@ -622,7 +753,10 @@ def upsert_price_input(
     created = config is None
     if config is None:
         config = ProductionCost(crop=key[0], district=key[1], upazila=key[2])
+        config.version = 1
         db.add(config)
+    else:
+        config.version += 1
     config.cost_per_kg = payload.cost_per_kg
     config.margin_rate = payload.margin_rate
     config.range_rate = payload.range_rate
@@ -649,6 +783,7 @@ def upsert_price_input(
             "range_rate": str(config.range_rate),
             "source_label": config.source_label,
             "simulated": config.simulated,
+            "version": config.version,
         },
     )
     db.commit()
@@ -700,12 +835,33 @@ def create_market_observation(
 @router.post("/transactions", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)
 def create_transaction(
     payload: SaleCreate,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=128),
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("farmer")),
 ):
     buyer = db.get(User, payload.buyer_id)
     if buyer is None or buyer.role != "buyer":
         raise HTTPException(status_code=404, detail="Buyer account not found")
+    key_hash = _idempotency_hash(idempotency_key) if idempotency_key else None
+    if key_hash:
+        previous = db.scalar(select(SaleTransaction).where(
+            SaleTransaction.farmer_id == user.id,
+            SaleTransaction.idempotency_key_hash == key_hash,
+        ))
+        if previous is not None:
+            same_request = (
+                previous.buyer_id == buyer.id
+                and previous.crop == payload.crop.strip()
+                and previous.quantity_kg == payload.quantity_kg
+                and previous.price_per_kg == payload.price_per_kg
+                and previous.district == payload.district.strip()
+                and previous.upazila == payload.upazila.strip()
+                and previous.sale_date.date() == payload.sale_date
+                and previous.notes == payload.notes
+            )
+            if same_request:
+                return previous
+            raise HTTPException(status_code=409, detail="Idempotency key was already used for a different sale")
     transaction = SaleTransaction(
         farmer_id=user.id,
         buyer_id=buyer.id,
@@ -717,7 +873,9 @@ def create_transaction(
         sale_date=datetime.combine(payload.sale_date, time.min, tzinfo=timezone.utc),
         notes=payload.notes,
         status="pending",
+        source="app",
     )
+    transaction.idempotency_key_hash = key_hash
     db.add(transaction)
     db.flush()
     record_event(
@@ -731,11 +889,195 @@ def create_transaction(
             "crop": transaction.crop,
             "quantity_kg": str(transaction.quantity_kg),
             "price_per_kg": str(transaction.price_per_kg),
+            "source": transaction.source,
         },
     )
     _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.")
     db.commit()
     return transaction
+
+
+@router.post("/lots/bulk/preview", status_code=status.HTTP_201_CREATED)
+async def preview_bulk_lots(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("farmer")),
+):
+    """Validate a CSV without creating transactions; good rows remain pending on confirmation."""
+    raw = await file.read(2_000_001)
+    if len(raw) > 2_000_000:
+        raise HTTPException(status_code=413, detail="CSV exceeds the 2 MB upload limit")
+    try:
+        text = raw.decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+    except (UnicodeDecodeError, csv.Error):
+        raise HTTPException(status_code=422, detail="CSV must be valid UTF-8") from None
+    if not reader.fieldnames:
+        raise HTTPException(status_code=422, detail="CSV header row is required")
+    headers = {name.strip().lower(): name for name in reader.fieldnames if name}
+    required = {"buyer_phone", "crop", "quantity_kg", "price_per_kg", "district", "upazila", "sale_date"}
+    missing = sorted(required - headers.keys())
+    if missing:
+        raise HTTPException(status_code=422, detail=f"CSV is missing required columns: {', '.join(missing)}")
+
+    rows: list[dict] = []
+    seen: set[tuple] = set()
+    for row_number, raw_row in enumerate(reader, start=2):
+        if not any((value or "").strip() for value in raw_row.values() if isinstance(value, str)):
+            continue
+        if len(rows) >= 500:
+            raise HTTPException(status_code=413, detail="CSV may contain at most 500 non-empty rows")
+        values = {key: (raw_row.get(original) or "").strip() for key, original in headers.items()}
+        errors: list[str] = []
+        buyer_phone = values.get("buyer_phone", "")
+        buyer = db.scalar(select(User).where(User.phone == buyer_phone, User.role == "buyer")) if buyer_phone else None
+        if buyer is None:
+            errors.append("buyer_phone: buyer account not found")
+            parsed = None
+        else:
+            try:
+                parsed = SaleCreate.model_validate({
+                    "buyer_id": buyer.id,
+                    "crop": values.get("crop", ""),
+                    "quantity_kg": values.get("quantity_kg", ""),
+                    "price_per_kg": values.get("price_per_kg", ""),
+                    "district": values.get("district", ""),
+                    "upazila": values.get("upazila", ""),
+                    "sale_date": values.get("sale_date", ""),
+                    "notes": values.get("notes") or None,
+                })
+            except ValidationError as exc:
+                parsed = None
+                errors.extend(
+                    f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+                    for error in exc.errors()
+                )
+        validated = None
+        if parsed is not None:
+            key = (
+                buyer.id, parsed.crop.casefold(), parsed.quantity_kg, parsed.price_per_kg,
+                parsed.district.casefold(), parsed.upazila.casefold(), parsed.sale_date,
+            )
+            if key in seen:
+                errors.append("duplicate: matching row already appears in this CSV")
+            else:
+                seen.add(key)
+                validated = {
+                    "buyer_id": buyer.id,
+                    "crop": parsed.crop.strip(),
+                    "quantity_kg": str(parsed.quantity_kg),
+                    "price_per_kg": str(parsed.price_per_kg),
+                    "district": parsed.district.strip(),
+                    "upazila": parsed.upazila.strip(),
+                    "sale_date": parsed.sale_date.isoformat(),
+                    "notes": parsed.notes,
+                    "buyer_name": buyer.name,
+                }
+        rows.append({"row_number": row_number, "valid": not errors, "errors": errors, "values": validated})
+
+    if not rows:
+        raise HTTPException(status_code=422, detail="CSV contains no non-empty data rows")
+    batch = BulkImportPreview(
+        id=new_id(),
+        farmer_id=user.id,
+        rows_json=json.dumps(rows, sort_keys=True, separators=(",", ":")),
+        row_count=len(rows),
+        valid_count=sum(1 for row in rows if row["valid"]),
+        status="pending",
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=30),
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(batch)
+    db.commit()
+    return {
+        "batch_id": batch.id,
+        "expires_at": batch.expires_at,
+        "row_count": batch.row_count,
+        "valid_count": batch.valid_count,
+        "invalid_count": batch.row_count - batch.valid_count,
+        "rows": rows,
+    }
+
+
+@router.post("/lots/bulk/confirm")
+def confirm_bulk_lots(
+    payload: BulkConfirmRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("farmer")),
+):
+    batch = db.scalar(
+        select(BulkImportPreview).where(BulkImportPreview.id == payload.batch_id).with_for_update()
+    )
+    if batch is None or batch.farmer_id != user.id:
+        raise HTTPException(status_code=404, detail="Bulk preview not found")
+    if batch.status != "pending":
+        raise HTTPException(status_code=409, detail="Bulk preview has already been used")
+    now = datetime.now(timezone.utc)
+    expires_at = batch.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
+        batch.status = "expired"
+        db.commit()
+        raise HTTPException(status_code=410, detail="Bulk preview expired; upload the CSV again")
+    rows = json.loads(batch.rows_json)
+    valid_rows = [row for row in rows if row["valid"] and row["values"]]
+    if not valid_rows:
+        raise HTTPException(status_code=409, detail="Bulk preview contains no valid rows")
+
+    created_ids: list[str] = []
+    for row in valid_rows:
+        values = row["values"]
+        sale = SaleCreate.model_validate({
+            **values,
+            "sale_date": values["sale_date"],
+        })
+        buyer = db.get(User, values["buyer_id"])
+        if buyer is None or buyer.role != "buyer":
+            raise HTTPException(status_code=409, detail="A validated sale changed before confirmation; preview the CSV again")
+        transaction = SaleTransaction(
+            farmer_id=user.id,
+            buyer_id=buyer.id,
+            crop=sale.crop,
+            quantity_kg=sale.quantity_kg,
+            price_per_kg=sale.price_per_kg,
+            district=sale.district,
+            upazila=sale.upazila,
+            sale_date=datetime.combine(sale.sale_date, time.min, tzinfo=timezone.utc),
+            notes=sale.notes,
+            status="pending",
+            source="bulk",
+            idempotency_key_hash=_idempotency_hash(f"{batch.id}:{row['row_number']}"),
+        )
+        db.add(transaction)
+        db.flush()
+        record_event(
+            db,
+            entity_type="transaction",
+            entity_id=transaction.id,
+            actor_id=user.id,
+            event_type="submitted",
+            payload={
+                "buyer_id": buyer.id,
+                "crop": transaction.crop,
+                "quantity_kg": str(transaction.quantity_kg),
+                "price_per_kg": str(transaction.price_per_kg),
+                "source": "bulk",
+                "batch_id": batch.id,
+                "row_number": row["row_number"],
+            },
+        )
+        _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.")
+        created_ids.append(transaction.id)
+    batch.status = "confirmed"
+    db.commit()
+    return {
+        "batch_id": batch.id,
+        "created_count": len(created_ids),
+        "invalid_count": batch.row_count - batch.valid_count,
+        "transaction_ids": created_ids,
+        "status": "pending_buyer_confirmation",
+    }
 
 
 @router.get("/transactions", response_model=list[SaleResponse])
@@ -787,6 +1129,28 @@ def expire_overdue_transactions(
     return {"expired_count": expired_count}
 
 
+@router.post("/internal/jobs/unconfirmed-lots")
+def expire_unconfirmed_lots(request: Request, db: Session = Depends(get_db)):
+    """Internal scheduler hook for the 48-hour buyer-response job."""
+    configured_key = settings.internal_api_key
+    supplied_key = request.headers.get("X-Internal-API-Key", "")
+    if not configured_key:
+        raise HTTPException(status_code=503, detail="Internal job key is not configured")
+    if not hmac.compare_digest(supplied_key, configured_key):
+        raise HTTPException(status_code=401, detail="Valid internal API key is required")
+    expired_count = expire_pending_transactions(db)
+    db.commit()
+    return {"expired_count": expired_count}
+
+
+@router.get("/admin/audit/verify")
+def verify_audit_log_endpoint(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("admin")),
+):
+    return verify_audit_log(db)
+
+
 @router.post("/transactions/{transaction_id}/confirm", response_model=SaleResponse)
 def confirm_transaction(
     transaction_id: str,
@@ -834,6 +1198,151 @@ def confirm_transaction(
         )
     db.commit()
     return transaction
+
+
+@router.post("/lots", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)
+def create_lot_alias(
+    payload: SaleCreate,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=128),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("farmer")),
+):
+    """Compatibility endpoint matching the shared lot API contract."""
+    return create_transaction(payload, idempotency_key, db, user)
+
+
+@router.get("/lots", response_model=list[SaleResponse])
+def list_lots_alias(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return list_transactions(db, user)
+
+
+@router.get("/lots/{transaction_id}")
+def get_lot_alias(
+    transaction_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    transaction = db.get(SaleTransaction, transaction_id)
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Lot not found")
+    if user.role not in {"moderator", "admin"} and user.id not in {
+        transaction.farmer_id, transaction.buyer_id,
+    }:
+        raise HTTPException(status_code=403, detail="This lot belongs to another account")
+    lot = db.scalar(select(InventoryLot).where(InventoryLot.transaction_id == transaction.id))
+    from app.models import AuditEvent
+
+    events = db.scalars(select(AuditEvent).where(
+        AuditEvent.entity_type == "transaction", AuditEvent.entity_id == transaction.id,
+    ).order_by(AuditEvent.occurred_at, AuditEvent.id)).all()
+    return {
+        "transaction": SaleResponse.model_validate(transaction),
+        "inventory_lot": lot,
+        "timeline": events,
+        "chain_valid": verify_entity_chain(db, "transaction", transaction.id),
+    }
+
+
+@router.get("/lots/{transaction_id}/history")
+def lot_transaction_history_alias(
+    transaction_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    return transaction_history(transaction_id, db, user)
+
+
+@router.post("/lots/{transaction_id}/confirm", response_model=SaleResponse)
+def confirm_lot_alias(
+    transaction_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("buyer")),
+):
+    return confirm_transaction(transaction_id, ConfirmationRequest(confirm=True), db, user)
+
+
+@router.post("/lots/{transaction_id}/reject", response_model=SaleResponse)
+def reject_lot_alias(
+    transaction_id: str,
+    payload: DisputeRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("buyer")),
+):
+    transaction = db.scalar(
+        select(SaleTransaction).where(SaleTransaction.id == transaction_id).with_for_update()
+    )
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Lot not found")
+    if transaction.buyer_id != user.id:
+        raise HTTPException(status_code=403, detail="This lot belongs to another buyer")
+    if transaction.status != "pending":
+        raise HTTPException(status_code=409, detail=f"Lot is already {transaction.status}")
+    transaction.status = "rejected"
+    record_event(
+        db, entity_type="transaction", entity_id=transaction.id, actor_id=user.id,
+        event_type="buyer_rejected", payload={"reason": payload.reason, "status": "rejected"},
+    )
+    _notify(db, transaction.farmer_id, "Sale rejected", f"Buyer {user.name} rejected sale {transaction.id}.")
+    db.commit()
+    return transaction
+
+
+@router.post("/lots/{transaction_id}/dispute", response_model=SaleResponse)
+def dispute_lot_alias(
+    transaction_id: str,
+    payload: DisputeRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    transaction = db.scalar(
+        select(SaleTransaction).where(SaleTransaction.id == transaction_id).with_for_update()
+    )
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Lot not found")
+    if user.role not in {"farmer", "buyer"} or user.id not in {
+        transaction.farmer_id, transaction.buyer_id,
+    }:
+        raise HTTPException(status_code=403, detail="Only transaction participants may dispute this lot")
+    if transaction.status not in {"pending", "confirmed"}:
+        raise HTTPException(status_code=409, detail=f"Lot is already {transaction.status}")
+    transaction.status = "disputed"
+    record_event(
+        db, entity_type="transaction", entity_id=transaction.id, actor_id=user.id,
+        event_type="participant_disputed", payload={"reason": payload.reason, "status": "disputed"},
+    )
+    _notify(db, transaction.farmer_id, "Transaction disputed", f"A participant disputed sale {transaction.id}.")
+    if transaction.buyer_id != transaction.farmer_id:
+        _notify(db, transaction.buyer_id, "Transaction disputed", f"A participant disputed sale {transaction.id}.")
+    db.commit()
+    return transaction
+
+
+@router.post("/lots/{transaction_id}/stock-declaration")
+def declare_lot_alias(
+    transaction_id: str,
+    payload: DeclarationCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("buyer")),
+):
+    lot = db.scalar(select(InventoryLot).where(InventoryLot.transaction_id == transaction_id))
+    if lot is None:
+        raise HTTPException(status_code=409, detail="Buyer must confirm the sale before declaring stock")
+    return declare_lot(lot.id, payload, db, user)
+
+
+@router.post("/lots/{transaction_id}/release")
+def release_lot_alias(
+    transaction_id: str,
+    payload: MovementCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("buyer")),
+):
+    if payload.movement_type != "release":
+        raise HTTPException(status_code=422, detail="This endpoint records releases only")
+    lot = db.scalar(select(InventoryLot).where(InventoryLot.transaction_id == transaction_id))
+    if lot is None:
+        raise HTTPException(status_code=404, detail="Inventory lot not found")
+    return create_movement(lot.id, payload, db, user)
 
 
 @router.get("/inventory/lots")
@@ -1058,6 +1567,10 @@ def radar_flags(
     """Explainable screening rules for human review; flags are not findings."""
     flags: list[dict] = []
     now = datetime.now(timezone.utc)
+    low_ratio = Decimal(str(_latest_config_value(db, "price_outlier_low_ratio", str(PRICE_OUTLIER_LOW_RATIO))))
+    high_ratio = Decimal(str(_latest_config_value(db, "price_outlier_high_ratio", str(PRICE_OUTLIER_HIGH_RATIO))))
+    velocity_limit = int(_latest_config_value(db, "farmer_velocity_limit", FARMER_VELOCITY_LIMIT))
+    repeated_terms_limit = int(_latest_config_value(db, "repeated_terms_limit", REPEATED_TERMS_LIMIT))
     recent = db.scalars(
         select(SaleTransaction).where(
             SaleTransaction.status.in_(("pending", "confirmed", "disputed")),
@@ -1080,20 +1593,23 @@ def radar_flags(
         if config is None:
             continue
         reference = config.cost_per_kg * (Decimal("1") + config.margin_rate)
-        if (sale.price_per_kg < reference * PRICE_OUTLIER_LOW_RATIO
-                or sale.price_per_kg > reference * PRICE_OUTLIER_HIGH_RATIO):
+        if sale.price_per_kg < reference * low_ratio or sale.price_per_kg > reference * high_ratio:
             flags.append({
                 "type": "price_outlier",
                 "entity_type": "transaction",
                 "entity_id": sale.id,
                 "moderation_case_id": case_ids.get(sale.id),
-                "explanation": "Reported price is below 50% or above 200% of the configured cost-plus-margin reference.",
+                "explanation": (
+                    "Reported price is below "
+                    f"{low_ratio * 100:g}% or above {high_ratio * 100:g}% of the configured "
+                    "cost-plus-margin reference."
+                ),
                 "observed_price_per_kg": sale.price_per_kg,
                 "reference_price_per_kg": reference.quantize(Decimal("0.01")),
                 "simulated_reference": config.simulated,
                 "threshold": {
-                    "lower_ratio_exclusive": float(PRICE_OUTLIER_LOW_RATIO),
-                    "upper_ratio_exclusive": float(PRICE_OUTLIER_HIGH_RATIO),
+                    "lower_ratio_exclusive": float(low_ratio),
+                    "upper_ratio_exclusive": float(high_ratio),
                 },
                 "requires_human_review": True,
             })
@@ -1102,7 +1618,7 @@ def radar_flags(
         select(SaleTransaction.farmer_id, func.count(SaleTransaction.id))
         .where(SaleTransaction.created_at >= now - timedelta(hours=24))
         .group_by(SaleTransaction.farmer_id)
-        .having(func.count(SaleTransaction.id) > FARMER_VELOCITY_LIMIT)
+        .having(func.count(SaleTransaction.id) > velocity_limit)
     ).all()
     for farmer_id, count in velocity:
         flags.append({
@@ -1110,8 +1626,8 @@ def radar_flags(
             "entity_type": "user",
             "entity_id": farmer_id,
             "transaction_count_24h": count,
-            "threshold_exclusive": FARMER_VELOCITY_LIMIT,
-            "explanation": "More than five sale records were submitted by this farmer in a rolling 24-hour period.",
+            "threshold_exclusive": velocity_limit,
+            "explanation": f"More than {velocity_limit} sale records were submitted by this farmer in a rolling 24-hour period.",
             "requires_human_review": True,
         })
 
@@ -1132,7 +1648,7 @@ def radar_flags(
             SaleTransaction.quantity_kg,
             SaleTransaction.price_per_kg,
         )
-        .having(func.count(SaleTransaction.id) > REPEATED_TERMS_LIMIT)
+        .having(func.count(SaleTransaction.id) > repeated_terms_limit)
     ).all()
     for farmer_id, buyer_id, crop, quantity, price, count in repeated_terms:
         flags.append({
@@ -1144,8 +1660,8 @@ def radar_flags(
             "quantity_kg": quantity,
             "price_per_kg": price,
             "transaction_count_24h": count,
-            "threshold_exclusive": REPEATED_TERMS_LIMIT,
-            "explanation": "More than three sales between this farmer and buyer share the same crop, quantity, and price in 24 hours; repeated terms can be legitimate and require contextual review.",
+            "threshold_exclusive": repeated_terms_limit,
+            "explanation": f"More than {repeated_terms_limit} sales between this farmer and buyer share the same crop, quantity, and price in 24 hours; repeated terms can be legitimate and require contextual review.",
             "requires_human_review": True,
         })
 

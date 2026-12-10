@@ -1,0 +1,74 @@
+/* SwachchhoHat Design System Tokens
+ * Extends the olive/cream palette in src/index.css using pure CSS custom properties.
+ */
+
+:root {
+  /* Typography */
+  --sh-font-bn: 'Hind Siliguri', 'Inter', sans-serif;
+  --sh-font-latin: 'Inter', 'Hind Siliguri', sans-serif;
+
+  /* Brand & neutral palette (aligned with src/index.css) */
+  --sh-bg: var(--paper, #FAF9F2);
+  --sh-surface: var(--white, #FFFFFF);
+  --sh-surface-subtle: #FDFEFB;
+  --sh-surface-muted: var(--green-50, #F5F4E8);
+  --sh-text: var(--ink, #28301C);
+  --sh-text-secondary: #45554A;
+  --sh-text-muted: var(--muted, #62694F);
+  --sh-border: var(--line, #E1E0CD);
+  --sh-border-subtle: #E8EDE5;
+  --sh-border-strong: #C7CEBD;
+
+  /* Primary olive/forest actions */
+  --sh-primary: var(--green-800, #323D25);
+  --sh-primary-hover: var(--green-950, #28301C);
+  --sh-primary-soft: #EDF5EB;
+  --sh-accent-gold: var(--brand-gold, #9A7E3B);
+  --sh-focus-ring: rgba(154, 126, 59, 0.28);
+
+  /* 4-level Radar alert palette (always paired with icon + Bangla label) */
+  --sh-alert-green-bg: #EAF5E9;
+  --sh-alert-green-border: #B8DBB6;
+  --sh-alert-green-text: #235B3D;
+
+  --sh-alert-yellow-bg: #FBF4DF;
+  --sh-alert-yellow-border: #EAD39C;
+  --sh-alert-yellow-text: #7A5B14;
+
+  --sh-alert-orange-bg: #FFF1E6;
+  --sh-alert-orange-border: #F0C097;
+  --sh-alert-orange-text: #9A4312;
+
+  --sh-alert-red-bg: #FFF0EC;
+  --sh-alert-red-border: #EDB6AB;
+  --sh-alert-red-text: #9C3224;
+
+  /* Simulated & info surfaces (WCAG AA >= 4.5:1 on both #FFFAF0 and #F9EDCF) */
+  --sh-sim-bg: #FFFAF0;
+  --sh-sim-border: #E5CE9A;
+  --sh-sim-text: #73531D;
+  --sh-sim-tag-bg: #F9EDCF;
+
+  --sh-info-bg: #EDF3F7;
+  --sh-info-border: #C8DAE6;
+  --sh-info-text: #3A5A70;
+
+  /* Radii */
+  --sh-radius-sm: 6px;
+  --sh-radius-md: 10px;
+  --sh-radius-lg: 14px;
+  --sh-radius-pill: 9999px;
+
+  /* Spacing & sizing */
+  --sh-space-1: 4px;
+  --sh-space-2: 8px;
+  --sh-space-3: 12px;
+  --sh-space-4: 16px;
+  --sh-space-5: 20px;
+  --sh-space-6: 24px;
+  --sh-touch-min: 44px;
+
+  /* Elevation */
+  --sh-shadow-sm: 0 3px 13px rgba(32, 60, 37, 0.03);
+  --sh-shadow-md: 0 12px 28px rgba(32, 75, 46, 0.09);
+}

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -117,9 +117,14 @@ class SaleResponse(BaseModel):
     upazila: str
     sale_date: datetime
     status: str
+    source: str
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BulkConfirmRequest(BaseModel):
+    batch_id: str = Field(min_length=36, max_length=36)
 
 
 class ConfirmationRequest(BaseModel):
@@ -136,6 +141,18 @@ class ConfirmationRequest(BaseModel):
     def dispute_requires_reason(cls, value: str | None, info):
         if info.data.get("confirm") is False and not (value and value.strip()):
             raise ValueError("A reason is required when disputing a transaction")
+        return value
+
+
+class DisputeRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_dispute_reason(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("A dispute reason is required")
         return value
 
 
@@ -219,9 +236,36 @@ class PriceInputResponse(BaseModel):
     range_rate: Decimal
     source_label: str
     simulated: bool
+    version: int
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AdminConfigUpdate(BaseModel):
+    key: Literal[
+        "price_outlier_low_ratio",
+        "price_outlier_high_ratio",
+        "farmer_velocity_limit",
+        "repeated_terms_limit",
+        "normal_storage_days",
+    ]
+    value: Decimal | int
+    source_label: str = Field(min_length=3, max_length=240)
+    placeholder: bool = False
+
+    @field_validator("source_label")
+    @classmethod
+    def strip_config_source(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Source label cannot be blank")
+        return value
+
+
+class AdminConfigSnapshot(BaseModel):
+    thresholds: list[dict[str, Any]]
+    cost_inputs: list[PriceInputResponse]
 
 
 class MarketObservationCreate(BaseModel):

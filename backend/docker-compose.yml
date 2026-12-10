@@ -20,6 +20,7 @@ services:
       DB_POOL_SIZE: ${DB_POOL_SIZE:-2}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in your shell}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
@@ -52,6 +53,7 @@ services:
       DB_POOL_SIZE: ${DB_POOL_SIZE:-2}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in your shell}
       MCP_HOST: 0.0.0.0
       MCP_PORT: 8766
       MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost:8766,127.0.0.1:8766,mcp:8766}

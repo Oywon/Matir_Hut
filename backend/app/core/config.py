@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "sqlite:///./swachchhohat.db"
     secret_key: str = ""
+    internal_api_key: str = ""
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
 
@@ -22,6 +23,8 @@ class Settings(BaseSettings):
             self.secret_key = secrets.token_urlsafe(48)
         if self.app_env == "production" and len(self.secret_key) < 32:
             raise ValueError("SECRET_KEY must be at least 32 characters in production")
+        if self.app_env == "production" and len(self.internal_api_key) < 32:
+            raise ValueError("INTERNAL_API_KEY must be at least 32 characters in production")
         if self.app_env == "production" and self.database_url.startswith("sqlite"):
             raise ValueError("DATABASE_URL must use a persistent PostgreSQL database in production")
         return self
