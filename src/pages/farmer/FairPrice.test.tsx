@@ -138,6 +138,27 @@ describe('Farmer FairPrice screen', () => {
     expect(screen.getByText('৳ ৫.৫০')).toBeInTheDocument()
   })
 
+  it('shows formula inputs with their sources and formats weights as percentages', async () => {
+    storeAuthTokens({ access_token: 'mock-dev-access-token-farmer' })
+    server.use(
+      http.get(`${API_BASE_URL}${ENDPOINTS.prices.fairRange}`, () =>
+        HttpResponse.json({
+          ...MOCK_FAIR_PRICE,
+          inputs: {
+            cost_weight: { value: '0.6', source: 'Pilot configuration' },
+            local_market_median: { value: '44.85', sources: ['DAM market source'] },
+          },
+        } satisfies PriceRange),
+      ),
+    )
+
+    renderFairPrice()
+    expect(await screen.findByText('খরচের ওজন')).toBeInTheDocument()
+    expect(screen.getByText('৬০%')).toBeInTheDocument()
+    expect(screen.getByText('৳ ৪৪.৮৫')).toBeInTheDocument()
+    expect(screen.getByText(/DAM market source/)).toBeInTheDocument()
+  })
+
   it('hides simulated badge when is_simulated is false or missing', async () => {
     storeAuthTokens({ access_token: 'mock-dev-access-token-farmer' })
 

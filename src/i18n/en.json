@@ -166,6 +166,16 @@
       "apiError": "Could not verify session status. Please try again."
     },
     "farmerPrice": {
+      "marketMethod": "Blend production cost plus margin with the latest local market median, then apply the configured range.",
+      "costOnlyMethod": "This range uses production cost and margin. No matching local prices were available in the past 30 days.",
+      "formulaInputs": {
+        "cost_per_kg": "Production cost",
+        "margin": "Margin",
+        "band": "Range on either side",
+        "cost_weight": "Cost weight",
+        "market_weight": "Market weight",
+        "local_market_median": "Local market median"
+      },
       "kicker": "Market intelligence · Latest calculation from API",
       "title": "Today's onion fair-price range",
       "subtitle": "Guidance only; not a mandatory or government-set price.",

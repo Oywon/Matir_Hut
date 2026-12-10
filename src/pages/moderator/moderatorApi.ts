@@ -11,6 +11,7 @@ import type {
   QueueAgeBand,
   QueueFilters,
   RadarApiResponse,
+  RadarFlagApi,
 } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
@@ -136,39 +137,47 @@ export async function fetchModeratorQueue(): Promise<ModeratorQueueResult> {
     const cases = (await casesRes.json()) as ModerationCaseApi[]
     const radar = (await radarRes.json()) as RadarApiResponse
 
-    const flagsByCaseId = new Map<string, string[]>()
+    const flagsByCaseId = new Map<string, { labels: string[]; signal?: RadarFlagApi }>()
     const unlinkedItems: ModeratorQueueItem[] = []
 
     for (const flag of radar.flags) {
-      const label = `${flag.type}: ${flag.explanation}`
+      const labels = flag.indicators
+        ? flag.indicators.filter((rule) => rule.fired).map(
+            (rule) => `${rule.name}: ${rule.value} (threshold ${rule.threshold})`,
+          )
+        : [`${flag.type}: ${flag.explanation}`]
+      if (flag.sources?.length) labels.push(flag.sources.join(' · '))
       if (flag.moderation_case_id) {
-        const list = flagsByCaseId.get(flag.moderation_case_id) ?? []
-        list.push(label)
-        flagsByCaseId.set(flag.moderation_case_id, list)
+        const group = flagsByCaseId.get(flag.moderation_case_id) ?? { labels: [] }
+        group.labels.push(...labels)
+        if (flag.alert_id) group.signal = flag
+        flagsByCaseId.set(flag.moderation_case_id, group)
       } else {
         unlinkedItems.push({
           queueId: `flag-${flag.entity_type}-${flag.entity_id}-${flag.type}`,
+          alertId: flag.alert_id,
           caseId: null,
           transactionId: flag.entity_type === 'transaction' ? flag.entity_id : null,
           title: `Radar সংকেত: ${flag.type}`,
           summary: flag.explanation,
           source: 'radar',
-          status: 'open',
-          alertLevel: deriveAlertLevel(null, 1, 'radar'),
-          region: 'Faridpur Sadar',
-          createdAt: new Date().toISOString(),
-          decision: null,
+          status: flag.status === 'escalate' ? 'resolved' : flag.status === 'watch' ? 'reviewing' : 'open',
+          alertLevel: flag.level ?? deriveAlertLevel(null, 1, 'radar'),
+          region: flag.upazila ?? 'Faridpur Sadar',
+          createdAt: flag.created_at ?? new Date().toISOString(),
+          decision: flag.status === 'escalate' ? 'upheld' : flag.status === 'watch' ? 'needs_more_information' : null,
           decisionReason: null,
-          indicators: [label],
+          indicators: labels,
           evidence: [],
           appeal: null,
-          simulated: false,
+          simulated: flag.simulated ?? false,
         })
       }
     }
 
     const caseItems: ModeratorQueueItem[] = cases.map((c) => {
-      const indicators = flagsByCaseId.get(c.id) ?? []
+      const group = flagsByCaseId.get(c.id)
+      const indicators = group?.labels ?? []
       return {
         queueId: c.id,
         caseId: c.id,
@@ -177,15 +186,16 @@ export async function fetchModeratorQueue(): Promise<ModeratorQueueResult> {
         summary: c.summary,
         source: c.source,
         status: c.status,
-        alertLevel: deriveAlertLevel(c.decision, indicators.length, c.source),
-        region: 'Faridpur Sadar',
+        alertLevel: c.decision ? deriveAlertLevel(c.decision, indicators.length, c.source)
+          : (group?.signal?.level ?? deriveAlertLevel(null, indicators.length, c.source)),
+        region: group?.signal?.upazila ?? 'Faridpur Sadar',
         createdAt: c.created_at,
         decision: c.decision,
         decisionReason: c.decision_reason,
         indicators,
         evidence: c.evidence,
         appeal: c.appeal,
-        simulated: false,
+        simulated: group?.signal?.simulated ?? c.simulated ?? false,
       }
     })
 
@@ -251,4 +261,17 @@ export async function submitAppealDecision(
   )
   if (!response.ok) throw new Error(await parseError(response))
   return (await response.json()) as CaseAppealItem
+}
+
+export async function submitRadarDecision(
+  alertId: string,
+  action: ModeratorActionKey,
+  note: string,
+): Promise<void> {
+  const response = await fetch(`${API_BASE}/alerts/${encodeURIComponent(alertId)}/decision`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ decision: action, note: note.trim() }),
+  })
+  if (!response.ok) throw new Error(await parseError(response))
 }

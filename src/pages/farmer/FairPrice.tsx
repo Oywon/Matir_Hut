@@ -70,7 +70,23 @@ export function FairPrice({ crop: cropProp }: FairPriceProps) {
       String(priceData.maximum).trim() !== '',
   )
 
-  const breakdownItems = priceData ? getBreakdownItems(priceData) : []
+  const inputKeys = ['cost_per_kg', 'margin', 'band', 'cost_weight', 'market_weight', 'local_market_median'] as const
+  const priceInputs = priceData?.inputs
+  const breakdownItems = priceInputs
+    ? inputKeys.flatMap((key) => {
+        const input = priceInputs[key]
+        if (!input || input.value === null) return []
+        const price = key === 'cost_per_kg' || key === 'local_market_median'
+        const amount = price ? formatCurrency(input.value, language)
+          : new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 2 }).format(Number(input.value))
+        return [{
+          name: t(`pages.farmerPrice.formulaInputs.${key}`),
+          value: input.value,
+          source_label: input.sources?.join(', ') || input.source,
+          amount,
+        }]
+      })
+    : (priceData ? getBreakdownItems(priceData) : []).map((item) => ({ ...item, amount: null }))
   const isSimulated = priceData ? getSimulatedStatus(priceData) : false
   const formattedUpdatedAt = priceData ? formatTimestamp(priceData.updated_at, language) : null
   const displayCrop =
@@ -189,7 +205,12 @@ export function FairPrice({ crop: cropProp }: FairPriceProps) {
                 </strong>
               </div>
 
-              {priceData.methodology ? <p className="price-method">{priceData.methodology}</p> : null}
+              {priceInputs ? (
+                <p className="price-method">
+                  {t(priceInputs.local_market_median?.value != null
+                    ? 'pages.farmerPrice.marketMethod' : 'pages.farmerPrice.costOnlyMethod')}
+                </p>
+              ) : priceData.methodology ? <p className="price-method">{priceData.methodology}</p> : null}
             </section>
 
             <section className="content-card fair-meta-grid" aria-label={t('pages.farmerPrice.locationLabel')}>
@@ -246,7 +267,7 @@ export function FairPrice({ crop: cropProp }: FairPriceProps) {
                         </small>
                       </div>
                       <span className="fair-breakdown-value">
-                        {formatCurrency(item.value, language) ??
+                        {item.amount ?? formatCurrency(item.value, language) ??
                           `৳ ${formatNumericDisplay(item.value, language)}`}
                       </span>
                     </li>

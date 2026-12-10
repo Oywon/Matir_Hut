@@ -286,6 +286,8 @@ http://localhost:8000/api/docs
 
 The public dashboard summary is available at `GET /api/v1/public/market-summary`. Moderator Radar screening and dispute review endpoints are documented in the same OpenAPI reference. See [`backend/FRONTEND_INTEGRATION.md`](./backend/FRONTEND_INTEGRATION.md) for the current endpoint groups and workflow notes.
 
+See the [market intelligence API](backend/app/radar/README.md) for price ingestion, fair-price inputs and Radar, the [synthetic seed](data/synthetic/README.md) for the demo dataset, and the [historical replay](evals/backtest/README.md) for measured lead time and false alarms.
+
 The public dashboard suppresses groups with fewer than five distinct farmers, uses only each farmer's earliest confirmed sale per upazila, caps that sale's quantity contribution at 1,000 kg, rounds the equal-contributor average to the nearest BDT 5, and reports count/quantity bands instead of exact totals. The response includes its contribution method. `GET /api/v1/health` is a liveness probe; `GET /api/v1/ready` verifies database connectivity.
 
 ---

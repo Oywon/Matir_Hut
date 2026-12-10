@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router
 from app.core.config import settings
+from app.radar.routes import router as radar_router
 
 request_logger = logging.getLogger("app.request")
 request_logger.setLevel(logging.INFO)
@@ -68,4 +69,5 @@ async def request_observability(request, call_next):
 
 
 app.include_router(router, prefix="/api/v1")
+app.include_router(radar_router, prefix="/api/v1")
 

@@ -35,6 +35,7 @@ export type ModerationCaseApi = {
   title: string
   summary: string
   source: ModerationSource
+  simulated?: boolean
   status: ModerationCaseStatus
   decision: BackendDecisionValue | null
   decision_reason: string | null
@@ -45,11 +46,27 @@ export type ModerationCaseApi = {
   appeal: CaseAppealItem | null
 }
 
+export type RadarIndicator = {
+  name: string
+  value: string | number | null
+  threshold: string | number | null
+  fired: boolean
+  evaluated: boolean
+}
+
 export type RadarFlagApi = {
   type: string
   entity_type: string
   entity_id: string
   moderation_case_id?: string | null
+  alert_id?: string
+  level?: AlertLevel
+  upazila?: string
+  created_at?: string
+  status?: 'open' | 'watch' | 'escalate'
+  simulated?: boolean
+  sources?: string[]
+  indicators?: RadarIndicator[]
   explanation: string
   requires_human_review: boolean
   observed_price_per_kg?: string | number
@@ -68,6 +85,7 @@ export type RadarApiResponse = {
 
 export type ModeratorQueueItem = {
   queueId: string
+  alertId?: string
   caseId: string | null
   transactionId: string | null
   title: string

@@ -20,6 +20,7 @@ import {
   openCaseFromRadar,
   submitAppealDecision,
   submitCaseDecision,
+  submitRadarDecision,
 } from './moderatorApi'
 import type { ModeratorActionKey, ModeratorQueueItem, QueueFilters } from './types'
 
@@ -122,7 +123,11 @@ export function ModeratorQueuePage({ onInspectEvidencePack }: ModeratorQueuePage
         }))
         setBanner({ tone: 'success', text: 'সিমুলেটেড মোডে মডারেটর সিদ্ধান্ত সংরক্ষিত হয়েছে।' })
       } else {
-        await submitCaseDecision(caseId, action, reason)
+        if (activeItem?.alertId === caseId && !activeItem.caseId) {
+          await submitRadarDecision(caseId, action, reason)
+        } else {
+          await submitCaseDecision(caseId, action, reason)
+        }
         await queryClient.invalidateQueries({ queryKey: ['moderator-queue'] })
         setBanner({ tone: 'success', text: 'মডারেটর সিদ্ধান্ত নথিভুক্ত হয়েছে।' })
       }

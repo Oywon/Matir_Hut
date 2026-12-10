@@ -181,6 +181,10 @@ class MovementCreate(BaseModel):
 
 
 class PriceRangeResponse(BaseModel):
+    midpoint: Decimal
+    as_of: date
+    uncertainty_note: str
+    inputs: dict[str, dict[str, Any]]
     crop: str
     district: str
     upazila: str
@@ -249,6 +253,12 @@ class AdminConfigUpdate(BaseModel):
         "farmer_velocity_limit",
         "repeated_terms_limit",
         "normal_storage_days",
+        "fair_price_cost_weight",
+        "spread_ratio_limit",
+        "declared_storage_extra_days",
+        "release_gap_days",
+        "buyer_hhi_limit",
+        "price_velocity_limit",
     ]
     value: Decimal | int
     source_label: str = Field(min_length=3, max_length=240)
