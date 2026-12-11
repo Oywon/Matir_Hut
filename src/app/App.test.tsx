@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
+import { API_BASE_URL, ENDPOINTS } from '../api/endpoints'
 import i18n, { LANGUAGE_STORAGE_KEY } from '../i18n'
+import { server } from '../mocks/server'
 
 function renderApp(initialPath = '/') {
   window.history.pushState({}, '', initialPath)
@@ -66,10 +69,21 @@ describe('SwachchhoHat App foundation', () => {
     const chart = within(hero)
     expect(chart.getByRole('img', { name: 'খড়ের টুপি পরা একজন হাসিমুখের কৃষকের হাতে লাল পেঁয়াজ' }))
       .toHaveAttribute('src', '/onion-farmer.jpg')
-    expect(await chart.findByRole('img', { name: 'প্রতি কেজি পেঁয়াজের দাম ৳৬৪ থেকে ৳৫৮ হয়েছে।' }))
-      .toBeInTheDocument()
-    expect(chart.getByText(/সিমুলেটেড তথ্য/)).toBeInTheDocument()
+    expect(await chart.findByText(/সিমুলেটেড তথ্য/)).toBeInTheDocument()
+    expect(chart.getByRole('img', { name: 'প্রতি কেজি পেঁয়াজের দাম ৳৬৪ থেকে ৳৫৮ হয়েছে।' })
+      .querySelectorAll('circle')).toHaveLength(3)
     expect(chart.getByRole('link', { name: 'বাজারদর দেখুন' })).toHaveAttribute('href', '/market')
+  })
+
+  it('shows 14 visibly labeled demo prices even when the market API is unavailable', () => {
+    server.use(http.get(`${API_BASE_URL}${ENDPOINTS.prices.onionTrend}`,
+      () => new HttpResponse(null, { status: 503 })))
+    renderApp('/')
+
+    const hero = within(screen.getByRole('article', { name: 'পেঁয়াজের দাম · গত ১৪ দিন' }))
+    expect(hero.getByText(/ডেমো দাম/)).toBeInTheDocument()
+    expect(hero.getByRole('img', { name: 'প্রতি কেজি পেঁয়াজের দাম ৳৬৪ থেকে ৳৫৮ হয়েছে।' })
+      .querySelectorAll('circle')).toHaveLength(14)
   })
 
   it('renders unfinished placeholder route /docs with Bangla "শীঘ্রই আসছে"', async () => {

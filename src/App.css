@@ -45,12 +45,11 @@
 }
 .onion-hero-copy { min-width: 0; padding: clamp(16px, 2vw, 26px); }
 .onion-hero-copy h2 { margin: 2px 0 4px; font-size: clamp(19px, 2vw, 25px); line-height: 1.35; }
-.onion-market-label, .onion-chart-dates, .onion-price-status { color: #526653; font-size: 13px; }
+.onion-market-label, .onion-chart-dates { color: #526653; font-size: 13px; }
 .onion-market-label { margin: 0; }
 .onion-price-value { margin: 10px 0 0; font-size: 29px; font-weight: 700; line-height: 1.3; }
 .onion-price-value span { color: #526653; font-size: 14px; font-weight: 400; }
 .onion-price-change { margin: 4px 0 10px; color: #286144; font-size: 13px; }
-.onion-price-status { margin: 12px 0; }
 .onion-price-chart { display: block; width: 100%; height: 76px; color: #286144; }
 .onion-chart-grid { stroke: #d9e2d7; }
 .onion-chart-dates { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; }

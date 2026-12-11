@@ -4,6 +4,21 @@ import { Link } from 'react-router-dom'
 import type { OnionTrend } from '../api/types'
 import { apiClient } from '../api/useApi'
 
+const DEMO_PRICES = [64, 63, 65, 63, 62, 63, 61, 61, 60, 59, 60, 58, 59, 58]
+
+function demoOnionTrend(): OnionTrend {
+  const todayInDhaka = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Dhaka' })
+  const day = new Date(`${todayInDhaka}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - (DEMO_PRICES.length - 1))
+  const start = day.toISOString().slice(0, 10)
+  const points = DEMO_PRICES.map((price) => {
+    const date = day.toISOString().slice(0, 10)
+    day.setUTCDate(day.getUTCDate() + 1)
+    return { date, price_per_kg: String(price) }
+  })
+  return { start_date: start, end_date: todayInDhaka, price_level: null, simulated: true, points }
+}
+
 function OnionTrendChart({ trend }: { trend: OnionTrend }) {
   const { t, i18n } = useTranslation()
   const priceFormat = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 })
@@ -41,13 +56,11 @@ function OnionTrendChart({ trend }: { trend: OnionTrend }) {
       <p className="onion-price-value">
         ৳{priceFormat.format(latest.price)} <span>{t('pages.home.onion.perKg')}</span>
       </p>
-      {points.length > 1 && (
-        <p className="onion-price-change">
-          {t(`pages.home.onion.${deltaLabel}`, { amount: priceFormat.format(Math.abs(change)) })}
-        </p>
-      )}
+      <p className="onion-price-change">
+        {t(`pages.home.onion.${deltaLabel}`, { amount: priceFormat.format(Math.abs(change)) })}
+      </p>
       <svg className="onion-price-chart" viewBox="0 0 260 72" preserveAspectRatio="none" role="img"
-        aria-label={points.length > 1 ? summary : t('pages.home.onion.oneObservation')}>
+        aria-label={summary}>
         <path className="onion-chart-grid" d="M0 12H260 M0 36H260 M0 60H260"
           fill="none" vectorEffect="non-scaling-stroke" />
         <polyline points={positions.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none"
@@ -56,7 +69,7 @@ function OnionTrendChart({ trend }: { trend: OnionTrend }) {
       </svg>
       <div className="onion-chart-dates">
         <span>{dateFormat.format(first.date)}</span>
-        {points.length > 1 && <span>{dateFormat.format(latest.date)}</span>}
+        <span>{dateFormat.format(latest.date)}</span>
       </div>
     </>
   )
@@ -70,23 +83,23 @@ export function OnionPriceHero() {
     staleTime: 5 * 60 * 1000,
     retry: 1,
   })
-  const status = trend.isPending ? 'loading' : trend.isError ? 'unavailable' : 'empty'
+  const marketTrend = trend.data && trend.data.points.length >= 2 ? trend.data : undefined
+  const chartTrend = marketTrend ?? demoOnionTrend()
+  const dataLabel = marketTrend
+    ? (marketTrend.simulated ? t('pages.home.onion.simulated') : '')
+    : t('pages.home.onion.demo')
 
   return (
     <article className="onion-hero" aria-labelledby="onion-hero-title">
       <div className="onion-hero-copy">
         <p className="onion-market-label">
-          {t('pages.home.onion.location')}{trend.data?.simulated && ` · ${t('pages.home.onion.simulated')}`}
+          {t('pages.home.onion.location')}{dataLabel && ` · ${dataLabel}`}
         </p>
         <h2 id="onion-hero-title">{t('pages.home.onion.title')}</h2>
-        {trend.data?.price_level && (
-          <p className="onion-market-label">{t(`pages.home.onion.${trend.data.price_level}`)}</p>
+        {marketTrend?.price_level && (
+          <p className="onion-market-label">{t(`pages.home.onion.${marketTrend.price_level}`)}</p>
         )}
-        {trend.data?.points.length ? (
-          <OnionTrendChart trend={trend.data} />
-        ) : (
-          <p className="onion-price-status" role="status">{t(`pages.home.onion.${status}`)}</p>
-        )}
+        <OnionTrendChart trend={chartTrend} />
         <Link className="onion-market-link" to="/market">
           {t('pages.home.onion.openMarket')} <span aria-hidden="true">→</span>
         </Link>
