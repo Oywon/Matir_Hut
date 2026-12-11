@@ -1,7 +1,25 @@
 import pytest
 
+from app.core.config import Settings
 from app.core.db import normalize_database_url, validate_database_url
 from app.core.config import Settings
+
+
+def test_settings_ignore_environment_variables_it_does_not_model():
+    """Undeclared settings must not stop the app from starting.
+
+    Most settings are read directly with os.getenv where they are used (pool
+    sizes, object storage, webhooks), so the `.env` file legitimately contains
+    variables this class does not model. Reading the file must not fail.
+    """
+    settings = Settings(
+        app_env="development",
+        db_pool_size="2",
+        ollama_timeout_seconds="20",
+        evidence_s3_region="us-east-1",
+    )
+    assert settings.app_env == "development"
+    assert settings.secret_key
 
 
 def test_postgres_provider_url_schemes_normalize_to_psycopg():

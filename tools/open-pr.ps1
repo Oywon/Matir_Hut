@@ -25,7 +25,10 @@ if (-not $tokenLine) {
 }
 $token = ($tokenLine -replace '^password=', '').Trim('"')
 
-$body = Get-Content -LiteralPath $BodyFile -Raw -Encoding UTF8
+$body = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $BodyFile), [System.Text.UTF8Encoding]::new($false))
+if ([string]::IsNullOrWhiteSpace($body)) {
+    throw "PR body file '$BodyFile' is empty."
+}
 
 $headers = @{
     Authorization  = "Bearer $token"
@@ -52,7 +55,10 @@ try {
 }
 catch {
     Write-Error "Failed to create PR: $($_.Exception.Message)"
-    if ($_.ErrorDetails.Message) { Write-Error $_.ErrorDetails.Message }
+    if ($_.Exception.Response) {
+        $reader = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+        Write-Error $reader.ReadToEnd()
+    }
     exit 1
 }
 
