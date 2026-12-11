@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
@@ -25,11 +25,13 @@ describe('SwachchhoHat App foundation', () => {
     await i18n.changeLanguage('bn')
   })
 
-  it('renders the application with Bangla as default language and header brand "স্বচ্ছহাট"', () => {
+  it('renders the application with Bangla as default language and the Matir Hut logo', () => {
     renderApp('/')
 
     const header = screen.getByRole('banner')
-    expect(header).toHaveTextContent('স্বচ্ছহাট')
+    const brand = within(header).getByRole('link', { name: 'মাটির হাট · Matir Hut' })
+    expect(brand).toHaveAttribute('href', '/')
+    expect(brand.querySelector('img')).toHaveAttribute('src', '/matir-hut-logo.png')
     expect(i18n.language).toBe('bn')
     expect(document.documentElement.lang).toBe('bn')
     expect(screen.getByRole('note')).toHaveTextContent('সিমুলেটেড / ডেমো তথ্য')

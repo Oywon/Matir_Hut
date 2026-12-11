@@ -1,11 +1,10 @@
 #root { min-height: 100vh; }
 .container { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
 .site-header { height: 78px; border-bottom: 1px solid rgba(32, 57, 40, .07); background: rgba(252,252,248,.92); position: relative; z-index: 5; }
-.header-inner, .main-nav, .brand, .hero-actions, .trust-inner, .hero-bottom, .footer-inner { display: flex; align-items: center; }
+.header-inner, .main-nav, .hero-actions, .trust-inner, .hero-bottom, .footer-inner { display: flex; align-items: center; }
 .header-inner { height: 100%; justify-content: space-between; }
-.brand { gap: 10px; font-size: 19px; line-height: 1.05; font-weight: 700; color: var(--green-900); }
-.brand-mark { width: 38px; height: 38px; border-radius: 12px; color: white; display: grid; place-items: center; background: var(--green-800); }
-.brand-latin { display: block; color: #87958a; font-family: Inter, sans-serif; font-size: 9px; letter-spacing: .55px; font-weight: 600; margin-top: 3px; }
+.brand { display: block; flex: none; }
+.brand img { display: block; border-radius: 10px; }
 .main-nav { gap: 27px; color: #536157; font-size: 14px; }
 .main-nav > a:not(.button) { transition: color .18s ease; }
 .main-nav > a:not(.button):hover { color: var(--green-700); }
@@ -87,9 +86,6 @@
 .cta-leaf { position: absolute; right: -5px; bottom: -16px; color: rgba(76,132,78,.11); transform: rotate(-27deg); }
 .site-footer { color: #cfdbcf; background: #28301C; }
 .footer-inner { min-height: 92px; gap: 23px; }
-.brand-inverse { color: #f4f8ef; font-size: 16px; }
-.brand-inverse .brand-mark { width: 32px; height: 32px; color: var(--green-900); background: #b6d2ac; }
-.brand-inverse .brand-latin { color: #a6bbaa; }
 .footer-inner > span { font-size: 11px; color: #b2c4b3; }
 .footer-note { margin-left: auto; }
 
@@ -256,8 +252,7 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 @media (max-width: 620px) {
   .container { width: calc(100% - 32px); }
   .site-header { height: 66px; }
-  .brand { font-size: 17px; }
-  .brand-mark { width: 34px; height: 34px; }
+  .brand img { width: 54px; height: 54px; }
   .mobile-menu { display: grid; place-items: center; width: 38px; height: 38px; }
   .main-nav { display: none; position: absolute; top: 65px; left: 0; right: 0; padding: 14px 20px 19px; align-items: stretch; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line); background: #fff; box-shadow: 0 12px 20px rgba(32,55,35,.07); }
   .main-nav.nav-open { display: flex; }
