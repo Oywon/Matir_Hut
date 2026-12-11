@@ -124,6 +124,7 @@
         "location": "Faridpur pilot market",
         "title": "Onion prices · Last 14 days",
         "simulated": "Simulated data",
+        "demo": "Demo prices",
         "farm_gate": "Farm-gate price",
         "market": "Local market price",
         "perKg": "per kg",
@@ -131,10 +132,6 @@
         "decrease": "↓ ৳{{amount}} lower than the first available price",
         "unchanged": "Same as the first available price",
         "chartSummary": "Onion prices moved from ৳{{first}} to ৳{{latest}} per kg.",
-        "oneObservation": "One daily price is available for this period.",
-        "loading": "Loading market prices…",
-        "empty": "No market prices are available for the last 14 days.",
-        "unavailable": "Market prices could not be loaded.",
         "openMarket": "View market prices",
         "photoAlt": "A smiling farmer in a straw hat holding red onions"
       },
