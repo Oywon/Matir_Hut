@@ -30,14 +30,15 @@ export async function fetchAuthorityOverview(): Promise<AuthorityOverviewModel> 
 
     const radar = (await radarRes.json()) as {
       calibration_status: string
-      flags: Array<{ type: string; explanation: string }>
+      flags: Array<{ type: string; explanation: string; count?: number; simulated?: boolean }>
     }
     const summary = (await summaryRes.json()) as {
       suppressed: boolean
       groups: Array<{ upazila: string }>
     }
 
-    const briefings = radar.flags.slice(0, 6).map((flag, idx) => ({
+    const liveFlags = radar.flags.filter((flag) => !flag.simulated)
+    const briefings = liveFlags.slice(0, 6).map((flag, idx) => ({
       briefingId: `RADAR-${idx + 1}`,
       region: 'Faridpur (সমষ্টিগত)',
       alertLevel: 'yellow' as const,
@@ -50,11 +51,11 @@ export async function fetchAuthorityOverview(): Promise<AuthorityOverviewModel> 
     return {
       district: 'Faridpur',
       crop: 'onion',
-      activeScreeningFlags: radar.flags.length,
+      activeScreeningFlags: liveFlags.reduce((total, flag) => total + (flag.count ?? 1), 0),
       escalatedCount: 0,
       suppressedGroupsCount: summary.suppressed ? 1 : 0,
       calibrationStatus: radar.calibration_status,
-      briefings: briefings.length ? briefings : MOCK_AUTHORITY_OVERVIEW.briefings,
+      briefings,
       updatedAt: new Date().toISOString(),
       isFallback: false,
     }

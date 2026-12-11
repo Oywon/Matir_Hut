@@ -53,13 +53,14 @@ export function ModeratorCaseDetail({
   }
 
   async function handleDecision(action: ModeratorActionKey) {
-    if (!item?.caseId) return
+    const reviewId = item?.caseId ?? item?.alertId
+    if (!reviewId) return
     if (decisionNote.trim().length < 10) {
       setDecisionError('সিদ্ধান্তের কারণ বা নোট কমপক্ষে ১০ অক্ষরের হতে হবে।')
       return
     }
     setDecisionError('')
-    await onSubmitDecision(item.caseId, action, decisionNote)
+    await onSubmitDecision(reviewId, action, decisionNote)
     setDecisionNote('')
   }
 
@@ -75,7 +76,7 @@ export function ModeratorCaseDetail({
     setAppealNote('')
   }
 
-  const canDecide = item.caseId !== null && (item.status === 'open' || item.status === 'reviewing')
+  const canDecide = Boolean(item.caseId || (item.alertId && !item.transactionId)) && (item.status === 'open' || item.status === 'reviewing')
 
   return (
     <Card>

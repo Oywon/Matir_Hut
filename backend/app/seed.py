@@ -8,6 +8,10 @@ from sqlalchemy import select
 from app.core.db import Base, SessionLocal, engine
 from app.core.config import settings
 from app.models import MarketObservation, ProductionCost, User
+from app.radar.config import lock_job
+from app.radar.engine import recompute
+from app.radar.prices import market_day
+from app.radar.synthetic import seed_market
 from app.security import hash_password
 
 
@@ -19,6 +23,7 @@ def seed() -> None:
         raise ValueError("DEMO_PASSWORD must contain at least 10 characters")
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
+        lock_job(db)
         demo_accounts = [
             ("Farmer Demo", "+8801700000001", "farmer"),
             ("Buyer Demo", "+8801700000002", "buyer"),
@@ -72,7 +77,14 @@ def seed() -> None:
                     for market, price in (("Faridpur Demo Market", "44.00"), ("Sadar Demo Market", "46.00"))
                 ]
             )
+        db.flush()
+        day = market_day()
+        market = seed_market(db, day, users["admin"].id)
+        if market:
+            recompute(db, day)
         db.commit()
+    if market:
+        print(f"Simulated onion pilot loaded: {market}")
     if newly_created:
         print("Development-only synthetic demo accounts created:")
         for phone in newly_created:

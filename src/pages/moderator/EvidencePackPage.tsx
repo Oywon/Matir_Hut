@@ -49,7 +49,7 @@ export function EvidencePackPage({
 
   return (
     <main className="sh-public-shell">
-      {(viewModel.isFallback || viewModel.aiDraftSimulated) && (
+      {(pkg.case.simulated || viewModel.isFallback || viewModel.aiDraftSimulated) && (
         <SimulatedBadge variant="banner" />
       )}
 

@@ -94,11 +94,16 @@ export interface PriceRange {
   upazila: string
   minimum: string
   maximum: string
-  /** Optional midpoint if provided by an API response; backend PriceRangeResponse does not return it. */
   midpoint?: string | null
   currency: string
   unit: string
   methodology: string
+  uncertainty_note?: string
+  inputs?: Partial<Record<'cost_per_kg' | 'margin' | 'band' | 'cost_weight' | 'market_weight' | 'local_market_median', {
+    value: string | number | null
+    source?: string
+    sources?: string[]
+  }>>
   production_cost_per_kg: string
   market_observations: MarketObservation[]
   /** Optional generic breakdown array; backend returns market_observations[] and production_cost_per_kg instead. */

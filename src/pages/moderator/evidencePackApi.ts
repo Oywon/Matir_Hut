@@ -66,24 +66,24 @@ export async function fetchEvidencePackage(caseId: string): Promise<EvidencePack
     }
 
     const pkg = (await response.json()) as EvidencePackageApi
-    const alertLevel = deriveAlertLevel(
-      pkg.case.decision,
-      pkg.evidence.length ? 2 : 1,
-      pkg.case.source,
-    )
+    const caseLevel = deriveAlertLevel(pkg.case.decision, pkg.evidence.length ? 2 : 1, pkg.case.source)
+    const alertLevel = pkg.case.decision ? caseLevel : (pkg.radar?.level ?? caseLevel)
 
     return {
       pkg,
       alertLevel,
-      indicators: [
+      indicators: pkg.radar ? pkg.radar.indicators.filter((rule) => rule.fired).map(
+        (rule) => `${rule.name}: ${rule.value} (threshold ${rule.threshold})`,
+      ) : [
         `মামলার উৎস: ${pkg.case.source} · লেনদেনের অবস্থা: ${pkg.transaction.status}`,
         `লেনদেনের দর: ৳${pkg.transaction.price_per_kg}/কেজি (${pkg.transaction.quantity_kg} কেজি, ${pkg.transaction.upazila})`,
       ],
       sources: [
-        'ক্রেতা-কৃষক লেনদেন অডিট লগ',
+        ...(pkg.radar?.sources ?? ['ক্রেতা-কৃষক লেনদেন অডিট লগ']),
         `প্রমাণ প্যাক SHA-256: ${pkg.package_sha256.slice(0, 16)}…`,
       ],
       uncertaintyNotes: [
+        ...(pkg.radar ? [pkg.radar.uncertainty_note] : []),
         'Radar স্ক্রিনিং হিউরিস্টিক কেবল পর্যালোচনার সংকেত দেয়; এটি স্বয়ংক্রিয় সিদ্ধান্ত নয়।',
         'AI সহায়ক খসড়া প্রান্তিক ব্যাকএন্ড endpoint যুক্ত না হওয়া পর্যন্ত স্থানীয় খসড়া টেমপ্লেট ব্যবহৃত হচ্ছে।',
       ],
@@ -144,7 +144,7 @@ export function buildApprovedExportJson(
       checked_innocent_explanations: checkedExplanations,
       approved_summary: approvedDraft.trim(),
       moderator_approval_note: approvalNote.trim(),
-      simulated: viewModel.isFallback || viewModel.aiDraftSimulated,
+      simulated: Boolean(viewModel.pkg.case.simulated || viewModel.isFallback || viewModel.aiDraftSimulated),
     },
     null,
     2,

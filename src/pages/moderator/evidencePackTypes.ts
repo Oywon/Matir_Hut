@@ -3,6 +3,7 @@ import type {
   CaseAppealItem,
   CaseEvidenceItem,
   ModerationCaseApi,
+  RadarIndicator,
 } from './types'
 
 export type EvidenceFileItem = {
@@ -59,6 +60,14 @@ export type EvidencePackageApi = {
     case_chain_valid: boolean
     transaction_events: AuditEventEntry[]
     transaction_chain_valid: boolean
+    radar_chain_valid?: boolean
+  }
+  radar?: {
+    level: AlertLevel
+    sources: string[]
+    uncertainty_note: string
+    checks: string[]
+    indicators: RadarIndicator[]
   }
   package_sha256: string
 }

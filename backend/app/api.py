@@ -71,6 +71,10 @@ from app.schemas import (
     SaleResponse,
     UserResponse,
 )
+from app.radar.config import SETTINGS as RADAR_SETTINGS
+from app.radar.engine import ALERT_ENTITY, lot_alert, neutral_note, queue_flags, stored_alerts
+from app.radar.prices import MARKET_PREFIX, fair_price, local_date, market_day
+from app.radar.synthetic import FIXTURE_LOGIN_PREFIX
 from app.security import create_access_token, current_user, hash_password, require_roles, verify_password
 from app.services.audit import record_event, verify_audit_log, verify_entity_chain
 from app.services.evidence_storage import (
@@ -573,60 +577,19 @@ def me(user: User = Depends(current_user)):
 
 @router.get("/buyers", response_model=list[BuyerOption])
 def buyers(db: Session = Depends(get_db), _user: User = Depends(current_user)):
-    return db.scalars(select(User).where(User.role == "buyer").order_by(User.name)).all()
+    return db.scalars(select(User).where(
+        User.role == "buyer", User.phone.not_like(f"{FIXTURE_LOGIN_PREFIX}%"),
+    ).order_by(User.name)).all()
 
 
 @router.get("/prices/fair-range", response_model=PriceRangeResponse)
 def fair_range(
-    district: str = Query(min_length=2, max_length=80),
+    district: str | None = Query(default=None, min_length=2, max_length=80),
     upazila: str = Query(min_length=2, max_length=80),
     crop: str = Query(default="onion", min_length=2, max_length=80),
     db: Session = Depends(get_db),
 ):
-    config = db.scalar(
-        select(ProductionCost).where(
-            ProductionCost.crop == crop,
-            ProductionCost.district == district,
-            ProductionCost.upazila == upazila,
-        )
-    )
-    if config is None:
-        raise HTTPException(status_code=404, detail="No price calculation inputs are available for this location")
-    base = config.cost_per_kg * (Decimal("1") + config.margin_rate)
-    minimum = (base * (Decimal("1") - config.range_rate)).quantize(Decimal("0.01"))
-    maximum = (base * (Decimal("1") + config.range_rate)).quantize(Decimal("0.01"))
-    observations = db.scalars(
-        select(MarketObservation)
-        .where(
-            MarketObservation.crop == crop,
-            MarketObservation.district == district,
-            MarketObservation.upazila == upazila,
-        )
-        .order_by(MarketObservation.observed_at.desc())
-        .limit(10)
-    ).all()
-    return PriceRangeResponse(
-        crop=crop,
-        district=district,
-        upazila=upazila,
-        minimum=minimum,
-        maximum=maximum,
-        production_cost_per_kg=config.cost_per_kg,
-        methodology="Production cost × (1 + configured margin), with a configured symmetric range. This is guidance, not a validated or mandatory price.",
-        market_observations=[
-            {
-                "market": item.market,
-                "price_per_kg": item.price_per_kg,
-                "source": item.source_label,
-                "observed_at": item.observed_at,
-                "simulated": item.simulated,
-            }
-            for item in observations
-        ],
-        source_label=config.source_label,
-        simulated=config.simulated or any(item.simulated for item in observations),
-        updated_at=config.updated_at,
-    )
+    return fair_price(db, crop, district, upazila, market_day())
 
 
 @router.get("/admin/config")
@@ -674,7 +637,8 @@ def update_admin_config(
         "price_outlier_high_ratio": (Decimal("1"), Decimal("10"), False),
         "farmer_velocity_limit": (Decimal("1"), Decimal("500"), True),
         "repeated_terms_limit": (Decimal("1"), Decimal("100"), True),
-        "normal_storage_days": (Decimal("1"), Decimal("365"), True),
+        **{key: (Decimal(rule.minimum), Decimal(rule.maximum), rule.whole)
+           for key, rule in RADAR_SETTINGS.items()},
     }
     minimum, maximum, integer_only = bounds[payload.key]
     try:
@@ -800,6 +764,8 @@ def create_market_observation(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin")),
 ):
+    if payload.market.startswith(MARKET_PREFIX):
+        raise HTTPException(422, "This market prefix is reserved for imported price series")
     observation = MarketObservation(
         crop=payload.crop,
         district=payload.district,
@@ -1492,11 +1458,13 @@ def mark_notification_read(
     return {"id": notification.id, "read_at": notification.read_at}
 
 
+@router.get("/public/summary")
 @router.get("/public/market-summary")
 def public_market_summary(
     district: str = Query(min_length=2, max_length=80),
     crop: str = Query(default="onion", min_length=2, max_length=80),
     db: Session = Depends(get_db),
+    simulated: bool = False,
 ):
     """Publish coarse aggregates with one bounded contribution per farmer and location."""
     ranked_sales = select(
@@ -1504,33 +1472,35 @@ def public_market_summary(
         SaleTransaction.farmer_id.label("farmer_id"),
         SaleTransaction.price_per_kg.label("price_per_kg"),
         SaleTransaction.quantity_kg.label("quantity_kg"),
+        SaleTransaction.created_at.label("created_at"),
         func.row_number().over(
             partition_by=(SaleTransaction.upazila, SaleTransaction.farmer_id),
             order_by=(SaleTransaction.created_at.asc(), SaleTransaction.id.asc()),
         ).label("contribution_rank"),
     ).where(
             SaleTransaction.status == "confirmed",
+            SaleTransaction.source == "simulated" if simulated else SaleTransaction.source != "simulated",
             SaleTransaction.district == district,
             SaleTransaction.crop == crop,
         ).subquery()
     rows = db.execute(
         select(ranked_sales.c.upazila, ranked_sales.c.farmer_id,
-               ranked_sales.c.price_per_kg, ranked_sales.c.quantity_kg)
+               ranked_sales.c.price_per_kg, ranked_sales.c.quantity_kg, ranked_sales.c.created_at)
         .where(ranked_sales.c.contribution_rank == 1)
         .order_by(ranked_sales.c.upazila, ranked_sales.c.farmer_id)
     ).all()
-    grouped: dict[str, list[tuple[Decimal, Decimal]]] = {}
-    for upazila, _farmer_id, price, quantity in rows:
-        grouped.setdefault(upazila, []).append((Decimal(str(price)), Decimal(str(quantity))))
+    grouped: dict[str, list[tuple[Decimal, Decimal, datetime]]] = {}
+    for upazila, _farmer_id, price, quantity, created_at in rows:
+        grouped.setdefault(upazila, []).append((Decimal(str(price)), Decimal(str(quantity)), created_at))
     summaries = []
     for upazila, contributions in grouped.items():
         # The window selects one sale per farmer, so each item is one distinct contributor.
         count = len(contributions)
         if count < 5:
             continue
-        average_price = sum((price for price, _quantity in contributions), Decimal("0")) / count
+        average_price = sum((price for price, _quantity, _created_at in contributions), Decimal("0")) / count
         total_quantity = sum(
-            (min(quantity, PUBLIC_FARMER_QUANTITY_CAP_KG) for _price, quantity in contributions),
+            (min(quantity, PUBLIC_FARMER_QUANTITY_CAP_KG) for _price, quantity, _created_at in contributions),
             Decimal("0"),
         )
         count_band = "5-9" if count < 10 else "10-19" if count < 20 else "20+"
@@ -1541,12 +1511,14 @@ def public_market_summary(
         ) * Decimal("5")
         summaries.append({
             "upazila": upazila,
+            "last_contribution_date": local_date(max(created_at for _, _, created_at in contributions)),
             "transaction_count_band": count_band,
             "average_price_per_kg": float(rounded_price),
             "total_quantity_band": quantity_band,
         })
     return {
         "district": district,
+        "simulated": simulated,
         "crop": crop,
         "privacy_threshold": 5,
         "suppressed": not summaries,
@@ -1607,6 +1579,7 @@ def radar_flags(
                 "observed_price_per_kg": sale.price_per_kg,
                 "reference_price_per_kg": reference.quantize(Decimal("0.01")),
                 "simulated_reference": config.simulated,
+                "simulated": config.simulated or sale.source == "simulated",
                 "threshold": {
                     "lower_ratio_exclusive": float(low_ratio),
                     "upper_ratio_exclusive": float(high_ratio),
@@ -1614,18 +1587,20 @@ def radar_flags(
                 "requires_human_review": True,
             })
 
+    simulation = SaleTransaction.source == "simulated"
     velocity = db.execute(
-        select(SaleTransaction.farmer_id, func.count(SaleTransaction.id))
+        select(SaleTransaction.farmer_id, simulation, func.count(SaleTransaction.id))
         .where(SaleTransaction.created_at >= now - timedelta(hours=24))
-        .group_by(SaleTransaction.farmer_id)
+        .group_by(SaleTransaction.farmer_id, simulation)
         .having(func.count(SaleTransaction.id) > velocity_limit)
     ).all()
-    for farmer_id, count in velocity:
+    for farmer_id, simulated, count in velocity:
         flags.append({
             "type": "high_transaction_velocity",
             "entity_type": "user",
             "entity_id": farmer_id,
             "transaction_count_24h": count,
+            "simulated": simulated,
             "threshold_exclusive": velocity_limit,
             "explanation": f"More than {velocity_limit} sale records were submitted by this farmer in a rolling 24-hour period.",
             "requires_human_review": True,
@@ -1638,6 +1613,7 @@ def radar_flags(
             SaleTransaction.crop,
             SaleTransaction.quantity_kg,
             SaleTransaction.price_per_kg,
+            simulation,
             func.count(SaleTransaction.id),
         )
         .where(SaleTransaction.created_at >= now - timedelta(hours=24))
@@ -1647,10 +1623,11 @@ def radar_flags(
             SaleTransaction.crop,
             SaleTransaction.quantity_kg,
             SaleTransaction.price_per_kg,
+            simulation,
         )
         .having(func.count(SaleTransaction.id) > repeated_terms_limit)
     ).all()
-    for farmer_id, buyer_id, crop, quantity, price, count in repeated_terms:
+    for farmer_id, buyer_id, crop, quantity, price, simulated, count in repeated_terms:
         flags.append({
             "type": "repeated_sale_terms",
             "entity_type": "user",
@@ -1659,32 +1636,43 @@ def radar_flags(
             "crop": crop,
             "quantity_kg": quantity,
             "price_per_kg": price,
+            "simulated": simulated,
             "transaction_count_24h": count,
             "threshold_exclusive": repeated_terms_limit,
             "explanation": f"More than {repeated_terms_limit} sales between this farmer and buyer share the same crop, quantity, and price in 24 hours; repeated terms can be legitimate and require contextual review.",
             "requires_human_review": True,
         })
 
-    overdue_lots = db.scalars(
-        select(InventoryLot).where(
+    overdue_lots = db.execute(
+        select(InventoryLot, simulation).join(SaleTransaction, SaleTransaction.id == InventoryLot.transaction_id).where(
             InventoryLot.purpose.is_not(None),
             InventoryLot.expected_release_date < now,
             InventoryLot.remaining_quantity_kg > 0,
         )
     ).all()
-    for lot in overdue_lots:
+    for lot, simulated in overdue_lots:
         flags.append({
             "type": "declared_stock_past_release_date",
             "entity_type": "lot",
             "entity_id": lot.id,
             "moderation_case_id": case_ids.get(lot.transaction_id),
             "remaining_quantity_kg": lot.remaining_quantity_kg,
+            "simulated": simulated,
             "expected_release_date": lot.expected_release_date,
             "explanation": "A declared release date has passed while the lot still has reported stock.",
             "requires_human_review": True,
         })
+    flags.extend(queue_flags(db))
+    if _user.role == "authority":
+        counts = {}
+        for flag in flags:
+            key = flag["type"], flag["simulated"] or flag.get("simulated_reference", False)
+            counts[key] = counts.get(key, 0) + 1
+        flags = [{"type": kind, "count": count, "simulated": simulated,
+                  "explanation": "Aggregate screening results require human review."}
+                 for (kind, simulated), count in sorted(counts.items())]
     return {
-        "method": "fixed pilot price multipliers, 24-hour transaction velocity and repeated-term counts, and declared stock release dates",
+        "method": "fixed pilot price multipliers, 24-hour transaction velocity and repeated-term counts, declared stock release dates, and scheduled Radar signals",
         "calibration_status": "heuristic thresholds; not statistically validated",
         "flags": flags,
         "automated_decision": False,
@@ -1692,9 +1680,11 @@ def radar_flags(
 
 
 def _case_payload(db: Session, case: ModerationCase) -> dict:
+    transaction = db.get(SaleTransaction, case.transaction_id)
     return {
         "id": case.id,
         "transaction_id": case.transaction_id,
+        "simulated": transaction is not None and transaction.source == "simulated",
         "title": case.title,
         "summary": case.summary,
         "source": case.source,
@@ -1720,6 +1710,8 @@ def open_case(payload: CaseCreate, db: Session = Depends(get_db),
         raise HTTPException(status_code=404, detail="Transaction not found")
     if payload.source == "dispute" and transaction.status != "disputed":
         raise HTTPException(status_code=409, detail="Dispute cases require a disputed transaction")
+    if payload.source == "radar" and not all(neutral_note(text) for text in (payload.title, payload.summary)):
+        raise HTTPException(422, "Use neutral wording for Radar review")
     if payload.source == "radar" and transaction.status not in {"pending", "confirmed", "disputed"}:
         raise HTTPException(status_code=409, detail="Radar cases require a reviewable transaction")
     if db.scalar(select(ModerationCase).where(ModerationCase.transaction_id == transaction.id)):
@@ -1793,6 +1785,8 @@ def case_evidence_package(
             })
         return serialized
 
+    lot = db.scalar(select(InventoryLot).where(InventoryLot.transaction_id == transaction.id))
+    radar = lot_alert(db, lot, transaction) if lot else None
     package = {
         "package_version": 1,
         "case": _case_payload(db, case),
@@ -1807,6 +1801,7 @@ def case_evidence_package(
             "upazila": transaction.upazila,
             "sale_date": transaction.sale_date,
             "status": transaction.status,
+            "simulated": transaction.source == "simulated",
             "created_at": transaction.created_at,
         },
         "evidence": evidence,
@@ -1819,6 +1814,10 @@ def case_evidence_package(
             "transaction_chain_valid": verify_entity_chain(db, "transaction", transaction.id),
         },
     }
+    if radar is not None:
+        package["radar"] = radar
+        package["audit"]["radar_events"] = events_for(ALERT_ENTITY, radar["id"])
+        package["audit"]["radar_chain_valid"] = verify_entity_chain(db, ALERT_ENTITY, radar["id"])
     canonical_package = json.dumps(
         jsonable_encoder(package), sort_keys=True, separators=(",", ":"), ensure_ascii=False
     )
@@ -1974,6 +1973,8 @@ def decide_case(case_id: str, payload: CaseDecision, db: Session = Depends(get_d
         raise HTTPException(status_code=404, detail="Case not found")
     if case.status not in {"open", "reviewing"}:
         raise HTTPException(status_code=409, detail="Case has already been decided")
+    if case.source == "radar" and not neutral_note(payload.reason):
+        raise HTTPException(422, "Use neutral wording for Radar review")
     case.status = "reviewing" if payload.decision == "needs_more_information" else "resolved"
     case.decision = payload.decision
     case.decision_reason = payload.reason.strip()
@@ -2008,6 +2009,21 @@ def appeal_case(case_id: str, payload: AppealCreate, db: Session = Depends(get_d
                  event_type="appeal_submitted", payload={"appeal_id": appeal.id})
     db.commit()
     return appeal
+
+
+@router.post("/alerts/{alert_id}/appeal", status_code=status.HTTP_201_CREATED)
+def appeal_alert(alert_id: str, payload: AppealCreate, db: Session = Depends(get_db),
+                 user: User = Depends(require_roles("buyer"))):
+    rows = stored_alerts(db, alert_id, include_cleared=True)
+    if not rows or "transaction_id" not in rows[0]:
+        raise HTTPException(404, "Appealable lot alert not found")
+    transaction = db.get(SaleTransaction, rows[0]["transaction_id"])
+    if transaction is None or transaction.buyer_id != user.id:
+        raise HTTPException(404, "Appealable lot alert not found")
+    case = db.scalar(select(ModerationCase).where(ModerationCase.transaction_id == transaction.id))
+    if case is None:
+        raise HTTPException(409, "A moderator must resolve a linked case before it can be appealed")
+    return appeal_case(case.id, payload, db, user)
 
 
 @router.post("/moderation/cases/{case_id}/appeal/decision")
