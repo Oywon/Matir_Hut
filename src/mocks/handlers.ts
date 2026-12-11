@@ -73,6 +73,17 @@ function getDevMockTransactions() {
 export const handlers = [
   http.get(apiUrl(ENDPOINTS.health), () => HttpResponse.json({ status: 'alive' })),
   http.get(apiUrl(ENDPOINTS.ready), () => HttpResponse.json({ status: 'ready' })),
+  http.get(apiUrl(ENDPOINTS.prices.onionTrend), () => HttpResponse.json({
+    start_date: '2026-04-01',
+    end_date: '2026-04-14',
+    price_level: 'market',
+    simulated: true,
+    points: [
+      { date: '2026-04-01', price_per_kg: '64.00' },
+      { date: '2026-04-07', price_per_kg: '62.00' },
+      { date: '2026-04-14', price_per_kg: '58.00' },
+    ],
+  })),
 
   http.post(apiUrl(ENDPOINTS.auth.login), async ({ request }) => {
     const body = (await request.json().catch(() => null)) as { phone?: string; password?: string } | null

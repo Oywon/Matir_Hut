@@ -59,6 +59,19 @@ describe('SwachchhoHat App foundation', () => {
     })
   })
 
+  it('shows the uploaded farmer photo and the labeled Faridpur onion price chart on the homepage', async () => {
+    renderApp('/')
+
+    const hero = screen.getByRole('article', { name: 'পেঁয়াজের দাম · গত ১৪ দিন' })
+    const chart = within(hero)
+    expect(chart.getByRole('img', { name: 'খড়ের টুপি পরা একজন হাসিমুখের কৃষকের হাতে লাল পেঁয়াজ' }))
+      .toHaveAttribute('src', '/onion-farmer.jpg')
+    expect(await chart.findByRole('img', { name: 'প্রতি কেজি পেঁয়াজের দাম ৳৬৪ থেকে ৳৫৮ হয়েছে।' }))
+      .toBeInTheDocument()
+    expect(chart.getByText(/সিমুলেটেড তথ্য/)).toBeInTheDocument()
+    expect(chart.getByRole('link', { name: 'বাজারদর দেখুন' })).toHaveAttribute('href', '/market')
+  })
+
   it('renders unfinished placeholder route /docs with Bangla "শীঘ্রই আসছে"', async () => {
     renderApp('/docs')
 

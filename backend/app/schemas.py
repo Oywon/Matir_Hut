@@ -200,6 +200,19 @@ class PriceRangeResponse(BaseModel):
     updated_at: datetime
 
 
+class OnionTrendPoint(BaseModel):
+    date: date
+    price_per_kg: Decimal
+
+
+class OnionTrendResponse(BaseModel):
+    start_date: date
+    end_date: date
+    price_level: Literal["farm_gate", "market"] | None = None
+    simulated: bool = False
+    points: list[OnionTrendPoint]
+
+
 class PriceInputUpsert(BaseModel):
     crop: str = Field(min_length=2, max_length=80)
     district: str = Field(min_length=2, max_length=80)

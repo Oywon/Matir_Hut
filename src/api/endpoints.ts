@@ -25,6 +25,7 @@ export const ENDPOINTS = {
 
   prices: {
     fairRange: '/prices/fair-range',
+    onionTrend: '/prices/onion-trend',
     adminCostInput: '/admin/prices/cost-input',
     adminObservations: '/admin/prices/observations',
   },
@@ -80,8 +81,6 @@ export const ENDPOINTS = {
  * in backend/app/api.py. Documented explicitly rather than inventing paths.
  */
 export const UNAVAILABLE_ENDPOINTS = {
-  getPriceSeries:
-    'Backend does not expose a historical time-series endpoint. Only GET /prices/fair-range (with up to 10 recent market_observations) exists.',
   createLot:
     'Backend does not expose POST /inventory/lots. Inventory lots are created automatically only when a buyer confirms a farmer sale via POST /transactions/{id}/confirm.',
   getLot:

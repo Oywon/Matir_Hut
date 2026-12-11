@@ -74,6 +74,14 @@ export interface PasswordResetConfirmPayload {
   new_password: string
 }
 
+export interface OnionTrend {
+  start_date: string
+  end_date: string
+  price_level: 'farm_gate' | 'market' | null
+  simulated: boolean
+  points: { date: string; price_per_kg: string }[]
+}
+
 export interface MarketObservation {
   market: string
   price_per_kg: string

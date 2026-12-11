@@ -1,8 +1,47 @@
+from datetime import date, datetime, timezone
+from decimal import Decimal
+
 from app.core.db import SessionLocal
-from app.models import AuditEvent, ProductionCost, User
+from app.models import AuditEvent, MarketObservation, ProductionCost, User
 from app.security import hash_password
 from app.services.audit import verify_entity_chain
 from sqlalchemy import select
+
+
+def test_public_onion_trend_is_daily_local_and_source_separated(client, monkeypatch):
+    monkeypatch.setattr("app.api.market_day", lambda: date(2026, 4, 14))
+    path = "/api/v1/prices/onion-trend"
+    assert client.get(path).json()["points"] == []
+
+    observations = [
+        ("2026-03-31T17:59:00", "Faridpur", "onion", "A", "99", False),  # Before April 1 in Dhaka.
+        ("2026-03-31T18:00:00", "Faridpur", "onion", "A", "62", False),
+        ("2026-04-01T06:00:00", "Faridpur", "onion", "A", "66", False),
+        ("2026-04-01T07:00:00", "Faridpur", "onion", "B", "60", False),
+        ("2026-04-02T07:00:00", "Faridpur", "onion", "A", "90", True),
+        ("2026-04-14T17:59:00", "Faridpur", "onion", "A", "58", False),
+        ("2026-04-14T18:00:00", "Faridpur", "onion", "A", "97", False),
+        ("2026-04-14T04:00:00", "Pabna", "onion", "A", "80", False),
+        ("2026-04-14T04:00:00", "Faridpur", "potato", "A", "80", False),
+    ]
+    with SessionLocal() as db:
+        for stamp, district, crop, market, price, simulated in observations:
+            db.add(MarketObservation(
+                crop=crop, district=district, upazila="Sadar", market=market,
+                price_per_kg=Decimal(price), source_label="Test observation",
+                simulated=simulated, observed_at=datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc),
+            ))
+        db.commit()
+
+    response = client.get(path)
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "start_date": "2026-04-01", "end_date": "2026-04-14", "price_level": "market",
+        "simulated": False, "points": [
+            {"date": "2026-04-01", "price_per_kg": "62.00"},
+            {"date": "2026-04-14", "price_per_kg": "58.00"},
+        ],
+    }
 
 
 def _register(client, name: str, phone: str, role: str) -> dict:
