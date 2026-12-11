@@ -33,29 +33,30 @@
 .hero-actions { gap: 9px; flex-wrap: wrap; margin-top: 27px; }
 .hero-note { display: flex; align-items: center; gap: 7px; margin-top: 22px; color: #879186; font-size: 12px; }
 .hero-note svg { color: var(--green-600); }
-.hero-visual { position: relative; height: 460px; overflow: hidden; border-radius: 48% 48% 38% 38% / 39% 39% 25% 25%; background: linear-gradient(150deg,#E5E3BE 3%,#D2CF9A 42%,#B9BD8A 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), 0 25px 50px rgba(52,85,54,.08); }
-.hero-visual::before { content: ''; position: absolute; z-index: 1; width: 420px; height: 420px; border-radius: 50%; top: 26px; left: 50%; transform: translateX(-50%); background: radial-gradient(circle at 54% 46%,rgba(255,255,255,.32),rgba(255,255,255,0) 69%); }
-.visual-orbit { position: absolute; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; z-index: 1; }
-.orbit-one { width: 410px; height: 410px; top: 18px; left: 50%; transform: translateX(-50%); }
-.orbit-two { width: 335px; height: 335px; top: 55px; left: 50%; transform: translateX(-50%); }
-.sun-disc { position: absolute; width: 88px; height: 88px; border-radius: 50%; top: 79px; right: 91px; background: #D2CF9A; opacity: .8; box-shadow: 0 0 46px rgba(240,198,112,.38); }
-.field { position: absolute; left: -9%; width: 120%; transform: rotate(-12deg); border-radius: 50%; }
-.field-back { height: 185px; bottom: 69px; background: repeating-linear-gradient(165deg, transparent 0 20px,rgba(65,118,63,.18) 21px 24px,transparent 25px 42px), #89945F; }
-.field-front { height: 152px; bottom: -34px; background: repeating-linear-gradient(166deg, transparent 0 19px,rgba(255,255,255,.18) 20px 22px,transparent 23px 42px), #65734B; }
-.visual-stem { position: absolute; z-index: 2; width: 3px; height: 137px; bottom: 170px; border-radius: 4px; background: #323D25; transform-origin: bottom; }
-.visual-stem::before, .visual-stem::after { content: ''; position: absolute; width: 31px; height: 14px; border-radius: 100% 0 100% 0; background: #65734B; }
-.visual-stem::before { top: 38px; left: -27px; transform: rotate(12deg); }
-.visual-stem::after { top: 67px; left: -1px; transform: rotate(83deg); }
-.stem-one { left: 36%; transform: rotate(-8deg); height: 131px; }
-.stem-two { left: 53%; transform: rotate(5deg); height: 170px; }
-.stem-three { left: 69%; transform: rotate(12deg); height: 112px; }
-.floating-price { display: flex; align-items: center; gap: 10px; position: absolute; z-index: 3; left: 9%; top: 36%; padding: 12px 14px; border: 1px solid rgba(255,255,255,.82); border-radius: 12px; background: rgba(255,255,255,.92); box-shadow: 0 12px 32px rgba(37,76,45,.13); }
-.floating-icon { width: 35px; height: 35px; border-radius: 9px; display: grid; place-items: center; color: var(--green-700); background: #e6f3e5; }
-.floating-price small, .floating-price strong { display: block; }
-.floating-price small { color: #849087; font-size: 10px; }
-.floating-price strong { color: var(--green-900); font-family: Inter,sans-serif; font-size: 13px; margin-top: 3px; }
-.price-trend { color: #69a16e; margin-left: 7px; }
-.visual-caption { display: flex; align-items: center; gap: 6px; position: absolute; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 11px; border-radius: 30px; color: #fff; background: rgba(30,77,47,.65); font-size: 11px; backdrop-filter: blur(8px); }
+.onion-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  color: var(--green-950);
+  background: #faf9f3;
+  box-shadow: 0 20px 40px rgba(52, 85, 54, .08);
+}
+.onion-hero-copy { min-width: 0; padding: clamp(16px, 2vw, 26px); }
+.onion-hero-copy h2 { margin: 2px 0 4px; font-size: clamp(19px, 2vw, 25px); line-height: 1.35; }
+.onion-market-label, .onion-chart-dates, .onion-price-status { color: #526653; font-size: 13px; }
+.onion-market-label { margin: 0; }
+.onion-price-value { margin: 10px 0 0; font-size: 29px; font-weight: 700; line-height: 1.3; }
+.onion-price-value span { color: #526653; font-size: 14px; font-weight: 400; }
+.onion-price-change { margin: 4px 0 10px; color: #286144; font-size: 13px; }
+.onion-price-status { margin: 12px 0; }
+.onion-price-chart { display: block; width: 100%; height: 76px; color: #286144; }
+.onion-chart-grid { stroke: #d9e2d7; }
+.onion-chart-dates { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.onion-market-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: #286144; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.onion-hero-photo { display: flex; align-items: center; min-width: 0; margin: 0; background: #203644; }
+.onion-hero-photo img { display: block; width: 100%; height: auto; }
 .hero-bottom { min-height: 58px; justify-content: space-between; border-top: 1px solid rgba(44,76,49,.09); color: #879185; font-size: 11px; letter-spacing: .1px; }
 .hero-bottom > div { display: flex; align-items: center; gap: 7px; color: #667466; }
 .hero-bottom b { font-weight: 600; }
@@ -239,7 +240,7 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .main-nav { gap: 15px; }
   .main-nav > a:not(.button) { font-size: 12px; }
   .hero-layout { min-height: 490px; gap: 20px; }
-  .hero-visual { height: 390px; }
+  .onion-hero { grid-template-columns: minmax(0, 1fr); }
   .hero-copy h1 { font-size: 47px; }
   .hero-description { font-size: 14px; }
   .trust-inner { flex-wrap: wrap; justify-content: center; padding: 14px 0; gap: 11px 22px; }
@@ -260,14 +261,11 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .main-nav > a span { display: inline; margin-left: 5px; color: #9ba49b; font-size: 10px; }
   .main-nav .button { align-self: flex-start; }
   .hero-layout { grid-template-columns: 1fr; gap: 13px; padding-top: 44px; padding-bottom: 20px; }
+  .onion-hero { width: min(100%, 440px); justify-self: center; }
   .hero-copy h1 { margin-top: 17px; font-size: clamp(39px, 11vw, 52px); }
   .hero-description { max-width: 440px; font-size: 13px; }
   .hero-actions { margin-top: 20px; }
   .hero-actions .button { min-height: 44px; padding: 0 13px; font-size: 12px; }
-  .hero-visual { height: 325px; width: min(100%,390px); justify-self: center; }
-  .sun-disc { width: 66px; height: 66px; right: 17%; top: 13%; }
-  .floating-price { left: 4%; top: 33%; transform: scale(.9); transform-origin: left center; }
-  .visual-caption { bottom: 17px; }
   .hero-bottom { min-height: 52px; font-size: 9px; }
   .trust-inner { min-height: 89px; gap: 9px 13px; }
   .trust-inner > div { font-size: 10px; gap: 5px; }

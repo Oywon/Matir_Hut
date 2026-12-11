@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiRequest, clearAuthTokens, storeAuthTokens } from './client'
-import { ENDPOINTS, UNAVAILABLE_ENDPOINTS } from './endpoints'
+import { ENDPOINTS } from './endpoints'
 import type {
   Alert,
   Appeal,
@@ -27,6 +27,7 @@ import type {
   MarketObservationResponse,
   ModerationCase,
   NotificationItem,
+  OnionTrend,
   OtpVerifyPayload,
   OtpVerifyResponse,
   PasswordResetConfirmPayload,
@@ -139,17 +140,8 @@ export const apiClient = {
     })
   },
 
-  /**
-   * Backend does not provide a historical time-series endpoint.
-   * Rejects explicitly with ApiError(501, isUnavailableEndpoint: true) instead of inventing a path.
-   */
-  getPriceSeries: (): Promise<never> =>
-    Promise.reject(
-      new ApiError(UNAVAILABLE_ENDPOINTS.getPriceSeries, {
-        status: 501,
-        isUnavailableEndpoint: true,
-      }),
-    ),
+  getPriceSeries: (signal?: AbortSignal): Promise<OnionTrend> =>
+    apiRequest<OnionTrend>(ENDPOINTS.prices.onionTrend, { skipAuth: true, signal }),
 
   upsertCostInput: (payload: PriceInputUpsertPayload): Promise<PriceInputResponse> =>
     apiRequest<PriceInputResponse>(ENDPOINTS.prices.adminCostInput, {

@@ -56,6 +56,7 @@ from app.schemas import (
     LoginRequest,
     MarketObservationCreate,
     MarketObservationResponse,
+    OnionTrendResponse,
     MovementCreate,
     PriceInputResponse,
     PriceInputUpsert,
@@ -73,7 +74,7 @@ from app.schemas import (
 )
 from app.radar.config import SETTINGS as RADAR_SETTINGS
 from app.radar.engine import ALERT_ENTITY, lot_alert, neutral_note, queue_flags, stored_alerts
-from app.radar.prices import MARKET_PREFIX, fair_price, local_date, market_day
+from app.radar.prices import MARKET_PREFIX, fair_price, local_date, market_day, onion_trend
 from app.radar.synthetic import FIXTURE_LOGIN_PREFIX
 from app.security import create_access_token, current_user, hash_password, require_roles, verify_password
 from app.services.audit import record_event, verify_audit_log, verify_entity_chain
@@ -590,6 +591,11 @@ def fair_range(
     db: Session = Depends(get_db),
 ):
     return fair_price(db, crop, district, upazila, market_day())
+
+
+@router.get("/prices/onion-trend", response_model=OnionTrendResponse)
+def public_onion_trend(db: Session = Depends(get_db)):
+    return onion_trend(db, market_day())
 
 
 @router.get("/admin/config")

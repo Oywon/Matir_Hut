@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError } from './client'
 import { apiClient } from './useApi'
 import { errorHandlers } from '../mocks/handlers'
 import { server } from '../mocks/server'
@@ -31,11 +30,9 @@ describe('apiClient with MSW handlers', () => {
     })
   })
 
-  it('explicitly rejects unavailable backend endpoints without inventing paths', async () => {
-    await expect(apiClient.getPriceSeries()).rejects.toBeInstanceOf(ApiError)
-    await expect(apiClient.getPriceSeries()).rejects.toMatchObject({
-      status: 501,
-      isUnavailableEndpoint: true,
-    })
+  it('fetches the public onion trend with its simulation label', async () => {
+    const trend = await apiClient.getPriceSeries()
+    expect(trend.simulated).toBe(true)
+    expect(trend.points.at(-1)).toEqual({ date: '2026-04-14', price_per_kg: '58.00' })
   })
 })

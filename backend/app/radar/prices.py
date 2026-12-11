@@ -1,5 +1,6 @@
 """Source-separated daily price observations and fair-price guidance."""
 
+from collections import defaultdict
 import csv
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.models import MarketObservation, ProductionCost
 from app.radar.config import parameters
-from app.schemas import PriceRangeResponse
+from app.schemas import OnionTrendPoint, OnionTrendResponse, PriceRangeResponse
 
 MARKET_PREFIX = "[series]"
 LEVELS = ("farm_gate", "wholesale", "retail")
@@ -169,6 +170,39 @@ def price_points(db: Session, start: date, end: date, **filters) -> list[PricePo
             points.append(PricePoint(day, crop, district, upazila, market, level, bounds["low"], bounds["high"],
                                      source, simulated, beginning(day)))
     return sorted(points, key=lambda item: (item.date, item.observed_at, item.key), reverse=True)
+
+
+def onion_trend(db: Session, as_of: date) -> OnionTrendResponse:
+    start = as_of - timedelta(days=13)
+    observations = [
+        point for point in price_points(db, start, as_of, crop="onion", district="Faridpur")
+        if point.level in {"farm_gate", "market"}
+    ]
+    if not observations:
+        return OnionTrendResponse(start_date=start, end_date=as_of, points=[])
+
+    simulated = all(point.simulated for point in observations)
+    observations = [point for point in observations if point.simulated == simulated]
+    level = "farm_gate" if any(point.level == "farm_gate" for point in observations) else "market"
+
+    market_prices: dict[date, dict[tuple[str, str], list[Decimal]]] = defaultdict(lambda: defaultdict(list))
+    for point in observations:
+        if point.level == level:
+            market_prices[point.date][point.upazila, point.market].append(point.midpoint)
+
+    return OnionTrendResponse(
+        start_date=start,
+        end_date=as_of,
+        price_level=level,
+        simulated=simulated,
+        points=[
+            OnionTrendPoint(
+                date=day,
+                price_per_kg=median([median(prices) for prices in markets.values()]).quantize(CENT, rounding=ROUND_HALF_UP),
+            )
+            for day, markets in sorted(market_prices.items())
+        ],
+    )
 
 
 def fair_price(db: Session, crop: str, district: str | None, upazila: str, as_of: date) -> PriceRangeResponse:

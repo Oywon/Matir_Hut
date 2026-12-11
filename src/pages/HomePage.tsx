@@ -2,16 +2,15 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
-  ArrowUpRight,
   ClipboardCheck,
   Leaf,
-  MapPin,
   PackageCheck,
   ShieldCheck,
   TrendingUp,
   Wheat,
 } from 'lucide-react'
 import { AppShell } from '../layout/AppShell'
+import { OnionPriceHero } from './OnionPriceHero'
 
 export function HomePage() {
   const { t } = useTranslation()
@@ -43,31 +42,7 @@ export function HomePage() {
                 <ShieldCheck size={16} aria-hidden="true" /> {t('pages.home.heroNote')}
               </div>
             </div>
-            <div className="hero-visual" aria-label={t('pages.home.visualAria')}>
-              <div className="visual-orbit orbit-one" aria-hidden="true" />
-              <div className="visual-orbit orbit-two" aria-hidden="true" />
-              <div className="sun-disc" aria-hidden="true" />
-              <div className="field field-back" aria-hidden="true" />
-              <div className="field field-front" aria-hidden="true" />
-              <div className="visual-stem stem-one" aria-hidden="true" />
-              <div className="visual-stem stem-two" aria-hidden="true" />
-              <div className="visual-stem stem-three" aria-hidden="true" />
-              <div className="floating-price">
-                <span className="floating-icon" aria-hidden="true">
-                  <TrendingUp size={17} />
-                </span>
-                <span>
-                  <small>{t('pages.home.floatingLabel')}</small>
-                  <strong>{t('pages.home.floatingValue')}</strong>
-                </span>
-                <span className="price-trend" aria-hidden="true">
-                  <ArrowUpRight size={16} />
-                </span>
-              </div>
-              <div className="visual-caption">
-                <MapPin size={14} aria-hidden="true" /> {t('pages.home.visualCaption')}
-              </div>
-            </div>
+            <OnionPriceHero />
           </div>
           <div className="hero-bottom container">
             <span>{t('pages.home.heroBottomLeft')}</span>
