@@ -2,23 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { AlertTriangle, ChevronDown, Globe, LogOut, Menu, Sprout, User as UserIcon, Wifi, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Globe, LogOut, Menu, User as UserIcon, Wifi, X } from 'lucide-react'
 import { getHomeRouteForRole, getNavItemsForRole } from '../auth/navigation'
 import { useAuth } from '../auth/useAuth'
 import { useLowBandwidth } from '../app/useLowBandwidth'
 import { useToast } from '../app/useToast'
 
-export function Brand({ inverse = false }: { inverse?: boolean }) {
-  const { t } = useTranslation()
+export function Brand() {
   return (
-    <Link className={`brand${inverse ? ' brand-inverse' : ''}`} to="/" aria-label={t('brand.homeAria')}>
-      <span className="brand-mark" aria-hidden="true">
-        <Sprout size={21} strokeWidth={2.2} />
-      </span>
-      <span>
-        {t('brand.name')}
-        <span className="brand-latin">{t('brand.latin')}</span>
-      </span>
+    <Link className="brand" to="/" aria-label="মাটির হাট · Matir Hut">
+      <img src={`${import.meta.env.BASE_URL}matir-hut-logo.png`} alt="" width={62} height={62} />
     </Link>
   )
 }
@@ -305,7 +298,7 @@ export function AppShell({
 
       <footer className="site-footer">
         <div className="container footer-inner">
-          <Brand inverse />
+          <Brand />
           <span>{t('footer.tagline')}</span>
           <span className="footer-note">{t('footer.demoNote')}</span>
           <span>{t('footer.copyright')}</span>
