@@ -12,7 +12,14 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        # Most settings are read directly with os.getenv where they are used
+        # (pool sizes, object storage, webhooks). Ignore the ones this class
+        # does not model rather than failing to start.
+        extra="ignore",
+    )
 
     @model_validator(mode="after")
     def validate_secret(self):
