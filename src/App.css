@@ -5,11 +5,8 @@
 .header-inner { height: 100%; justify-content: space-between; }
 .brand { display: block; flex: none; }
 .brand img { display: block; border-radius: 10px; }
-.main-nav { gap: 27px; color: #536157; font-size: 14px; }
-.main-nav > a:not(.button) { transition: color .18s ease; }
-.main-nav > a:not(.button):hover { color: var(--green-700); }
-.main-nav > a span { display: none; }
-.nav-login { padding-left: 8px; }
+.nav-login { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; color: var(--green-950); font-weight: 700; white-space: nowrap; }
+.nav-login:hover { text-decoration: underline; text-underline-offset: 4px; }
 .mobile-menu { display: none; border: 0; color: var(--green-900); background: transparent; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 20px; border: 1px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 600; transition: background .18s, transform .18s, border-color .18s; }
 .button:hover { transform: translateY(-1px); }
@@ -236,8 +233,6 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 
 @media (max-width: 850px) {
   .container { width: min(100% - 36px, 700px); }
-  .main-nav { gap: 15px; }
-  .main-nav > a:not(.button) { font-size: 12px; }
   .hero-layout { min-height: 490px; gap: 20px; }
   .onion-hero { grid-template-columns: minmax(0, 1fr); }
   .hero-copy h1 { font-size: 47px; }
@@ -254,11 +249,6 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .site-header { height: 66px; }
   .brand img { width: 54px; height: 54px; }
   .mobile-menu { display: grid; place-items: center; width: 38px; height: 38px; }
-  .main-nav { display: none; position: absolute; top: 65px; left: 0; right: 0; padding: 14px 20px 19px; align-items: stretch; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line); background: #fff; box-shadow: 0 12px 20px rgba(32,55,35,.07); }
-  .main-nav.nav-open { display: flex; }
-  .main-nav > a:not(.button) { padding: 6px 0; font-size: 14px; }
-  .main-nav > a span { display: inline; margin-left: 5px; color: #9ba49b; font-size: 10px; }
-  .main-nav .button { align-self: flex-start; }
   .hero-layout { grid-template-columns: 1fr; gap: 13px; padding-top: 44px; padding-bottom: 20px; }
   .onion-hero { width: min(100%, 440px); justify-self: center; }
   .hero-copy h1 { margin-top: 17px; font-size: clamp(39px, 11vw, 52px); }
@@ -323,12 +313,29 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 /* Phase 1 Application Shell, Language Toggle, User Menu & Placeholders */
 .shell-content { flex: 1; }
 .header-controls { display: flex; align-items: center; gap: 12px; }
-.nav-link { white-space: nowrap; color: #536157; font-size: 13.5px; font-weight: 500; transition: color .18s ease; }
-.nav-link:hover, .nav-link-active { color: var(--green-800); font-weight: 600; }
+.nav-link, .mobile-nav-link {
+  padding: 8px 12px;
+  border: 1px solid #dce0d0;
+  border-radius: 10px;
+  background: #f2f4ea;
+  color: var(--green-950);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.nav-link { white-space: nowrap; }
+.nav-link:hover, .mobile-nav-link:hover { border-color: #a7b096; background: #e8eddc; }
+.nav-link-active, .nav-link-active:hover {
+  border-color: var(--green-800);
+  background: var(--green-800);
+  color: var(--white);
+}
 .auth-header-actions { display: flex; align-items: center; gap: 10px; }
+.auth-header-actions .button, .mobile-auth-links .button { font-size: 15px; font-weight: 700; }
 
 .lang-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid #dce5da; border-radius: 8px; background: white; color: var(--green-800); }
-.lang-btn { border: 0; background: transparent; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lang-btn { border: 0; background: transparent; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--green-950); }
 .lang-btn.active { background: var(--green-800); color: white; }
 
 .user-menu-wrapper { position: relative; }
@@ -357,7 +364,6 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
   .desktop-nav, .auth-header-actions, .header-controls .lang-toggle { display: none; }
   .mobile-menu { display: grid; place-items: center; width: 38px; height: 38px; }
   .mobile-drawer { display: flex; flex-direction: column; gap: 8px; position: absolute; top: 100%; left: 0; right: 0; padding: 14px 20px 18px; border-bottom: 1px solid var(--line); background: white; box-shadow: 0 12px 24px rgba(32, 55, 35, .1); z-index: 30; }
-  .mobile-nav-link { padding: 8px 4px; font-size: 14px; font-weight: 500; color: var(--green-900); border-bottom: 1px solid #f2f4ec; }
   .mobile-drawer-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; }
   .mobile-auth-links { display: flex; gap: 8px; }
 }
@@ -882,11 +888,13 @@ body {
   min-height: 78px;
   gap: 14px;
   min-width: 0;
+  padding-block: 6px;
 }
 .main-nav {
-  gap: 16px;
+  gap: 6px;
   flex-wrap: wrap;
   min-width: 0;
+  margin-inline-end: auto;
 }
 .header-controls {
   flex: 0 0 auto;
@@ -896,11 +904,9 @@ body {
   max-width: 105px;
 }
 @media (max-width: 1120px) {
-  .main-nav {
-    gap: 12px;
-  }
   .nav-link {
-    font-size: 13px;
+    padding-inline: 8px;
+    font-size: 14px;
   }
 }
 .skip-link {
@@ -952,10 +958,11 @@ label[data-required="true"]::after {
   min-height: 36px;
   min-width: 44px;
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .button:focus-visible,
+.nav-login:focus-visible,
 .nav-link:focus-visible,
 .mobile-nav-link:focus-visible,
 .lang-btn:focus-visible,
@@ -1053,8 +1060,8 @@ label[data-required="true"]::after {
   border-radius: 8px;
   background: #ffffff;
   color: var(--green-800);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   white-space: nowrap;
 }
 .low-bw-toggle.active {
