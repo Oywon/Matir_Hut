@@ -71,5 +71,6 @@ export function getHomeRouteForRole(role: string | undefined): string {
 }
 
 export function getNavItemsForRole(role: string | undefined): NavItem[] {
-  return isKnownRole(role) ? ROLE_NAV_ITEMS[role] : PUBLIC_NAV_ITEMS
+  const items = isKnownRole(role) ? ROLE_NAV_ITEMS[role] : PUBLIC_NAV_ITEMS
+  return [...items, { to: '/demo', labelKey: 'nav.demo' }]
 }

@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Leaf,
   PackageCheck,
+  Play,
   ShieldCheck,
   TrendingUp,
   Wheat,
@@ -33,6 +34,9 @@ export function HomePage() {
               <div className="hero-actions">
                 <Link className="button button-primary touch-target" to="/farmer/price">
                   {t('pages.home.primaryCta')} <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+                <Link className="button button-outline touch-target" to="/demo">
+                  <Play size={17} aria-hidden="true" /> {t('pages.home.demoCta')}
                 </Link>
                 <Link className="button button-quiet touch-target" to="/onboarding">
                   {t('pages.home.secondaryCta')}

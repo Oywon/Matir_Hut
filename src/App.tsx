@@ -1,7 +1,7 @@
 import './i18n'
 import { lazy, Suspense, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import './App.css'
 import { AUTH_EXPIRED_EVENT } from './api/client'
@@ -15,6 +15,8 @@ import { ProtectedRoute } from './auth/ProtectedRoute'
 import { getHomeRouteForRole } from './auth/navigation'
 import { useAuth } from './auth/useAuth'
 import { GuidedDemo } from './demo/GuidedDemo'
+import { GuidedDemo as PracticeDemo } from './GuidedDemo'
+import { AppShell } from './layout/AppShell'
 import { LotPassport } from './pages/marketIntelligence/LotPassport'
 import './pages/marketIntelligence/marketIntelligence.css'
 import { RegisterPage } from './pages/AuthPages'
@@ -44,12 +46,19 @@ function RolePortalRedirect() {
   return <Navigate to={getHomeRouteForRole(user?.role)} replace />
 }
 
+function DemoEntry() {
+  const { search } = useLocation()
+  if (new URLSearchParams(search).has('step')) return <Navigate to={`/demo/live${search}`} replace />
+  return <AppShell showSimulatedNotice={false}><PracticeDemo /></AppShell>
+}
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/market" element={<FarmerPricePage />} />
-      <Route path="/demo" element={<GuidedDemo />} />
+      <Route path="/demo" element={<DemoEntry />} />
+      <Route path="/demo/live" element={<GuidedDemo />} />
       <Route path="/simulation" element={<Suspense><ImpactSimulator /></Suspense>} />
       <Route path="/lots/:id/passport" element={<LotPassport mode="private" />} />
       <Route path="/transactions/:id/passport" element={<LotPassport mode="transaction" />} />

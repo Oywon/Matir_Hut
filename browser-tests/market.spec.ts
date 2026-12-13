@@ -93,7 +93,7 @@ test('buyer and review routes stay usable at 375px', async ({ browser }) => {
 
 test('guided demo uses real role sessions and rule-based prices', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('swachchhohat_lang', 'en'))
-  await page.goto('/demo')
+  await page.goto('/demo/live')
   await page.getByLabel('Seeded demo account password').fill(password)
   await page.getByRole('button', { name: 'Open step' }).click()
   await expect(page).toHaveURL(/\/market$/)

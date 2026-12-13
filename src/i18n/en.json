@@ -182,6 +182,7 @@
     "guest": "Guest"
   },
   "nav": {
+    "demo": "Guided demo",
     "home": "Home",
     "market": "Market prices",
     "publicSummary": "Public summary",
@@ -266,6 +267,7 @@
       "heroDescription": "Explainable price guidance, two-party verified sale records, and human-reviewed oversight in one place.",
       "primaryCta": "View today's fair prices",
       "secondaryCta": "Join the platform",
+      "demoCta": "Start guided demo",
       "heroNote": "Verifiable records, protected personal information",
       "onion": {
         "location": "Faridpur pilot market",

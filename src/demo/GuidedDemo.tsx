@@ -40,7 +40,7 @@ export function GuidedDemo() {
           {TOUR.map((step, index) => <article className="demo-role-card" key={step.key}>
             <h2>{t(`build.tourSteps.${step.key}.title`)}</h2>
             <p>{t(`build.tourSteps.${step.key}.why`)}</p>
-            <Link className="button button-outline" to={`/demo?step=${index}`}>{t('build.selectStep')}</Link>
+            <Link className="button button-outline" to={`/demo/live?step=${index}`}>{t('build.selectStep')}</Link>
           </article>)}
         </div>
         {active && <form className="content-card form-stack market-feature-section" onSubmit={(event) => {

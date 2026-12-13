@@ -25,7 +25,7 @@ export function PublicPage() {
         </div>
         <PublicTools api={apiRequest} />
         <Link to="/simulation" className="button button-outline">{t('build.simulator')}</Link>
-        {demo.data?.enabled && <Link to="/demo" className="button button-outline">{t('build.tour')}</Link>}
+        {demo.data?.enabled && <Link to="/demo/live" className="button button-outline">{t('build.tour')}</Link>}
       </main>
     </AppShell>
   )

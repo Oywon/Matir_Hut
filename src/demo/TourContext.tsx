@@ -8,8 +8,9 @@ export function TourContext() {
   const navigate = useNavigate()
   const index = readTourStep()
   const step = TOUR[index]
-  const demo = useDemoStatus(Boolean(step))
-  if (!demo.data?.enabled || !step || pathname === '/demo') return null
+  const isDemoEntry = pathname === '/demo' || pathname === '/demo/live'
+  const demo = useDemoStatus(Boolean(step) && !isDemoEntry)
+  if (!demo.data?.enabled || !step || isDemoEntry) return null
   return <aside className="container market-feature-section" aria-label={t('build.why')}>
     <div className="content-card">
       <strong>{t('build.why')} · {t(`build.tourSteps.${step.key}.title`)}</strong>
@@ -17,12 +18,12 @@ export function TourContext() {
       {step.key === 'authority' && <Link className="button button-outline" to="/public">
         {t('nav.publicSummary')}
       </Link>}
-      {index < TOUR.length - 1 && <Link className="button button-outline" to={`/demo?step=${index + 1}`}>
+      {index < TOUR.length - 1 && <Link className="button button-outline" to={`/demo/live?step=${index + 1}`}>
         {t('build.nextStep')}
       </Link>}
       <button type="button" className="button button-quiet" onClick={() => {
         saveTourStep(-1)
-        navigate('/demo')
+        navigate('/demo/live')
       }}>{t('build.endTour')}</button>
     </div>
   </aside>

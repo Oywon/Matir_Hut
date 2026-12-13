@@ -157,11 +157,13 @@ The Vite development server is configured to proxy `/api` requests to the backen
 
 #### Interactive Bangladesh demo
 
+Open `/demo` or select **Guided demo** in the navigation to practise the onion lot workflow in Bangla using simulated data in the browser. The following setup runs the tour against a local demo backend.
+
 [View the demo screenshots](docs/demo/matir-hut-demo.png)
 
 Set `APP_ENV=development`, `DEMO_MODE=true`, and `DATABASE_URL=sqlite:///./swachchhohat-demo.db` in the backend environment. Use a stable local `SECRET_KEY` to keep generated passport links valid across restarts. From `backend/`, run `python -m app.reset_demo --confirm` to migrate and seed a dedicated demo database. The command requires a stopped demo server and checks the seed marker in any existing target before replacing it.
 
-Start the API and frontend, then open `/demo`. Enter the seeded account password when the tour changes roles. The eight steps lead through fair prices, recording a sale, buyer confirmation, declaring stock, audit verification, moderator review, authority reporting and the simulator. The admin screen can demonstrate tampering in a copy of the audit chain. To rerun the tour from a clean database, stop the local API and use the same reset command.
+Start the API and frontend, then open `/demo/live`. Enter the seeded account password when the tour changes roles. The eight steps lead through fair prices, recording a sale, buyer confirmation, declaring stock, audit verification, moderator review, authority reporting and the simulator. The admin screen can demonstrate tampering in a copy of the audit chain. To rerun the tour from a clean database, stop the local API and use the same reset command.
 
 ### Real
 
