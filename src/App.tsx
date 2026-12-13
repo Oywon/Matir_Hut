@@ -16,6 +16,7 @@ import {
   MapPin,
   Menu,
   PackageCheck,
+  Play,
   ShieldCheck,
   Sprout,
   TrendingUp,
@@ -23,6 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import { GuidedDemo } from './GuidedDemo'
 import { PublicTools, StaffWorkspace, ParticipantTools } from './Workspaces'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
@@ -91,6 +93,7 @@ function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/market" element={<MarketPage />} />
+        <Route path="/demo" element={<><SiteHeader /><GuidedDemo /><SiteFooter /></>} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route
@@ -126,6 +129,7 @@ function SiteHeader() {
         </button>
         <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`}>
           <Link to="/market">বাজারদর <span>Market prices</span></Link>
+          <Link to="/demo" onClick={() => setMenuOpen(false)}>গাইডেড ডেমো</Link>
           <a href="/#how-it-works">যেভাবে কাজ করে</a>
           <a href="/#radar">AI Radar</a>
           <Link className="nav-login" to="/login">লগইন</Link>
@@ -151,6 +155,7 @@ function HomePage() {
               </p>
               <div className="hero-actions">
                 <Link className="button button-primary" to="/market">আজকের বাজারদর দেখুন <ArrowRight size={17} /></Link>
+                <Link className="button button-outline" to="/demo"><Play size={17} aria-hidden="true" /> গাইডেড ডেমো শুরু</Link>
                 <Link className="button button-quiet" to="/register">প্ল্যাটফর্মে যোগ দিন</Link>
               </div>
               <div className="hero-note"><ShieldCheck size={16} /> তথ্য যাচাইযোগ্য, ব্যক্তিগত তথ্য সুরক্ষিত</div>
@@ -347,7 +352,7 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
   }
   return (
     <div className="dashboard-page">
-      <header className="dash-header"><div className="container dash-header-inner"><Brand /><div className="dash-user"><span className="user-avatar">{user.data.name.slice(0, 1)}</span><span><strong>{user.data.name}</strong><small>{user.data.role === 'farmer' ? 'কৃষক' : user.data.role === 'buyer' ? 'ক্রেতা' : user.data.role}</small></span><button className="icon-button" onClick={logout} title="লগআউট"><LogOut size={18} /></button></div></div></header>
+      <header className="dash-header"><div className="container dash-header-inner"><Brand /><div className="dash-user"><Link to="/demo" className="button button-outline button-small">গাইডেড ডেমো</Link><span className="user-avatar">{user.data.name.slice(0, 1)}</span><span><strong>{user.data.name}</strong><small>{user.data.role === 'farmer' ? 'কৃষক' : user.data.role === 'buyer' ? 'ক্রেতা' : user.data.role}</small></span><button className="icon-button" onClick={logout} title="লগআউট"><LogOut size={18} /></button></div></div></header>
       <main className="container dashboard-main">
         <div className="welcome-row"><div><span className="eyebrow plain">{user.data.role === 'farmer' ? 'কৃষক পোর্টাল' : user.data.role === 'buyer' ? 'ক্রেতা পোর্টাল' : user.data.role + ' portal'} · ফরিদপুর</span><h1>স্বাগতম, {user.data.name.split(' ')[0]} <span>👋</span></h1><p>আপনার বাজার কার্যক্রম এক নজরে দেখুন।</p></div><Link to="/market" className="button button-outline">আজকের দাম <ArrowUpRight size={15} /></Link></div>
         {notice && <div className="notice-banner" role="status"><Check size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={16} /></button></div>}

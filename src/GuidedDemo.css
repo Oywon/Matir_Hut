@@ -1,0 +1,168 @@
+.guided-demo {
+  background: #f3f7f3;
+  color: var(--green-950);
+}
+
+.demo-disclosure {
+  padding: 9px 16px;
+  background: #fff0d1;
+  color: #694416;
+  font-weight: 600;
+  text-align: center;
+}
+
+.demo-main { min-height: 65vh; padding-block: 28px 66px; }
+.demo-main.demo-active { padding-bottom: 130px; }
+.demo-topline, .demo-actions, .demo-controls-inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.demo-topline { justify-content: space-between; color: var(--green-800); font-weight: 600; }
+.demo-topline .button-quiet { padding-inline-start: 0; }
+.demo-main h1 { margin: 12px 0 18px; font-size: clamp(30px, 5vw, 47px); line-height: 1.23; }
+.demo-main h1:focus { outline: none; }
+.demo-main h2 { margin: 0 0 12px; font-size: 23px; }
+.demo-main p { line-height: 1.65; overflow-wrap: anywhere; }
+.demo-intro {
+  padding: clamp(19px, 4vw, 32px);
+  margin-bottom: 27px;
+  border: 1px solid #c9e0ce;
+  border-radius: 14px;
+  background: #e8f3e9;
+}
+.demo-intro p { max-width: 700px; margin: 0 0 16px; font-size: 18px; }
+.demo-role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.demo-role-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 94px;
+  padding: 14px;
+  border: 1px solid #d3e2d7;
+  border-radius: 12px;
+  background: white;
+  color: var(--green-950);
+  text-align: start;
+}
+.demo-role-card:hover { border-color: var(--green-700); background: #f9fcfa; }
+.demo-role-card strong, .demo-role-card small { display: block; }
+.demo-role-card strong { font-size: 19px; }
+.demo-role-card small { color: #49594e; font-size: 14px; }
+.demo-role-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  color: var(--green-800);
+  background: var(--green-100);
+}
+.demo-step-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 18px; }
+.demo-step-list button {
+  min-width: 39px;
+  min-height: 39px;
+  border: 1px solid #cbdccf;
+  border-radius: 8px;
+  background: white;
+  color: var(--green-900);
+}
+.demo-step-list button:hover { border-color: var(--green-700); }
+.demo-step-list button[aria-current] { background: var(--green-800); color: white; border-color: var(--green-800); font-weight: 700; }
+.demo-step-label { color: var(--green-800); font-weight: 600; }
+.demo-workspace { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(230px, 1fr); gap: 16px; align-items: start; }
+.demo-work, .demo-form { display: grid; gap: 14px; }
+.demo-form > .button { justify-self: start; }
+.demo-date-note { margin: 0; color: #49594e; }
+.demo-card { border-color: #d3e2d7; }
+.demo-card > :last-child, .demo-explainer > :last-child { margin-bottom: 0; }
+.demo-explainer {
+  padding: 19px;
+  border: 1px solid #b8d7c4;
+  border-radius: 10px;
+  background: #e7f3eb;
+}
+.demo-explainer svg { color: var(--green-700); }
+.demo-explainer h2 { margin: 5px 0; font-size: 19px; }
+.demo-explainer p { margin-top: 5px; }
+.demo-price { margin: 14px 0; font-size: 18px; }
+.demo-price strong { font-size: clamp(29px, 5vw, 42px); color: var(--green-800); }
+.demo-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.demo-field { display: grid; align-content: start; gap: 5px; color: #3d5445; font-weight: 600; }
+.demo-field :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid #b9cfc1;
+  border-radius: 7px;
+  color: var(--green-950);
+  background: white;
+  font: inherit;
+  font-weight: 400;
+}
+.demo-field textarea { min-height: 96px; resize: vertical; }
+.demo-details summary { color: var(--green-800); cursor: pointer; font-weight: 600; padding: 8px 0; }
+.demo-facts { margin: 12px 0 16px; }
+.demo-facts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid #e0ebe3; }
+.demo-facts dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.demo-result { padding: 11px 14px; margin: 12px 0; border-radius: 8px; color: #15472f; background: #e7f3eb; }
+.demo-result p { margin: 6px 0 0; }
+.demo-warning { color: #78371e; background: #fff0dc; }
+.demo-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.demo-audit-list { padding-left: 24px; margin: 12px 0 0; }
+.demo-audit-list li { padding: 9px 0; border-bottom: 1px solid #e0ebe3; overflow-wrap: anywhere; }
+.demo-audit-list :is(small, code) { display: block; color: #465e50; }
+.demo-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 0; list-style: none; }
+.demo-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.demo-dot { width: 12px; height: 12px; border-radius: 100%; }
+.demo-division { margin-block: 12px; }
+.demo-division h3 { margin: 0 0 4px; font-size: 16px; }
+.demo-division > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-dot, .demo-district { background: #546b62; }
+.demo-review { background: #995313; }
+.demo-dismissed { background: #287342; }
+.demo-escalated { background: #a32d29; }
+.demo-district {
+  min-height: 36px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  color: white;
+  font-size: 14px;
+}
+.demo-district[aria-pressed="true"] { border-color: #143522; outline: 2px solid #143522; outline-offset: 1px; }
+.demo-controls {
+  position: fixed;
+  z-index: 6;
+  inset: auto 0 0;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  color: white;
+  background: #19432d;
+  box-shadow: 0 -5px 18px #14352224;
+}
+.demo-controls-inner { justify-content: space-between; }
+.demo-controls .button { min-height: 42px; padding-inline: 12px; }
+.demo-controls .demo-close { padding-inline: 9px; }
+.guided-demo button:disabled { opacity: .6; cursor: default; transform: none; }
+.guided-demo :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid #246047; outline-offset: 3px; }
+.demo-controls button:focus-visible { outline-color: white; }
+
+@media (max-width: 850px) {
+  .demo-role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .demo-controls-title { display: none; }
+}
+
+@media (max-width: 620px) {
+  .demo-main { padding-top: 16px; }
+  .demo-workspace, .demo-role-grid, .demo-fields { grid-template-columns: 1fr; }
+  .demo-explainer { grid-row: 1; }
+  .demo-main h1 { margin-top: 8px; }
+  .demo-card { padding: 16px; }
+  .demo-role-card { min-height: 72px; }
+  .demo-controls-inner { column-gap: 8px; }
+  .demo-controls .button { font-size: 13px; padding-inline: 8px; }
+  .demo-controls .demo-actions { gap: 6px; }
+}
