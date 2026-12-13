@@ -1,0 +1,49 @@
+.market-feature-section,
+.market-proof {
+  margin-block: 1rem;
+}
+
+.market-feature-chart-card,
+.market-feature-chart {
+  min-width: 0;
+}
+
+.market-feature-chart {
+  margin-block: 1rem;
+}
+
+.market-passport-stages {
+  padding-inline-start: 1.5rem;
+}
+
+.market-passport-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.market-passport-share svg {
+  background-color: white;
+  padding: .4rem;
+}
+
+.market-holding-strip {
+  position: relative;
+  margin: .5rem 1rem .75rem 0;
+  height: 1rem;
+  border-block-end: 1px solid currentColor;
+}
+
+.market-holding-strip i,
+.market-holding-strip b {
+  position: absolute;
+  inset-block-end: 0;
+  height: .45rem;
+  border-inline-start: 2px solid currentColor;
+}
+
+.market-holding-strip b {
+  height: .95rem;
+  border-inline-start-width: 4px;
+}

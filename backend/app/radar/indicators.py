@@ -71,3 +71,23 @@ def farmer_distress(price: Decimal | None, cost: Decimal | None) -> Indicator:
 
 def alert_level(indicators: Iterable[Indicator]) -> str:
     return ("green", "yellow", "orange")[min(2, sum(indicator.fired for indicator in indicators))]
+
+
+def holding_signals(days, total, buyer_volume, retail_ratio, age_limit, share_limit, ratio_limit):
+    return [
+        _above("lot_age", days, age_limit),
+        _above("buyer_share", buyer_volume / total if total else None, share_limit),
+        _above("retail_farm_ratio", retail_ratio, ratio_limit),
+    ]
+
+
+def holding_lens(days: int, released_days: list[int]) -> dict:
+    from statistics import median
+
+    if len(released_days) < 20:
+        return {"available": False, "sample_size": len(released_days), "holding_days": days}
+    middle = median(released_days)
+    mad = median(abs(value - middle) for value in released_days)
+    return {"available": True, "sample_size": len(released_days), "holding_days": days,
+            "median": middle, "mad": mad, "robust_score": 0.6745 * (days - middle) / mad if mad else None,
+            "distribution": sorted(released_days)}

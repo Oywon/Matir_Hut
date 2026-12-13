@@ -5,6 +5,8 @@ tools that let an assistant or an automation read live market and moderation
 data. It never creates, edits or deletes anything.
 
 This is a **separate** server from the public one in `backend/app/mcp_server.py`.
+
+Both servers use read-only transactions. To add database-level permissions, provision a PostgreSQL login such as `matir_mcp_reader` separately from the migration owner. Grant `CONNECT` on the application database, `USAGE` on its schema and `SELECT` on the tables used by the enabled tools. Keep the login outside writer roles and set `MCP_DATABASE_URL` in the MCP service environment. The main API continues to use `DATABASE_URL`.
 The public server is anonymous and serves market summaries to anyone; this one
 requires an API key and a role, and serves staff data.
 

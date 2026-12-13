@@ -8,6 +8,7 @@ import { useFairPriceQuery } from '../../api/useApi'
 import { useAuth } from '../../app/useAuth'
 import { formatCurrency, formatNumericDisplay, formatTimestamp, getTodayLocalDate } from '../../i18n/format'
 import { AppShell } from '../../layout/AppShell'
+import { PriceProof } from '../marketIntelligence/PriceProof'
 
 interface FairPriceProps {
   crop?: string
@@ -279,6 +280,7 @@ export function FairPrice({ crop: cropProp }: FairPriceProps) {
             </section>
           </div>
         ) : null}
+        {priceData && <PriceProof key={priceData.upazila} price={priceData} />}
       </main>
     </AppShell>
   )

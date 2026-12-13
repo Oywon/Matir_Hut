@@ -11,7 +11,7 @@ from app.radar.indicators import (
     alert_level, buyer_concentration, farmer_distress, lot_age, price_velocity, release_gap, spread_index,
 )
 from app.radar.prices import market_day
-from app.radar.synthetic import generate
+from app.radar.synthetic import generate, ground_truth
 from app.security import create_access_token
 from app.seed import seed
 
@@ -104,6 +104,7 @@ def test_atomic_ingest_normalizes_bengali_units_and_separates_data(client, monke
 
 
 def test_demo_seed_and_radar_moderation_flow(client, monkeypatch):
+    monkeypatch.setattr(settings, "demo_mode", True)
     monkeypatch.setattr(settings, "internal_api_key", KEY["X-Internal-API-Key"])
     assert generate(market_day()) == generate(market_day())
     seed()
@@ -117,6 +118,18 @@ def test_demo_seed_and_radar_moderation_flow(client, monkeypatch):
     queue = client.get(f"{API}/alerts?simulated=true", headers=admin)
     assert queue.status_code == 200, queue.text
     alerts = queue.json()["alerts"]
+    points, fixtures = generate(market_day())
+    assert len({point.district for point in points}) == 64 and all(point.simulated for point in points)
+    strict_alerts = {item["lot_id"]: item for item in alerts if item.get("priority")}
+    for item in ground_truth(fixtures):
+        alert = strict_alerts.get(item["lot_id"])
+        if item["label"] in {"normal", "honest_long_holder"}:
+            assert alert is None
+        else:
+            expected = "high" if item["label"] == "planted_hoarding" else "normal"
+            assert alert is not None and alert["priority"] == expected, item
+            assert sum(rule["fired"] for rule in alert["indicators"]) == (3 if expected == "high" else 2)
+            assert alert["holding_lens"]["available"]
     assert all(item["simulated"] and item["level"] != "red" for item in alerts)
     assert all(rule in {
         (item["district"], indicator["name"])

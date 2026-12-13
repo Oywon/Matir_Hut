@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.models import MarketObservation, ProductionCost
 from app.radar.config import parameters
+from app.radar.calculations import offer_comparison, price_band
 from app.schemas import OnionTrendPoint, OnionTrendResponse, PriceRangeResponse
 
 MARKET_PREFIX = "[series]"
@@ -205,7 +206,10 @@ def onion_trend(db: Session, as_of: date) -> OnionTrendResponse:
     )
 
 
-def fair_price(db: Session, crop: str, district: str | None, upazila: str, as_of: date) -> PriceRangeResponse:
+def fair_price(
+    db: Session, crop: str, district: str | None, upazila: str, as_of: date,
+    offer: Decimal | None = None,
+) -> PriceRangeResponse:
     query = select(ProductionCost).filter_by(crop=crop, upazila=upazila)
     if district is not None:
         query = query.filter_by(district=district)
@@ -215,7 +219,8 @@ def fair_price(db: Session, crop: str, district: str | None, upazila: str, as_of
     if len(configs) > 1:
         raise HTTPException(422, "Provide a district to disambiguate this upazila")
     config = configs[0]
-    weight = parameters(db, "fair_price_cost_weight")["fair_price_cost_weight"]
+    config_values = parameters(db, "fair_price_cost_weight", "fair_price_amber_gap")
+    weight = config_values["fair_price_cost_weight"]
     points = price_points(db, as_of - timedelta(days=29), as_of, crop=crop, district=config.district,
                           upazila=upazila, simulated=config.simulated)
     market_points = [point for point in points if point.level == "farm_gate"]
@@ -231,6 +236,7 @@ def fair_price(db: Session, crop: str, district: str | None, upazila: str, as_of
     cost_plus = config.cost_per_kg * (1 + config.margin_rate)
     cost_weight = weight.value if market_median is not None else Decimal(1)
     mid = cost_weight * cost_plus + (1 - cost_weight) * (market_median or Decimal(0))
+    minimum, maximum = price_band(mid, config.range_rate)
     updates = [utc(config.updated_at), *(point.observed_at for rows in markets.values() for point in rows)]
     if weight.updated_at and market_median is not None:
         updates.append(utc(datetime.fromisoformat(weight.updated_at)))
@@ -241,8 +247,25 @@ def fair_price(db: Session, crop: str, district: str | None, upazila: str, as_of
         note += " All inputs are simulated."
     return PriceRangeResponse(
         crop=crop, district=config.district, upazila=upazila,
-        minimum=(mid * (1 - config.range_rate)).quantize(CENT, rounding=ROUND_HALF_UP),
-        maximum=(mid * (1 + config.range_rate)).quantize(CENT, rounding=ROUND_HALF_UP),
+        minimum=minimum, maximum=maximum,
+        components={
+            "production_cost_per_kg": config.cost_per_kg,
+            "transport_per_kg": None, "storage_loss_per_kg": None,
+            "margin_per_kg": cost_plus - config.cost_per_kg,
+            "local_reference_per_kg": market_median,
+            "cost_weight": cost_weight, "reference_weight": 1 - cost_weight,
+            "range_rate": config.range_rate, "unrounded_midpoint": mid,
+        },
+        provenance={"source": "rules", "formula_version": "v1", "data_date": latest or local_date(config.updated_at),
+                    "simulated": config.simulated},
+        weighted_contributions={
+            "cost": config.cost_per_kg * cost_weight,
+            "margin": (cost_plus - config.cost_per_kg) * cost_weight,
+            "reference": (market_median or Decimal(0)) * (1 - cost_weight),
+            "cost_plus_margin": cost_plus * cost_weight,
+        },
+        offer_comparison=offer_comparison(minimum, offer, config_values["fair_price_amber_gap"].value)
+        if offer is not None else None,
         production_cost_per_kg=config.cost_per_kg,
         methodology=(
             "Blend cost plus margin with the latest local market median, then apply the configured range."

@@ -7,6 +7,7 @@ import { getHomeRouteForRole, getNavItemsForRole } from '../auth/navigation'
 import { useAuth } from '../auth/useAuth'
 import { useLowBandwidth } from '../app/useLowBandwidth'
 import { useToast } from '../app/useToast'
+import { TourContext } from '../demo/TourContext'
 
 export function Brand() {
   return (
@@ -273,6 +274,7 @@ export function AppShell({
           </div>
         </div>
       )}
+      <TourContext />
 
       {isLowBandwidth && (
         <div className="low-bw-banner" role="status" aria-live="polite">

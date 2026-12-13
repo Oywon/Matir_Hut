@@ -6,6 +6,7 @@ from sqlalchemy import Boolean, CheckConstraint, DDL, DateTime, ForeignKey, Inde
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
+from app.demo_config import is_demo_account
 
 
 def new_id() -> str:
@@ -23,6 +24,10 @@ class User(Base):
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     token_version: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+    @property
+    def simulated(self) -> bool:
+        return is_demo_account(self) or self.phone.startswith("sim:")
 
 
 class ProductionCost(Base):
@@ -85,6 +90,10 @@ class SaleTransaction(Base):
     source: Mapped[str] = mapped_column(String(20), default="app")
     idempotency_key_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+    @property
+    def simulated(self) -> bool:
+        return self.source == "simulated"
 
 
 class BulkImportPreview(Base):

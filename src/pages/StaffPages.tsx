@@ -3,6 +3,7 @@ import { apiRequest } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { AppShell } from '../layout/AppShell'
 import { StaffWorkspace } from '../Workspaces'
+import { DemoAudit } from '../demo/DemoAudit'
 
 export function ModeratorPage() {
   const { t } = useTranslation()
@@ -36,6 +37,7 @@ export function AdminPage() {
           </div>
         </div>
         <StaffWorkspace api={apiRequest} role="admin" />
+        <DemoAudit />
       </main>
     </AppShell>
   )

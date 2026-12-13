@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.demo_config import is_demo_account
 from app.models import User
 
 
@@ -59,6 +60,8 @@ def current_user(
         raise unauthorized from None
     user = db.get(User, user_id)
     if user is None or payload.get("ver", 0) != user.token_version:
+        raise unauthorized
+    if is_demo_account(user) and not settings.demo_enabled:
         raise unauthorized
     return user
 

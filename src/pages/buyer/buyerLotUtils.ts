@@ -30,11 +30,11 @@ export function parsePositiveDecimalKg(raw: string): string | null {
 }
 
 /**
- * Converts a non-negative ASCII decimal string (up to 3 decimal places) into exact BigInt milli-kg.
+ * Converts a non-negative API quantity (up to 3 decimal places) into exact BigInt milli-kg.
  */
-export function toMilliKgBigInt(decimalStr: string | null | undefined): bigint | null {
-  if (!decimalStr) return null
-  const normalized = decimalStr.trim()
+export function toMilliKgBigInt(quantity: string | number | null | undefined): bigint | null {
+  if (quantity == null) return null
+  const normalized = String(quantity).trim()
   if (!/^(?:\d+)(?:\.\d{1,3})?$/.test(normalized)) {
     return null
   }

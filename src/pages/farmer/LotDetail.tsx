@@ -322,6 +322,9 @@ export function LotDetail() {
               </div>
             </section>
 
+            {lot.status === 'confirmed' && <Link className="button button-outline" to={`/transactions/${lot.id}/passport`}>
+              {t('build.passport')}
+            </Link>}
             <LotTimeline
               events={historyQuery.data?.events ?? []}
               isLoading={historyQuery.isPending}

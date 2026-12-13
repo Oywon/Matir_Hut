@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PriceProof } from './marketIntelligence/PriceProof'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -99,7 +100,7 @@ export function FarmerPricePage() {
           </div>
           <label className="location-select">
             <MapPin size={16} />
-            <select value={upazila} onChange={(event) => setUpazila(event.target.value)}>
+            <select aria-label={t('build.marketLocation')} value={upazila} onChange={(event) => setUpazila(event.target.value)}>
               <option>Faridpur Sadar</option>
               <option>Boalmari</option>
               <option>Nagarkanda</option>
@@ -200,6 +201,7 @@ export function FarmerPricePage() {
             </div>
           </>
         )}
+        {price.data && <PriceProof key={price.data.upazila} price={price.data} />}
         <PublicTools api={apiRequest} />
         <Link className="back-link" to="/">
           <ArrowDownRight size={15} /> {t('common.backHome')}

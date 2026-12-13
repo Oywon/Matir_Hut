@@ -1,7 +1,8 @@
 from collections.abc import Generator
+from contextlib import contextmanager
 import os
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
@@ -53,4 +54,24 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+McpSession = SessionLocal
+if settings.mcp_database_url:
+    mcp_url = validate_database_url(settings.mcp_database_url, settings.app_env)
+    mcp_engine = create_engine(mcp_url, pool_pre_ping=True)
+    McpSession = sessionmaker(bind=mcp_engine, autoflush=False)
+
+
+@contextmanager
+def readonly_session() -> Generator[Session, None, None]:
+    with McpSession() as db:
+        connection = db.connection()
+        postgres = connection.dialect.name == "postgresql"
+        connection.execute(text("SET TRANSACTION READ ONLY" if postgres else "PRAGMA query_only = ON"))
+        try:
+            yield db
+        finally:
+            if not postgres:
+                connection.execute(text("PRAGMA query_only = OFF"))
 

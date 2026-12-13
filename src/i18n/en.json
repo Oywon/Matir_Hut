@@ -1,4 +1,151 @@
 {
+  "build": {
+    "priceProof": "How was this calculated?",
+    "rules": "Calculated by rules ({{formula_version}}) · Inputs dated {{data_date}}",
+    "notRecorded": "Not recorded",
+    "priceFormula": "Add production cost and margin, blend with the local reference using the shown weights, then apply the range percentage on each side. The chart shows weighted contributions in BDT/kg.",
+    "offer": "Offered price (BDT/kg)",
+    "compare": "Compare offer",
+    "offerMeets": "Green · Offer meets the lower end of the range.",
+    "offerBelow": "{{status}} · At least {{amount}} BDT per ton below the range.",
+    "amber": "Amber",
+    "red": "Red",
+    "passport": "Lot Passport",
+    "passportUnavailable": "This lot passport is unavailable.",
+    "verified": "Hash verified",
+    "unverified": "Verification unavailable or failed",
+    "elapsed": "{{days}} days since the previous recorded stage",
+    "publicPassport": "Open public passport",
+    "shareDetails": "Publishing creates a link anyone can open to see stages, elapsed days and verification status.",
+    "share": "Publish and show QR code",
+    "simulator": "Impact Simulator",
+    "simulationNotice": "Simulation, not measured. A field pilot is required to prove real impact.",
+    "district": "District",
+    "marketLocation": "Market location",
+    "day": "Day {{day}}",
+    "flagAction": "Flag on day {{flag}} · Review action on day {{action}}",
+    "chartValues": "Selected day in BDT/kg · Without intervention {{without}} · With intervention {{with}}",
+    "without": "Without intervention",
+    "with": "With intervention",
+    "noScenario": "No scenario planted",
+    "assumptions": "Model assumptions",
+    "impactExplanation": "Stock may be held for legitimate reasons. Radar raises signals for review using heuristic thresholds. Authorities decide what action to take. The model uses the latest available portion of the spike period, up to 30 days, for household savings.",
+    "tour": "Guided demo",
+    "demoDisabled": "This server has demo mode turned off.",
+    "selectStep": "Select step",
+    "openStep": "Open step",
+    "demoPassword": "Seeded demo account password",
+    "demoLoginError": "Could not sign in to the seeded demo account. Check the demo password and server setup.",
+    "why": "Why this matters",
+    "nextStep": "Next step",
+    "endTour": "End tour",
+    "holdingLens": "Holding Lens",
+    "holdingStats": "Held {{days}} days · median {{median}} · MAD {{mad}} · score {{score}}",
+    "baselineUnavailable": "Baseline unavailable",
+    "calibration": "Heuristic, not calibrated",
+    "priority": {
+      "normal": "Normal priority",
+      "high": "High priority"
+    },
+    "indicator": {
+      "lot_age": "Lot age (days)",
+      "buyer_share": "Buyer share of district stock",
+      "retail_farm_ratio": "Retail-to-farm-gate ratio"
+    },
+    "threshold": "{{name}} · {{value}} (threshold {{threshold}})",
+    "reviewNotice": "Unusual pattern, please review.",
+    "noFlags": "No flags in the review queue.",
+    "alertCount": "Signals {{count}}",
+    "thresholdExceeded": "Above threshold",
+    "verify": "Verify chain",
+    "tamper": "Simulate tampering on a copy",
+    "tamperDetected": "The verifier detected the altered entry on the copy.",
+    "tamperUnavailable": "A valid chain with entry 23 is required for this demonstration.",
+    "openReview": "Open review",
+    "dismissReview": "Dismiss with explanation",
+    "reviewReason": "Review explanation",
+    "reviewSaved": "Review saved",
+    "publicThreshold": "Aggregate data · minimum group size {{count}}",
+    "role": {
+      "farmer": "Farmer",
+      "buyer": "Buyer"
+    },
+    "stage": {
+      "harvested": "Harvested",
+      "sold": "Sale recorded",
+      "confirmed": "Buyer confirmed",
+      "declared": "Stock declared",
+      "moved": "Stock moved or released"
+    },
+    "component": {
+      "production_cost_per_kg": "Production cost (BDT/kg)",
+      "transport_per_kg": "Transport (BDT/kg)",
+      "storage_loss_per_kg": "Storage loss (BDT/kg)",
+      "margin_per_kg": "Margin (BDT/kg)",
+      "local_reference_per_kg": "Local reference (BDT/kg)",
+      "cost_weight": "Cost weight (fraction)",
+      "reference_weight": "Local reference weight (fraction)",
+      "range_rate": "Range on each side (fraction)",
+      "unrounded_midpoint": "Unrounded midpoint (BDT/kg)"
+    },
+    "parameter": {
+      "deter_share": "Deterred share (fraction)",
+      "response_days": "Moderator response (days)",
+      "radar_lag": "Radar lag (days)",
+      "household_kg": "Household use (kg/month)",
+      "spike_days_saved": "Modelled spike days saved",
+      "farmer_gain_per_ton": "Modelled farmer gain (BDT/ton)",
+      "household_saving": "Modelled household saving (BDT/month)",
+      "lots_released_early": "Modelled lots released early",
+      "farm_gate": "Farm-gate price (BDT/kg)",
+      "retail": "Retail price (BDT/kg)",
+      "horizon_days": "Simulation length (days)",
+      "spike_start": "Spike start (day)",
+      "spike_length": "Spike length without intervention (days)",
+      "ramp_days": "Ramp length (days)",
+      "decay_without_days": "Decay without intervention (days)",
+      "decay_with_days": "Decay with intervention (days)",
+      "spike_premium": "Spike premium (fraction)",
+      "spike_threshold": "Spike threshold (multiple of base price)",
+      "farmer_gain_rate": "Farmer gain assumption (fraction)",
+      "monthly_days": "Monthly calculation window (days)",
+      "lots_over_threshold": "Lots over threshold on action day"
+    },
+    "tourSteps": {
+      "price": {
+        "title": "Fair price",
+        "why": "Farmers can see the inputs behind a price range and compare an offer."
+      },
+      "sale": {
+        "title": "Record a sale",
+        "why": "A sale record gives both sides a shared reference for quantity and price."
+      },
+      "confirm": {
+        "title": "Buyer confirmation",
+        "why": "The buyer can confirm the record or raise a dispute before stock appears."
+      },
+      "stock": {
+        "title": "Stock declaration",
+        "why": "Declared purpose and expected release help reviewers interpret holding time."
+      },
+      "audit": {
+        "title": "Verify the audit chain",
+        "why": "The verifier can detect an altered historical entry."
+      },
+      "moderator": {
+        "title": "Moderator review",
+        "why": "Signal values and thresholds give reviewers evidence for a follow-up."
+      },
+      "authority": {
+        "title": "Authority and public view",
+        "why": "Aggregates help officials and the public see market patterns while protecting participants."
+      },
+      "simulation": {
+        "title": "Impact simulation",
+        "why": "Scenario controls let you explore how the model responds to its assumptions."
+      }
+    }
+  },
   "brand": {
     "name": "স্বচ্ছহাট",
     "latin": "SwachchhoHat",

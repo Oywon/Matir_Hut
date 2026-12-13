@@ -14,14 +14,15 @@ from sqlalchemy.orm import Session
 from app.models import AuditEvent, InventoryLot, ModerationCase, ProductionCost, SaleTransaction, StockMovement
 from app.radar.config import SETTINGS, parameters
 from app.radar.indicators import (
-    alert_level, buyer_concentration, farmer_distress, lot_age, price_velocity, release_gap, spread_index,
+    alert_level, buyer_concentration, farmer_distress, holding_lens, holding_signals, lot_age,
+    price_velocity, release_gap, spread_index,
 )
 from app.radar.prices import beginning, local_date, price_points, stable_id, utc
 from app.services.audit import record_event
 
 ALERT_ENTITY = "radar_alert"
 NOTICE = "Unusual pattern, please review."
-CALIBRATION = "Pilot heuristics. Coverage depends on the observations and confirmed lots available."
+CALIBRATION = "Heuristic, not calibrated. Coverage depends on observations and confirmed lots."
 REVIEW_CHECKS = [
     "Check whether transport delays, seasonality or a change in market coverage explain the pattern.",
     "Verify stock counts, storage purpose and whether release records are complete.",
@@ -31,8 +32,8 @@ REVIEW_CHECKS = [
 def neutral_note(note: str) -> bool:
     normalized = unicodedata.normalize("NFKC", note).casefold()
     normalized = "".join(char for char in normalized if unicodedata.category(char) != "Cf")
-    return not re.search(r"\b(?:guilt\w*|crim(?:e\w*|inal\w*)|hoard(?:er|ers|ing)|fraud\w*)\b", normalized) and not any(
-        word in normalized for word in ("অপরাধী", "দোষী", "মজুতদার")
+    return not re.search(r"\b(?:guilt\w*|criminal\w*|hoarders?|fraud\w*|culprits?|offenders?)\b", normalized) and not any(
+        word in normalized for word in ("অপরাধী", "দোষী", "মজুতদার", "দোষারোপকারী")
     )
 
 
@@ -66,7 +67,7 @@ def market_indicators(points, as_of: date, config, quantities=()):
 
 
 def build_signals(db: Session, as_of: date) -> list[dict]:
-    config = parameters(db, *(key for key in SETTINGS if key != "fair_price_cost_weight"))
+    config = parameters(db, *(key for key in SETTINGS if not key.startswith("fair_price_")))
     config_used = {key: asdict(value) for key, value in config.items()}
     end = beginning(as_of + timedelta(days=1))
     fortnight = as_of - timedelta(days=13)
@@ -95,9 +96,34 @@ def build_signals(db: Session, as_of: date) -> list[dict]:
     volumes = defaultdict(lambda: defaultdict(Decimal))
     farmers = defaultdict(set)
     signals = []
+    stock = defaultdict(lambda: defaultdict(Decimal))
+    histories = defaultdict(list)
+    for lot, sale, last_release, released_kg in lots:
+        simulated = sale.source == "simulated"
+        if lot.remaining_quantity_kg > 0:
+            stock[(sale.crop, sale.district, simulated)][sale.buyer_id] += lot.remaining_quantity_kg
+    # Compare with completed releases from prior occurrences of the same season.
+    historic = db.execute(
+        select(SaleTransaction.crop, SaleTransaction.district, SaleTransaction.upazila, SaleTransaction.source,
+               SaleTransaction.sale_date, released.c.last_release)
+        .join(InventoryLot, InventoryLot.transaction_id == SaleTransaction.id)
+        .join(released, released.c.lot_id == InventoryLot.id)
+        .where(SaleTransaction.status == "confirmed", SaleTransaction.sale_date < beginning(date(as_of.year, 1, 1)),
+               released.c.released_kg == InventoryLot.original_quantity_kg)
+    )
+    for crop, district, upazila, source, sale_date, last_release in historic:
+        acquired = local_date(sale_date)
+        histories[(crop, district, upazila, source == "simulated", (acquired.month - 1) // 3)].append(
+            (local_date(last_release) - acquired).days
+        )
+    ratios = {}
+    for group, points in groups.items():
+        market_rules, _ = market_indicators(points, as_of, config)
+        spread = market_rules[0].value
+        ratios[group] = spread + 1 if spread is not None else None
 
-    def add_signal(group, subject, rules, **details):
-        level = alert_level(rules)
+    def add_signal(group, subject, rules, priority=None, **details):
+        level = ("orange" if priority == "high" else "yellow") if priority else alert_level(rules)
         if level == "green":
             return
         crop, district, upazila, simulated = group
@@ -106,6 +132,7 @@ def build_signals(db: Session, as_of: date) -> list[dict]:
             "district": district, "upazila": upazila, "simulated": simulated, "as_of": as_of,
             "scope": "lot" if subject != "market" else "market",
             "explanation": NOTICE, "requires_human_review": True, "uncertainty_note": CALIBRATION,
+            "calibrated": False, "priority": priority,
             "checks": REVIEW_CHECKS, "configuration": config_used, "indicators": [pack(rule) for rule in rules],
             **details,
         }, custom_encoder={Decimal: str}))
@@ -129,6 +156,26 @@ def build_signals(db: Session, as_of: date) -> list[dict]:
             farmer_distress(sale.price_per_kg if local_date(sale.sale_date) >= local_date(recent_start) else None,
                             cost.cost_per_kg if cost else None),
         ]
+        if lot.remaining_quantity_kg > 0:
+            days = (as_of - acquired).days
+            buyer_stock = stock[(sale.crop, sale.district, group[3])]
+            holding = holding_signals(
+                days, sum(buyer_stock.values()), buyer_stock[sale.buyer_id], ratios.get(group),
+                normal * config["holding_age_multiplier"].value if normal is not None else None,
+                config["holding_buyer_share"].value, config["holding_retail_ratio"].value,
+            )
+            count = sum(rule.fired for rule in holding)
+            if count >= 2:
+                baseline = histories[(*group, (acquired.month - 1) // 3)]
+                add_signal(group, lot.id, holding, priority="high" if count == 3 else "normal",
+                           lot_id=lot.id, transaction_id=sale.id, holding_lens=holding_lens(days, baseline),
+                           sources=["Buyer-confirmed lot ledger", "Paired retail and farm-gate observations"],
+                           cost_version=None)
+                continue
+            # Preserve operational alerts for overdue releases and below-cost
+            # sales without creating an alert for holding time alone.
+            if not any(rule.fired for rule in rules[1:]):
+                continue
         add_signal(group, lot.id, rules, lot_id=lot.id, transaction_id=sale.id,
                    sources=sorted({"Buyer-confirmed lot ledger", *([cost.source_label] if cost else [])}),
                    cost_version=cost.version if cost is not None else None)
@@ -224,7 +271,7 @@ def stored_alerts(db: Session, alert_id: str | None = None, include_cleared: boo
         if state.event_type == "radar_cleared":
             status = "cleared"
         alerts.append({**alert, "created_at": event.occurred_at, "decision": decision, "status": status})
-    return alerts
+    return sorted(alerts, key=lambda alert: (alert["level"] != "red", alert.get("priority") != "high"))
 
 
 def lot_alert(db: Session, lot: InventoryLot, sale: SaleTransaction) -> dict | None:
@@ -248,5 +295,6 @@ def queue_flags(db: Session) -> list[dict]:
         "alert_id": alert["id"], "level": alert["level"], "district": alert["district"],
         "created_at": alert["created_at"], "status": alert["status"], "sources": alert["sources"],
         "upazila": alert["upazila"], "simulated": alert["simulated"],
+        "priority": alert.get("priority"), "holding_lens": alert.get("holding_lens"), "calibrated": False,
         "explanation": NOTICE, "indicators": alert["indicators"], "requires_human_review": True,
     } for alert in alerts]

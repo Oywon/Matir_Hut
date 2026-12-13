@@ -270,6 +270,9 @@ export function Lots() {
                       </p>
                     ) : (
                       <div className="buyer-lot-footer">
+                        <Link to={`/lots/${lot.id}/passport`} className="button button-outline touch-target">
+                          {t('build.passport')}
+                        </Link>
                         {lifecycle.canDeclare || lifecycle.canRelease ? (
                           <div className="pending-lot-actions">
                             {lifecycle.canDeclare ? (

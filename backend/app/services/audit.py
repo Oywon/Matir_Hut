@@ -1,6 +1,7 @@
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
+from itertools import groupby
 from typing import Any
 
 from sqlalchemy import select, update
@@ -113,18 +114,13 @@ def record_event(
     return event
 
 
-def verify_entity_chain(db: Session, entity_type: str, entity_id: str) -> bool:
-    events = db.scalars(
-        select(AuditEvent)
-        .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
-        .order_by(AuditEvent.occurred_at, AuditEvent.id)
-    ).all()
+def first_broken_event(events) -> str | None:
     previous_hash = ""
     for event in events:
         try:
             payload = json.loads(event.payload_json)
-        except json.JSONDecodeError:
-            return False
+        except (json.JSONDecodeError, TypeError):
+            return event.id
         expected = hashlib.sha256(
             _canonical_event(
                 event.entity_type,
@@ -137,46 +133,49 @@ def verify_entity_chain(db: Session, entity_type: str, entity_id: str) -> bool:
             ).encode("utf-8")
         ).hexdigest()
         if event.previous_hash != previous_hash or event.event_hash != expected:
-            return False
+            return event.id
         previous_hash = event.event_hash
-    return True
+    return None
+
+
+def verify_entity_chain(db: Session, entity_type: str, entity_id: str) -> bool:
+    events = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
+        .order_by(AuditEvent.occurred_at, AuditEvent.id)
+    )
+    return first_broken_event(events) is None
 
 
 def verify_audit_log(db: Session) -> dict[str, Any]:
     """Verify every entity chain and report the first broken event per chain."""
-    entities = db.execute(
-        select(AuditEvent.entity_type, AuditEvent.entity_id)
-        .distinct()
-        .order_by(AuditEvent.entity_type, AuditEvent.entity_id)
-    ).all()
     broken: list[dict[str, str]] = []
-    for entity_type, entity_id in entities:
-        events = db.scalars(
-            select(AuditEvent)
-            .where(AuditEvent.entity_type == entity_type, AuditEvent.entity_id == entity_id)
-            .order_by(AuditEvent.occurred_at, AuditEvent.id)
-        ).all()
-        previous_hash = ""
-        for event in events:
-            try:
-                payload = json.loads(event.payload_json)
-            except (json.JSONDecodeError, TypeError):
-                broken.append({"entity_type": entity_type, "entity_id": entity_id, "event_id": event.id})
-                break
-            expected_hash = hashlib.sha256(
-                _canonical_event(
-                    event.entity_type,
-                    event.entity_id,
-                    event.actor_id,
-                    event.event_type,
-                    event.occurred_at,
-                    payload,
-                    previous_hash,
-                ).encode("utf-8")
-            ).hexdigest()
-            if event.previous_hash != previous_hash or event.event_hash != expected_hash:
-                broken.append({"entity_type": entity_type, "entity_id": entity_id, "event_id": event.id})
-                break
-            previous_hash = event.event_hash
-    return {"valid": not broken, "entity_count": len(entities), "broken_chains": broken}
+    count = 0
+    events = db.scalars(select(AuditEvent)
+                        .order_by(AuditEvent.entity_type, AuditEvent.entity_id, AuditEvent.occurred_at, AuditEvent.id)
+                        .execution_options(yield_per=500))
+    for (entity_type, entity_id), chain in groupby(events, key=lambda event: (event.entity_type, event.entity_id)):
+        count += 1
+        event_id = first_broken_event(chain)
+        if event_id is not None:
+            broken.append({"entity_type": entity_type, "entity_id": entity_id, "event_id": event_id})
+    return {"valid": not broken, "entity_count": count, "broken_chains": broken}
+
+
+def simulate_chain_tamper(db: Session) -> dict:
+    from types import SimpleNamespace
+
+    sample = db.scalars(select(AuditEvent).order_by(AuditEvent.occurred_at, AuditEvent.id).offset(22).limit(1)).first()
+    if sample is None:
+        return {"simulated": True, "available": False}
+    chain = db.scalars(select(AuditEvent).filter_by(entity_type=sample.entity_type, entity_id=sample.entity_id)
+                       .order_by(AuditEvent.occurred_at, AuditEvent.id))
+    fields = ("id", "actor_id", "event_type", "occurred_at", "payload_json", "previous_hash",
+              "event_hash", "entity_type", "entity_id")
+    copied = [SimpleNamespace(**{name: getattr(event, name) for name in fields}) for event in chain]
+    original_valid = first_broken_event(copied) is None
+    next(event for event in copied if event.id == sample.id).payload_json = '{"simulation":"altered entry"}'
+    return {"simulated": True, "available": True, "entry": 23,
+            "detected": original_valid and first_broken_event(copied) == sample.id,
+            "original_valid": original_valid}
 

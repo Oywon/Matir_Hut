@@ -5,8 +5,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    watch: { ignored: ['**/.pytest_cache/**', '**/test-results/**', '**/*.db'] },
     proxy: {
-      '/api': 'http://localhost:8000',
+      '/api': process.env.MATIR_HUT_API_PROXY ?? 'http://localhost:8000',
     },
   },
 })

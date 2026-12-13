@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.core.db import Base, SessionLocal, engine
 from app.core.config import settings
+from app.demo_config import DEMO_ACCOUNTS, is_demo_account
 from app.models import MarketObservation, ProductionCost, User
 from app.radar.config import lock_job
 from app.radar.engine import recompute
@@ -18,28 +19,26 @@ from app.security import hash_password
 def seed() -> None:
     if settings.app_env != "development":
         raise RuntimeError("Synthetic demo seeding is allowed only when APP_ENV=development")
+    if not settings.demo_enabled:
+        raise RuntimeError("Set DEMO_MODE=true to create synthetic demo accounts and market records")
     demo_password = os.getenv("DEMO_PASSWORD") or secrets.token_urlsafe(18)
     if len(demo_password) < 10:
         raise ValueError("DEMO_PASSWORD must contain at least 10 characters")
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         lock_job(db)
-        demo_accounts = [
-            ("Farmer Demo", "+8801700000001", "farmer"),
-            ("Buyer Demo", "+8801700000002", "buyer"),
-            ("Moderator Demo", "+8801700000003", "moderator"),
-            ("Authority Demo", "+8801700000004", "authority"),
-            ("Admin Demo", "+8801700000005", "admin"),
-        ]
         users: dict[str, User] = {}
         newly_created: list[str] = []
-        for name, phone, role in demo_accounts:
+        for role, phone in DEMO_ACCOUNTS.items():
+            name = f"{role.title()} Demo"
             user = db.scalar(select(User).where(User.phone == phone))
             if user is None:
                 user = User(name=name, phone=phone, role=role, password_hash=hash_password(demo_password))
                 db.add(user)
                 db.flush()
                 newly_created.append(phone)
+            elif not is_demo_account(user):
+                raise RuntimeError("A demo phone number belongs to a different account. Use a dedicated demo database.")
             users[role] = user
 
         config = db.scalar(

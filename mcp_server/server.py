@@ -24,6 +24,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from fastapi import HTTPException
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
@@ -33,17 +34,17 @@ from sqlalchemy import select
 from app.api import (
     radar_flags,
 )
-from app.core.db import SessionLocal
+from app.core.db import readonly_session
 from app.models import (
     CaseAppeal,
     CaseEvidence,
     CaseEvidenceFile,
     InventoryLot,
-    MarketObservation,
     ModerationCase,
-    ProductionCost,
     SaleTransaction,
 )
+from app.radar.passport import passport
+from app.radar.prices import fair_price, market_day
 from app.services.audit import verify_entity_chain
 
 from mcp_server.auth import CallerIdentity, authenticate, new_request_id, require_role
@@ -223,58 +224,31 @@ def get_fair_price(
         return _rejection(exc, "get_fair_price", caller)
 
     try:
-        with SessionLocal() as db:
-            config = db.scalar(
-                select(ProductionCost).where(
-                    ProductionCost.crop == request.crop,
-                    ProductionCost.district == request.district,
-                    ProductionCost.upazila == request.upazila,
-                )
-            )
-            if config is None:
-                raise McpToolError(
-                    "not_found",
-                    "No price calculation inputs are available for this crop and location.",
-                )
-            # Same arithmetic as the fair-range endpoint: cost x (1 + margin),
-            # then a symmetric range around that base.
-            base = config.cost_per_kg * (Decimal("1") + config.margin_rate)
-            minimum = (base * (Decimal("1") - config.range_rate)).quantize(Decimal("0.01"))
-            maximum = (base * (Decimal("1") + config.range_rate)).quantize(Decimal("0.01"))
-            observations = db.scalars(
-                select(MarketObservation)
-                .where(
-                    MarketObservation.crop == request.crop,
-                    MarketObservation.district == request.district,
-                    MarketObservation.upazila == request.upazila,
-                )
-                .order_by(MarketObservation.observed_at.desc())
-                .limit(10)
-            ).all()
+        with readonly_session() as db:
+            try:
+                proof = fair_price(db, request.crop, request.district, request.upazila, market_day())
+            except HTTPException as exc:
+                raise McpToolError("not_found", str(exc.detail)) from None
+            serialized = proof.model_dump(mode="json")
             payload = FairPriceOutput(
                 request_id=caller.request_id,
-                crop=request.crop,
-                district=request.district,
-                upazila=request.upazila,
-                minimum=float(minimum),
-                maximum=float(maximum),
-                production_cost_per_kg=float(config.cost_per_kg),
-                methodology=(
-                    "Production cost x (1 + configured margin), with a configured symmetric "
-                    "range. This is guidance, not a validated or mandatory price."
-                ),
+                crop=proof.crop,
+                district=proof.district,
+                upazila=proof.upazila,
+                minimum=float(proof.minimum),
+                maximum=float(proof.maximum),
+                production_cost_per_kg=float(proof.production_cost_per_kg),
+                methodology=proof.methodology,
                 market_observations=[
                     MarketObservationModel(
-                        market=item.market,
-                        price_per_kg=float(item.price_per_kg),
-                        source_label=item.source_label,
-                        observed_at=item.observed_at.isoformat(),
-                        simulated=bool(item.simulated),
-                    )
-                    for item in observations
+                        market=item["market"], price_per_kg=float(item["price_per_kg"]),
+                        source_label=item["source"], observed_at=item["observed_at"], simulated=item["simulated"],
+                    ) for item in serialized["market_observations"]
                 ],
-                source_label=config.source_label,
-                simulated=bool(config.simulated or any(item.simulated for item in observations)),
+                source_label=proof.source_label,
+                simulated=proof.simulated,
+                components=serialized["components"],
+                provenance=serialized["provenance"],
                 disclaimer=_DISCLAIMER,
             )
     except McpToolError as exc:
@@ -338,7 +312,7 @@ def get_lot_status(
         return _rejection(exc, "get_lot_status", caller)
 
     try:
-        with SessionLocal() as db:
+        with readonly_session() as db:
             lot = db.get(InventoryLot, request.lot_id)
             if lot is None:
                 raise McpToolError("not_found", "No inventory lot exists with that id.")
@@ -365,6 +339,7 @@ def get_lot_status(
                 created_at=lot.created_at.isoformat(),
                 buyer_id=lot.buyer_id,
                 transaction_status=transaction.status if transaction else "unknown",
+                passport=passport(db, lot, transaction) if transaction else None,
                 disclaimer=_DISCLAIMER,
             )
     except McpToolError as exc:
@@ -425,7 +400,7 @@ def list_alerts(
         return _rejection(exc, "list_alerts", caller)
 
     try:
-        with SessionLocal() as db:
+        with readonly_session() as db:
             screening = radar_flags(db, caller)
             flags = screening.get("flags", [])
             if request.flag_type:
@@ -536,7 +511,7 @@ def get_evidence_pack(
         return _rejection(exc, "get_evidence_pack", caller)
 
     try:
-        with SessionLocal() as db:
+        with readonly_session() as db:
             case = db.get(ModerationCase, request.case_id)
             if case is None:
                 raise McpToolError("not_found", "No moderation case exists with that id.")
