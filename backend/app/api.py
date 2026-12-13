@@ -12,12 +12,13 @@ from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Requ
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.config import settings
+from app.demo_config import DEMO_ACCOUNTS, is_demo_account
 from app.models import (
     CaseAppeal,
     CaseEvidence,
@@ -77,7 +78,7 @@ from app.radar.engine import ALERT_ENTITY, lot_alert, neutral_note, queue_flags,
 from app.radar.prices import MARKET_PREFIX, fair_price, local_date, market_day, onion_trend
 from app.radar.synthetic import FIXTURE_LOGIN_PREFIX
 from app.security import create_access_token, current_user, hash_password, require_roles, verify_password
-from app.services.audit import record_event, verify_audit_log, verify_entity_chain
+from app.services.audit import record_event, simulate_chain_tamper, verify_audit_log, verify_entity_chain
 from app.services.evidence_storage import (
     EvidenceStorageUnavailable,
     create_evidence_download_url,
@@ -301,6 +302,8 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
             headers={"Retry-After": "900"},
         )
     user = db.scalar(select(User).where(User.phone == payload.phone.strip()))
+    if is_demo_account(user) and not settings.demo_enabled:
+        user = None
     password_valid = verify_password(payload.password, user.password_hash if user is not None else None)
     if user is None or not password_valid:
         _record_login_failure(db, buckets, now)
@@ -552,7 +555,8 @@ def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db
         db.commit()
         raise unauthorized
     user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
-    if user is None or (settings.app_env == "production" and not user.phone_verified):
+    if (user is None or (settings.app_env == "production" and not user.phone_verified)
+            or (is_demo_account(user) and not settings.demo_enabled)):
         session.revoked_at = now
         db.commit()
         raise unauthorized
@@ -578,9 +582,12 @@ def me(user: User = Depends(current_user)):
 
 @router.get("/buyers", response_model=list[BuyerOption])
 def buyers(db: Session = Depends(get_db), _user: User = Depends(current_user)):
-    return db.scalars(select(User).where(
+    query = select(User).where(
         User.role == "buyer", User.phone.not_like(f"{FIXTURE_LOGIN_PREFIX}%"),
-    ).order_by(User.name)).all()
+    )
+    if not settings.demo_enabled:
+        query = query.where(or_(User.phone != DEMO_ACCOUNTS["buyer"], User.name != "Buyer Demo"))
+    return db.scalars(query.order_by(User.name)).all()
 
 
 @router.get("/prices/fair-range", response_model=PriceRangeResponse)
@@ -845,7 +852,7 @@ def create_transaction(
         sale_date=datetime.combine(payload.sale_date, time.min, tzinfo=timezone.utc),
         notes=payload.notes,
         status="pending",
-        source="app",
+        source="simulated" if is_demo_account(user) or is_demo_account(buyer) else "app",
     )
     transaction.idempotency_key_hash = key_hash
     db.add(transaction)
@@ -861,6 +868,7 @@ def create_transaction(
             "crop": transaction.crop,
             "quantity_kg": str(transaction.quantity_kg),
             "price_per_kg": str(transaction.price_per_kg),
+            "sale_date": payload.sale_date.isoformat(),
             "source": transaction.source,
         },
     )
@@ -1018,7 +1026,7 @@ def confirm_bulk_lots(
             sale_date=datetime.combine(sale.sale_date, time.min, tzinfo=timezone.utc),
             notes=sale.notes,
             status="pending",
-            source="bulk",
+            source="simulated" if is_demo_account(user) or is_demo_account(buyer) else "bulk",
             idempotency_key_hash=_idempotency_hash(f"{batch.id}:{row['row_number']}"),
         )
         db.add(transaction)
@@ -1034,7 +1042,8 @@ def confirm_bulk_lots(
                 "crop": transaction.crop,
                 "quantity_kg": str(transaction.quantity_kg),
                 "price_per_kg": str(transaction.price_per_kg),
-                "source": "bulk",
+                "source": transaction.source,
+                "sale_date": sale.sale_date.isoformat(),
                 "batch_id": batch.id,
                 "row_number": row["row_number"],
             },
@@ -1121,6 +1130,19 @@ def verify_audit_log_endpoint(
     _user: User = Depends(require_roles("admin")),
 ):
     return verify_audit_log(db)
+
+
+@router.get("/demo/status")
+def demo_status():
+    return {"enabled": settings.demo_enabled, "accounts": DEMO_ACCOUNTS if settings.demo_enabled else {}}
+
+
+@router.get("/demo/audit/simulate-tamper")
+def demo_tamper(db: Session = Depends(get_db),
+                _user: User = Depends(require_roles("admin"))):
+    if not settings.demo_enabled:
+        raise HTTPException(404, "Demo mode is disabled")
+    return simulate_chain_tamper(db)
 
 
 @router.post("/transactions/{transaction_id}/confirm", response_model=SaleResponse)
@@ -1319,12 +1341,13 @@ def release_lot_alias(
 
 @router.get("/inventory/lots")
 def list_lots(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    query = select(InventoryLot)
+    query = select(InventoryLot, SaleTransaction.source).join(SaleTransaction, SaleTransaction.id == InventoryLot.transaction_id)
     if user.role == "buyer":
         query = query.where(InventoryLot.buyer_id == user.id)
     elif user.role not in {"moderator", "admin"}:
         raise HTTPException(status_code=403, detail="Insufficient role")
-    return db.scalars(query.order_by(InventoryLot.created_at.desc())).all()
+    return [{**jsonable_encoder(lot), "simulated": source == "simulated"}
+            for lot, source in db.execute(query.order_by(InventoryLot.created_at.desc()))]
 
 
 @router.post("/inventory/lots/{lot_id}/declaration")

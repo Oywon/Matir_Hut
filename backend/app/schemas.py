@@ -64,6 +64,7 @@ class UserResponse(BaseModel):
     phone: str
     role: str
     phone_verified: bool = False
+    simulated: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -72,6 +73,7 @@ class BuyerOption(BaseModel):
     id: str
     name: str
     role: str
+    simulated: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -118,6 +120,7 @@ class SaleResponse(BaseModel):
     sale_date: datetime
     status: str
     source: str
+    simulated: bool = False
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -198,6 +201,10 @@ class PriceRangeResponse(BaseModel):
     source_label: str
     simulated: bool
     updated_at: datetime
+    components: dict[str, Decimal | None] = Field(default_factory=dict)
+    provenance: dict[str, str | date | bool] = Field(default_factory=dict)
+    offer_comparison: dict[str, Decimal | str] | None = None
+    weighted_contributions: dict[str, Decimal] = Field(default_factory=dict)
 
 
 class OnionTrendPoint(BaseModel):
@@ -267,7 +274,11 @@ class AdminConfigUpdate(BaseModel):
         "repeated_terms_limit",
         "normal_storage_days",
         "fair_price_cost_weight",
+        "fair_price_amber_gap",
         "spread_ratio_limit",
+        "holding_age_multiplier",
+        "holding_buyer_share",
+        "holding_retail_ratio",
         "declared_storage_extra_days",
         "release_gap_days",
         "buyer_hhi_limit",

@@ -14,3 +14,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run lint
+      - run: npm run test:run -- --maxWorkers=2
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: development
+      DEMO_MODE: "true"
+      DATABASE_URL: sqlite:///./swachchhohat-demo.db
+      SECRET_KEY: ci-browser-demo-key-local-tests-only
+      DEMO_PASSWORD: ci-browser-demo-password-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: pip install -r requirements.txt
+        working-directory: backend
+      - run: python -m app.reset_demo --confirm
+        working-directory: backend
+      - run: npm run test:browser

@@ -8,8 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "sqlite:///./swachchhohat.db"
+    mcp_database_url: str = ""
     secret_key: str = ""
     internal_api_key: str = ""
+    demo_mode: bool = False
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
 
@@ -24,6 +26,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_secret(self):
+        if self.demo_mode and self.app_env != "development":
+            raise ValueError("DEMO_MODE requires APP_ENV=development")
         if not self.secret_key:
             if self.app_env == "production":
                 raise ValueError("SECRET_KEY must be configured in production")
@@ -35,6 +39,10 @@ class Settings(BaseSettings):
         if self.app_env == "production" and self.database_url.startswith("sqlite"):
             raise ValueError("DATABASE_URL must use a persistent PostgreSQL database in production")
         return self
+
+    @property
+    def demo_enabled(self) -> bool:
+        return self.demo_mode and self.app_env == "development"
 
     @property
     def allowed_origins(self) -> list[str]:

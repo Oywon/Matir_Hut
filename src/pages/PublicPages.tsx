@@ -5,9 +5,11 @@ import { apiRequest } from '../api/client'
 import { AppShell } from '../layout/AppShell'
 import { PublicTools } from '../Workspaces'
 import { PlaceholderCard } from './PlaceholderCard'
+import { useDemoStatus } from '../demo/tour'
 
 export function PublicPage() {
   const { t } = useTranslation()
+  const demo = useDemoStatus()
   return (
     <AppShell>
       <main className="container market-main">
@@ -22,6 +24,8 @@ export function PublicPage() {
           </Link>
         </div>
         <PublicTools api={apiRequest} />
+        <Link to="/simulation" className="button button-outline">{t('build.simulator')}</Link>
+        {demo.data?.enabled && <Link to="/demo" className="button button-outline">{t('build.tour')}</Link>}
       </main>
     </AppShell>
   )

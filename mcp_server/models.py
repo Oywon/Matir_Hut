@@ -45,6 +45,8 @@ class FairPriceOutput(BaseModel):
     source_label: str
     simulated: bool
     disclaimer: str
+    components: dict[str, Any] = Field(default_factory=dict)
+    provenance: dict[str, Any] = Field(default_factory=dict)
 
 
 class LotStatusInput(BaseModel):
@@ -70,6 +72,7 @@ class LotStatusOutput(BaseModel):
     buyer_id: str
     transaction_status: str
     disclaimer: str
+    passport: dict[str, Any] | None = None
 
 
 class AlertInput(BaseModel):

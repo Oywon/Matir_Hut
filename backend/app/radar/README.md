@@ -4,7 +4,11 @@ The API is mounted under `/api/v1`. The original fair-range and moderation route
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /prices/fair` | Uses `upazila`, optional `district`, `date` and `crop`. Returns the Decimal-based range, the input values and sources, and a data-coverage note. |
+| `GET /prices/fair` | Uses `upazila`, optional `district`, `date`, `crop` and `offer`. Returns the range, exact calculation components, provenance and the optional offer comparison in BDT per ton. |
+| `GET /lots/{id}/passport` | Participant or reviewer timeline with audit verification. The transaction-scoped equivalent is `GET /transactions/{id}/passport`. |
+| `POST /lots/{id}/passport/share` | The lot owner publishes an opaque share code. The publication is recorded in the existing audit ledger. |
+| `GET /public/passport/{code}` | Published stages, elapsed days and verification status. Identifiers, actor details, dates, quantities and geography are omitted. |
+| `GET /simulation/impact` | Modelled daily price curves, counters and assumption bounds for a district; accepts transient parameter overrides. |
 | `GET /prices/series` | Returns daily aggregated BDT/kg ranges by source, upazila and market level. Filter with district, upazila, crop, start, end, level and simulated. |
 | `GET /public/summary` | Applies the existing contributor count, quantity and price coarsening to either real or simulated confirmed lots. |
 | `GET /public/indicators` | Publishes price-based market signals and their sources. Named evidence and buyer volumes are restricted to reviewers. |
@@ -19,6 +23,8 @@ The fair range uses the most recent matching farm-gate observations within 30 Dh
 Runtime config revisions manage `fair_price_cost_weight`, `spread_ratio_limit`, `normal_storage_days`, `declared_storage_extra_days`, `release_gap_days`, `buyer_hhi_limit`, and `price_velocity_limit`. The initial pilot settings are version 0. Age screening remains unevaluated until an administrator supplies a clearly marked placeholder; the development seed supplies one. Price spread compares farm-gate and retail on the latest paired date. Velocity compares median daily retail prices across successive seven-day windows. HHI uses confirmed quantities over 30 days with at least five contributing farmers.
 
 Alert snapshots and reviewer decisions use the existing append-only ledger. The scheduler retains an episode's opening evidence and appends a new snapshot when the fired rules or their config versions change. A clear or renewed review is auditable. Lot alerts can be referred to the existing appealable moderation case workflow.
+
+Holding priority uses the number of fired age, district buyer share and retail-to-farm-gate ratio signals. Two signals enter the holding queue, and three receive high priority. The historical Holding Lens provides context only. Both MCP entry points use a read-only transaction on PostgreSQL and SQLite query-only mode. Set `MCP_DATABASE_URL` to a PostgreSQL login with `SELECT` privileges for an independent database permission boundary.
 
 ## Import a price series
 

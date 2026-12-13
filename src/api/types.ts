@@ -103,6 +103,11 @@ export interface PriceRange {
   minimum: string
   maximum: string
   midpoint?: string | null
+  as_of?: string
+  components?: Record<string, string | null>
+  provenance?: { source: 'rules'; formula_version: string; data_date: string; simulated: boolean }
+  offer_comparison?: { status: 'green' | 'amber' | 'red'; gap_bdt_per_ton: string }
+  weighted_contributions?: { cost: string; margin: string; reference: string; cost_plus_margin: string }
   currency: string
   unit: string
   methodology: string

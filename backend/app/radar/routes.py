@@ -1,5 +1,6 @@
 import csv
 from datetime import date, timedelta
+from decimal import Decimal
 import hmac
 import json
 from statistics import median
@@ -38,12 +39,13 @@ def fair(
     district: str | None = Query(default=None, min_length=2, max_length=80),
     crop: str = Query(default="onion", min_length=2, max_length=80),
     as_of: date | None = Query(default=None, alias="date"),
+    offer: Decimal | None = Query(default=None, ge=0, max_digits=12, decimal_places=2),
     db: Session = Depends(get_db),
 ):
     today = market_day()
     if as_of and not date(1900, 1, 1) <= as_of <= today:
         raise HTTPException(422, "Date must be between 1900 and today")
-    return fair_price(db, crop, district, upazila, as_of or today)
+    return fair_price(db, crop, district, upazila, as_of or today, offer)
 
 
 def _series_window(start: date | None, end: date | None) -> tuple[date, date]:

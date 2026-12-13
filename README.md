@@ -157,7 +157,23 @@ The Vite development server is configured to proxy `/api` requests to the backen
 
 #### Interactive Bangladesh demo
 
-Open `/demo` (or choose **ইন্টারেক্টিভ ডেমো** from the home page) to explore the farmer, buyer, moderator, authority, and admin views without a backend account. The market page also includes selectable Bangladesh pilot areas and crops. Demo actions such as sale submission, buyer confirmation, stock declaration/release, and notifications update browser-local sample data; use **ডেমো sample data reset** to restore the examples. Names, prices, transactions, and market indicators in this mode are synthetic examples, not current or official Bangladesh market data. They are not sent to the backend.
+[View the demo screenshots](docs/demo/matir-hut-demo.png)
+
+Set `APP_ENV=development`, `DEMO_MODE=true`, and `DATABASE_URL=sqlite:///./swachchhohat-demo.db` in the backend environment. Use a stable local `SECRET_KEY` to keep generated passport links valid across restarts. From `backend/`, run `python -m app.reset_demo --confirm` to migrate and seed a dedicated demo database. The command requires a stopped demo server and checks the seed marker in any existing target before replacing it.
+
+Start the API and frontend, then open `/demo`. Enter the seeded account password when the tour changes roles. The eight steps lead through fair prices, recording a sale, buyer confirmation, declaring stock, audit verification, moderator review, authority reporting and the simulator. The admin screen can demonstrate tampering in a copy of the audit chain. To rerun the tour from a clean database, stop the local API and use the same reset command.
+
+### Real
+
+Sale confirmations, stock changes, moderator decisions, price guidance and audit verification run through the application and are stored in its database. A buyer can publish a lot passport containing stages, elapsed days and verification status. Public market summaries use contributor thresholds.
+
+### Simulated
+
+The guided demo uses labelled synthetic records. The Impact Simulator uses configurable assumptions and reports modelled outcomes. See [the data generator](docs/data-generator.md) for its scope and labelled scenarios.
+
+### Planned
+
+Field calibration, measured impact, broader live market-data coverage, a production launch, vector retrieval, an advisory assistant, and n8n automation remain planned.
 
 ## Vercel multi-service deployment
 
@@ -193,9 +209,9 @@ The database seed script creates the following development-only accounts. On the
 | Authority | +8801700000004 |
 | Administrator | +8801700000005 |
 
-**Important:** The seeder refuses to run unless `APP_ENV=development`. These accounts are intended exclusively for local development and demonstration. Never reuse their credentials in a deployed environment.
+**Important:** The seeder requires `APP_ENV=development` and `DEMO_MODE=true`. These accounts are intended exclusively for local development and demonstration.
 
-Phone number and OTP verification are not currently implemented.
+The local demo uses password sign-in for these seeded accounts.
 
 The seeded Faridpur price inputs and market observations are simulated data. They are explicitly intended for development and demonstration, not as verified market information.
 

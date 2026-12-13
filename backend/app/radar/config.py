@@ -18,9 +18,13 @@ class Setting:
 
 SETTINGS = {
     "fair_price_cost_weight": Setting("0", "1", False, "0.60"),
+    "fair_price_amber_gap": Setting("0", "100", False, "3"),
     "spread_ratio_limit": Setting("0", "10", False, "0.50"),
     "normal_storage_days": Setting("1", "365", True, None),
     "declared_storage_extra_days": Setting("1", "365", True, "15"),
+    "holding_age_multiplier": Setting("1", "10", False, "2"),
+    "holding_buyer_share": Setting("0", "1", False, "0.25"),
+    "holding_retail_ratio": Setting("1", "10", False, "2.2"),
     "release_gap_days": Setting("0", "365", True, "7"),
     "buyer_hhi_limit": Setting("0", "1", False, "0.40"),
     "price_velocity_limit": Setting("0", "10", False, "0.20"),
