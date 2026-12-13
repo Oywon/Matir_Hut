@@ -192,7 +192,7 @@ export function AppShell({
                 <Link className="nav-login" to="/login">
                   {t('nav.login')}
                 </Link>
-                <Link className="button button-primary button-small" to="/onboarding">
+                <Link className="button button-primary button-small" to="/join">
                   {t('nav.register')}
                 </Link>
               </div>
@@ -251,7 +251,7 @@ export function AppShell({
                   </Link>
                   <Link
                     className="button button-primary button-small"
-                    to="/onboarding"
+                    to="/join"
                     onClick={() => setMenuOpen(false)}
                   >
                     {t('nav.register')}

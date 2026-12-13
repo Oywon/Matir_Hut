@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import { AppShell } from '../layout/AppShell'
 import { OnionPriceHero } from './OnionPriceHero'
+import { demoMarketUrl } from '../demo/districts'
+import { LocalMarketPicker } from '../demo/PresentationTools'
 
 export function HomePage() {
   const { t } = useTranslation()
@@ -32,13 +34,13 @@ export function HomePage() {
               </h1>
               <p className="hero-description">{t('pages.home.heroDescription')}</p>
               <div className="hero-actions">
-                <Link className="button button-primary touch-target" to="/farmer/price">
+                <Link className="button button-primary touch-target" to={demoMarketUrl()}>
                   {t('pages.home.primaryCta')} <ArrowRight size={17} aria-hidden="true" />
                 </Link>
                 <Link className="button button-outline touch-target" to="/demo">
                   <Play size={17} aria-hidden="true" /> {t('pages.home.demoCta')}
                 </Link>
-                <Link className="button button-quiet touch-target" to="/onboarding">
+                <Link className="button button-quiet touch-target" to="/join">
                   {t('pages.home.secondaryCta')}
                 </Link>
               </div>
@@ -125,9 +127,7 @@ export function HomePage() {
                 {t('pages.home.ctaTitleLine2')}
               </h2>
             </div>
-            <Link to="/farmer/price" className="button button-light touch-target">
-              {t('pages.home.ctaButton')} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+            <LocalMarketPicker />
             <span className="cta-leaf" aria-hidden="true">
               <Leaf size={74} />
             </span>

@@ -1,0 +1,68 @@
+.presentation-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.presentation-heading h1 { margin: 0; color: var(--green-950); font-size: clamp(28px, 5vw, 39px); }
+.presentation-heading p { margin: 6px 0 0; color: #485543; }
+.presentation-notice { padding: 11px 15px; margin: 0 0 18px; border-radius: 8px; color: #674412; background: #fff0cf; }
+.presentation-field { display: grid; gap: 4px; color: #30442d; font-weight: 600; }
+.presentation-field :is(select, input) {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 11px;
+  border: 1px solid #9caa8f;
+  border-radius: 7px;
+  color: #21331e;
+  background: white;
+  font: inherit;
+  font-weight: 400;
+}
+.presentation-heading .presentation-field { min-width: min(230px, 100%); }
+.presentation .price-range { flex-wrap: wrap; }
+.presentation .price-range small { font-size: 16px; }
+.presentation-card h2, .presentation-join-steps h2 { color: var(--green-950); font-size: 21px; margin: 0 0 12px; }
+.presentation-card p { overflow-wrap: anywhere; }
+.presentation-compare, .presentation-options, .presentation-questions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.presentation-options button[aria-pressed="true"], .presentation-questions button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--green-800);
+  border-color: var(--green-800);
+}
+.presentation-questions { align-items: stretch; }
+.presentation-questions button { min-height: 42px; padding-inline: 12px; text-align: start; }
+.presentation-mode { margin-block: 14px; }
+.presentation-result { padding: 11px 14px; border-radius: 7px; color: #254321; background: #eaf0e0; }
+.presentation-card > .presentation-result:last-child { margin-bottom: 0; }
+.presentation-metrics, .presentation-join-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.presentation-metrics dd { margin: 3px 0 0; color: var(--green-950); font-size: 24px; font-weight: 700; }
+.presentation-metrics dd small { font-size: 13px; font-weight: 400; }
+.presentation-join-steps { padding: 0; list-style-position: inside; }
+.presentation-join-steps li::marker { color: var(--green-800); font-weight: 700; }
+.presentation-summary { margin-block: 10px; }
+.presentation-summary div { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px solid #e1e8d9; padding-block: 8px; }
+.presentation-summary dd { margin: 0; text-align: end; font-weight: 700; }
+.presentation-checkbox { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.presentation-local { position: relative; z-index: 1; width: min(100%, 300px); }
+.presentation-local .button { margin: 9px 0 0; }
+.presentation-local p { margin: 7px 0 0; color: #30442d; font-weight: 600; }
+.presentation :is(button, select, input):focus-visible, .presentation-local select:focus-visible,
+.presentation-public :is(button, select, input):focus-visible { outline: 2px solid #3a642f; outline-offset: 3px; }
+
+@media (max-width: 620px) {
+  .presentation-metrics, .presentation-join-steps, .presentation-public { grid-template-columns: 1fr; }
+  .presentation-compare .presentation-field { width: 100%; }
+}

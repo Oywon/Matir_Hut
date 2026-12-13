@@ -17,6 +17,7 @@ import { useAuth } from './auth/useAuth'
 import { GuidedDemo } from './demo/GuidedDemo'
 import { GuidedDemo as PracticeDemo } from './GuidedDemo'
 import { AppShell } from './layout/AppShell'
+import { DemoJoinPage, DemoMarketPage } from './demo/PresentationTools'
 import { LotPassport } from './pages/marketIntelligence/LotPassport'
 import './pages/marketIntelligence/marketIntelligence.css'
 import { RegisterPage } from './pages/AuthPages'
@@ -52,11 +53,17 @@ function DemoEntry() {
   return <AppShell showSimulatedNotice={false}><PracticeDemo /></AppShell>
 }
 
+function MarketEntry() {
+  const { search } = useLocation()
+  return new URLSearchParams(search).get('demo') === '1' ? <DemoMarketPage /> : <FarmerPricePage />
+}
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/market" element={<FarmerPricePage />} />
+      <Route path="/market" element={<MarketEntry />} />
+      <Route path="/join" element={<DemoJoinPage />} />
       <Route path="/demo" element={<DemoEntry />} />
       <Route path="/demo/live" element={<GuidedDemo />} />
       <Route path="/simulation" element={<Suspense><ImpactSimulator /></Suspense>} />

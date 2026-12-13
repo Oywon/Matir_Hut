@@ -322,7 +322,7 @@ export function GuidedDemo() {
   }
 
   return <div className="guided-demo" lang="bn">
-    <div className="demo-disclosure">সিমুলেটেড তথ্য · অনুশীলনের সব কাজ এই ডেমোর ভেতরেই থাকে</div>
+    <div className="demo-disclosure" role="note">সিমুলেটেড তথ্য · অনুশীলনের সব কাজ এই ডেমোর ভেতরেই থাকে</div>
     <main className={`container demo-main${current ? ' demo-active' : ''}`}>
       <div className="demo-topline">
         {current ? <button className="button button-quiet button-small" onClick={() => goTo(null)}><ArrowLeft size={16} aria-hidden="true" /> ভূমিকা বাছাই</button> : <span>মাটির হাটের গাইডেড ডেমো</span>}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { OnionTrend } from '../api/types'
 import { apiClient } from '../api/useApi'
+import { demoMarketUrl } from '../demo/districts'
 
 const DEMO_PRICES = [64, 63, 65, 63, 62, 63, 61, 61, 60, 59, 60, 58, 59, 58]
 
@@ -100,7 +101,7 @@ export function OnionPriceHero() {
           <p className="onion-market-label">{t(`pages.home.onion.${marketTrend.price_level}`)}</p>
         )}
         <OnionTrendChart trend={chartTrend} />
-        <Link className="onion-market-link" to="/market">
+        <Link className="onion-market-link" to={marketTrend && !marketTrend.simulated ? '/market' : demoMarketUrl()}>
           {t('pages.home.onion.openMarket')} <span aria-hidden="true">→</span>
         </Link>
       </div>

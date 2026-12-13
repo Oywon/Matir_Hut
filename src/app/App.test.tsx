@@ -72,7 +72,7 @@ describe('SwachchhoHat App foundation', () => {
     expect(await chart.findByText(/সিমুলেটেড তথ্য/)).toBeInTheDocument()
     expect(chart.getByRole('img', { name: 'প্রতি কেজি পেঁয়াজের দাম ৳৬৪ থেকে ৳৫৮ হয়েছে।' })
       .querySelectorAll('circle')).toHaveLength(3)
-    expect(chart.getByRole('link', { name: 'বাজারদর দেখুন' })).toHaveAttribute('href', '/market')
+    expect(chart.getByRole('link', { name: 'বাজারদর দেখুন' })).toHaveAttribute('href', '/market?demo=1')
   })
 
   it('shows 14 visibly labeled demo prices even when the market API is unavailable', () => {
