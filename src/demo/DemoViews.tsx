@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { districtGroups } from './districts'
 
 export type DemoDistrict = 'ফরিদপুর' | 'পাবনা' | 'রাজবাড়ী'
 export type AuditEvent = { actor: string; action: string; reference: string; detail: string; day: number }
@@ -93,17 +94,6 @@ export function DemoAudit({ events, normalDays, watchDays }: { events: AuditEven
   </>
 }
 
-const divisions = [
-  ['ঢাকা', 'ঢাকা', 'ফরিদপুর', 'গাজীপুর', 'গোপালগঞ্জ', 'কিশোরগঞ্জ', 'মাদারীপুর', 'মানিকগঞ্জ', 'মুন্সীগঞ্জ', 'নারায়ণগঞ্জ', 'নরসিংদী', 'রাজবাড়ী', 'শরীয়তপুর', 'টাঙ্গাইল'],
-  ['চট্টগ্রাম', 'বান্দরবান', 'ব্রাহ্মণবাড়িয়া', 'চাঁদপুর', 'চট্টগ্রাম', 'কুমিল্লা', 'কক্সবাজার', 'ফেনী', 'খাগড়াছড়ি', 'লক্ষ্মীপুর', 'নোয়াখালী', 'রাঙামাটি'],
-  ['রাজশাহী', 'বগুড়া', 'জয়পুরহাট', 'নওগাঁ', 'নাটোর', 'চাঁপাইনবাবগঞ্জ', 'পাবনা', 'রাজশাহী', 'সিরাজগঞ্জ'],
-  ['খুলনা', 'বাগেরহাট', 'চুয়াডাঙ্গা', 'যশোর', 'ঝিনাইদহ', 'খুলনা', 'কুষ্টিয়া', 'মাগুরা', 'মেহেরপুর', 'নড়াইল', 'সাতক্ষীরা'],
-  ['বরিশাল', 'বরগুনা', 'বরিশাল', 'ভোলা', 'ঝালকাঠি', 'পটুয়াখালী', 'পিরোজপুর'],
-  ['রংপুর', 'দিনাজপুর', 'গাইবান্ধা', 'কুড়িগ্রাম', 'লালমনিরহাট', 'নীলফামারী', 'পঞ্চগড়', 'রংপুর', 'ঠাকুরগাঁও'],
-  ['ময়মনসিংহ', 'জামালপুর', 'ময়মনসিংহ', 'নেত্রকোণা', 'শেরপুর'],
-  ['সিলেট', 'হবিগঞ্জ', 'মৌলভীবাজার', 'সুনামগঞ্জ', 'সিলেট'],
-]
-
 const districtStatuses = {
   clear: 'কোনো ডেমো সংকেত নেই',
   review: 'পর্যালোচনাধীন',
@@ -126,7 +116,7 @@ export function DemoAuthority({ district, flagged, decision, caseId, lot }: {
     <ul className="demo-legend">
       {Object.entries(districtStatuses).map(([key, label]) => <li key={key}><span className={`demo-dot demo-${key}`} aria-hidden="true" />{label}</li>)}
     </ul>
-    {divisions.map(([division, ...names]) => <div className="demo-division" key={division}>
+    {districtGroups.map(([division, ...names]) => <div className="demo-division" key={division}>
       <h3>{division} বিভাগ</h3>
       <div>{names.map((name) => {
         const districtStatus = name === district ? status : 'clear'

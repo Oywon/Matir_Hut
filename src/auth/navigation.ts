@@ -1,4 +1,5 @@
 import type { UserRole } from '../api/types'
+import { demoMarketUrl } from '../demo/districts'
 
 export interface NavItem {
   to: string
@@ -8,7 +9,7 @@ export interface NavItem {
 
 export const PUBLIC_NAV_ITEMS: NavItem[] = [
   { to: '/', labelKey: 'nav.home' },
-  { to: '/farmer/price', labelKey: 'nav.market' },
+  { to: demoMarketUrl(), labelKey: 'nav.market' },
   { to: '/public', labelKey: 'nav.publicSummary' },
   { to: '/docs', labelKey: 'nav.docs' },
 ]
