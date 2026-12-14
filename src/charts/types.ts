@@ -35,6 +35,16 @@ export type PriceSpreadPoint = {
   retail: number
 }
 
+export type TrendPoint = {
+  date: string
+  minimum: number
+  maximum: number
+  average: number
+  observation_count: number
+  source_label: string
+  simulated: boolean
+}
+
 export type AlertTimelinePoint = {
   date: string
   green: number

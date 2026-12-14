@@ -332,3 +332,12 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 .staff-workspace .content-card h2 { color:var(--brand-forest); }
 .staff-workspace .content-card { min-width:0; }
 .auth-switch button { margin:4px; }
+
+.trend-controls { display:flex; gap:10px; flex-wrap:wrap; }
+.discussion-thread { margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--green-50); }
+.discussion-comment { padding:10px 0; border-bottom:1px solid var(--line); }
+.discussion-comment:last-of-type { border-bottom:0; }
+.discussion-comment strong { display:flex; align-items:center; gap:8px; font-size:13px; }
+.discussion-comment strong small { display:inline; margin:0; font-weight:400; }
+.discussion-comment p { margin:6px 0; color:var(--ink-soft, #4a5648); font-size:13px; }
+.discussion-thread .form-row { margin-top:12px; }

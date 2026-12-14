@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import './App.css'
 import { PublicTools, StaffWorkspace, ParticipantTools } from './Workspaces'
+import { TrendPage } from './pages/TrendPage'
+import { CommunityPage } from './pages/CommunityPage'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const TODAY = new Date().toISOString().slice(0, 10)
@@ -106,6 +108,8 @@ function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/market" element={<MarketPage />} />
+        <Route path="/trend" element={<TrendPage api={api} />} />
+        <Route path="/community" element={<CommunityPage api={api} />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route
@@ -141,6 +145,8 @@ function SiteHeader() {
         </button>
         <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`}>
           <Link to="/market">বাজারদর <span>Market prices</span></Link>
+          <Link to="/trend">ধারা <span>Trend</span></Link>
+          <Link to="/community">কমিউনিটি <span>Community</span></Link>
           <a href="/#how-it-works">যেভাবে কাজ করে</a>
           <a href="/#radar">AI Radar</a>
           <Link className="nav-login" to="/login">লগইন</Link>

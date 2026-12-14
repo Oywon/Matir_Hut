@@ -377,3 +377,91 @@ class KnowledgeDocumentCreate(BaseModel):
             raise ValueError("Source URI must use HTTP or HTTPS")
         return value
 
+
+
+class DiscussionPostCreate(BaseModel):
+    """A new community thread. Every participant may open one."""
+
+    title: str = Field(min_length=3, max_length=160)
+    body: str = Field(min_length=3, max_length=4000)
+    category: Literal["general", "price", "harvest", "transport", "policy"] = "general"
+    district: str | None = Field(default=None, max_length=80)
+    upazila: str | None = Field(default=None, max_length=80)
+    crop: str | None = Field(default=None, max_length=80)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "title": "Faridpur Sadar onion price fell this week",
+        "body": "Our local buyers offered less than last week. Has anyone else seen this?",
+        "category": "price",
+        "district": "Faridpur",
+        "upazila": "Faridpur Sadar",
+        "crop": "onion",
+    }]})
+
+    @field_validator("title", "body")
+    @classmethod
+    def strip_whitespace(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Text must not be only whitespace")
+        return stripped
+
+
+class DiscussionCommentCreate(BaseModel):
+    """A reply on an existing thread."""
+
+    body: str = Field(min_length=1, max_length=2000)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "body": "We saw the same thing in Nagarkanda last week.",
+    }]})
+
+    @field_validator("body")
+    @classmethod
+    def strip_whitespace(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Comment must not be only whitespace")
+        return stripped
+
+
+class DiscussionAuthor(BaseModel):
+    """Public-safe author identity for a community post or comment."""
+
+    id: str
+    name: str
+    role: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DiscussionCommentResponse(BaseModel):
+    id: str
+    post_id: str
+    body: str
+    author: DiscussionAuthor
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DiscussionPostResponse(BaseModel):
+    id: str
+    title: str
+    body: str
+    category: str
+    district: str | None = None
+    upazila: str | None = None
+    crop: str | None = None
+    author: DiscussionAuthor
+    comment_count: int = 0
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DiscussionThreadResponse(BaseModel):
+    """A thread with its replies included."""
+
+    post: DiscussionPostResponse
+    comments: list[DiscussionCommentResponse] = []
