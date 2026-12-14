@@ -12,3 +12,6 @@ backend/swachchhohat.db
 
 .vercel
 .env*
+backend/demo-credentials.txt
+*.log
+*.err

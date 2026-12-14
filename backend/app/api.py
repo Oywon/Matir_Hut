@@ -46,6 +46,7 @@ from app.schemas import (
     EvidenceCreate,
     KnowledgeDocumentCreate,
     LoginRequest,
+    MarketBandResponse,
     MarketObservationCreate,
     MarketObservationResponse,
     MovementCreate,
@@ -72,6 +73,7 @@ from app.services.evidence_storage import (
     store_evidence_object,
 )
 from app.services.llm import generate_grounded_answer
+from app.services.market_band import compute_market_band
 from app.services.rag import retrieve_public_evidence
 from app.services.sms import (
     SmsDeliveryUnavailable,
@@ -604,6 +606,10 @@ def fair_range(
         source_label=config.source_label,
         simulated=config.simulated or any(item.simulated for item in observations),
         updated_at=config.updated_at,
+        cost_floor=base.quantize(Decimal("0.01")),
+        market_band=MarketBandResponse(
+            **compute_market_band(db, district=district, crop=crop, upazila=upazila)
+        ),
     )
 
 
