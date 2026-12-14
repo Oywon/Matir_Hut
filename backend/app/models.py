@@ -277,3 +277,39 @@ class KnowledgeDocument(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+
+class DiscussionPost(Base):
+    """A public conversation thread open to every participant.
+
+    Posts are open to any authenticated user, but the author identity is
+    stored so the community space stays accountable rather than anonymous.
+    """
+
+    __tablename__ = "discussion_posts"
+    __table_args__ = (
+        CheckConstraint("length(trim(title)) > 0", name="ck_discussion_post_title_present"),
+        Index("ix_discussion_post_created", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    category: Mapped[str] = mapped_column(String(40), default="general", index=True)
+    district: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    upazila: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    crop: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class DiscussionComment(Base):
+    """A reply on a discussion thread."""
+
+    __tablename__ = "discussion_comments"
+    __table_args__ = (Index("ix_discussion_comment_post_created", "post_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    post_id: Mapped[str] = mapped_column(ForeignKey("discussion_posts.id"), index=True)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)

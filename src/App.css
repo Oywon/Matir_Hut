@@ -114,6 +114,11 @@
 .price-method { max-width: 770px; margin: 0; color: #d0e0d0; font-size: 11px; line-height: 1.7; }
 .price-feature-foot { margin-top: 21px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,.15); color: #d5e5d6; font-size: 10px; }
 .price-feature-foot span:first-child { display: flex; align-items: center; gap: 5px; }
+.band-feature { margin-top: 16px; background: linear-gradient(120deg,#3A4726,#4A5A31 72%,#6A7A44); box-shadow: 0 13px 28px rgba(58,71,38,.12); }
+.band-feature .price-method { margin-bottom: 6px; }
+.band-suppressed { margin: 19px 0 9px; }
+.band-suppressed p { margin: 0 0 7px; font-size: 14px; line-height: 1.7; }
+.band-suppressed small { color: #d0e0d0; font-size: 11px; line-height: 1.7; }
 .market-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; margin-top: 17px; }
 .content-card { padding: 22px; border: 1px solid #e8ede5; border-radius: 10px; background: white; box-shadow: 0 3px 13px rgba(32,60,37,.025); }
 .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 17px; }
@@ -327,3 +332,12 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 .staff-workspace .content-card h2 { color:var(--brand-forest); }
 .staff-workspace .content-card { min-width:0; }
 .auth-switch button { margin:4px; }
+
+.trend-controls { display:flex; gap:10px; flex-wrap:wrap; }
+.discussion-thread { margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--green-50); }
+.discussion-comment { padding:10px 0; border-bottom:1px solid var(--line); }
+.discussion-comment:last-of-type { border-bottom:0; }
+.discussion-comment strong { display:flex; align-items:center; gap:8px; font-size:13px; }
+.discussion-comment strong small { display:inline; margin:0; font-weight:400; }
+.discussion-comment p { margin:6px 0; color:var(--ink-soft, #4a5648); font-size:13px; }
+.discussion-thread .form-row { margin-top:12px; }

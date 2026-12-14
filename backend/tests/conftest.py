@@ -19,6 +19,14 @@ from app.core.db import Base, engine
 from app.main import app
 
 
+def _sqlite_test_db_path() -> Path | None:
+    """Return the SQLite file backing the engine, if it is a local file."""
+    url = engine.url
+    if engine.dialect.name != "sqlite" or not url.database or url.database == ":memory:":
+        return None
+    return Path(url.database)
+
+
 @pytest.fixture()
 def client():
     Base.metadata.drop_all(bind=engine)
@@ -27,8 +35,14 @@ def client():
         yield test_client
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
-    if engine.dialect.name == "sqlite":
-        test_db = Path("test_swachchhohat.db")
-        if test_db.exists():
+
+    # Windows keeps the SQLite file locked until every connection closes, so
+    # removal is best effort. A leftover file is harmless: the next test run
+    # recreates the schema from scratch.
+    test_db = _sqlite_test_db_path()
+    if test_db is not None and test_db.exists():
+        try:
             test_db.unlink()
+        except OSError:
+            pass
 

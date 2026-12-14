@@ -19,6 +19,8 @@ from app.models import (
     CaseAppeal,
     CaseEvidence,
     CaseEvidenceFile,
+    DiscussionComment,
+    DiscussionPost,
     InventoryLot,
     KnowledgeDocument,
     LoginAttempt,
@@ -43,9 +45,16 @@ from app.schemas import (
     CaseDecision,
     ConfirmationRequest,
     DeclarationCreate,
+    DiscussionAuthor,
+    DiscussionCommentCreate,
+    DiscussionCommentResponse,
+    DiscussionPostCreate,
+    DiscussionPostResponse,
+    DiscussionThreadResponse,
     EvidenceCreate,
     KnowledgeDocumentCreate,
     LoginRequest,
+    MarketBandResponse,
     MarketObservationCreate,
     MarketObservationResponse,
     MovementCreate,
@@ -72,6 +81,7 @@ from app.services.evidence_storage import (
     store_evidence_object,
 )
 from app.services.llm import generate_grounded_answer
+from app.services.market_band import compute_market_band
 from app.services.rag import retrieve_public_evidence
 from app.services.sms import (
     SmsDeliveryUnavailable,
@@ -604,6 +614,10 @@ def fair_range(
         source_label=config.source_label,
         simulated=config.simulated or any(item.simulated for item in observations),
         updated_at=config.updated_at,
+        cost_floor=base.quantize(Decimal("0.01")),
+        market_band=MarketBandResponse(
+            **compute_market_band(db, district=district, crop=crop, upazila=upazila)
+        ),
     )
 
 
@@ -1492,6 +1506,276 @@ def appeal_case(case_id: str, payload: AppealCreate, db: Session = Depends(get_d
                  event_type="appeal_submitted", payload={"appeal_id": appeal.id})
     db.commit()
     return appeal
+
+
+# --- Community discussion -----------------------------------------------------
+#
+# The community space is open to every authenticated participant: farmers,
+# buyers, moderators, authorities and admins. Posts are attributed but never
+# expose contact details, so the space stays useful without leaking personal
+# data the way the public market pages deliberately avoid.
+
+
+def _discussion_author(user: User) -> DiscussionAuthor:
+    return DiscussionAuthor(id=user.id, name=user.name, role=user.role)
+
+
+def _post_response(post: DiscussionPost, author: User, comment_count: int) -> DiscussionPostResponse:
+    return DiscussionPostResponse(
+        id=post.id,
+        title=post.title,
+        body=post.body,
+        category=post.category,
+        district=post.district,
+        upazila=post.upazila,
+        crop=post.crop,
+        author=_discussion_author(author),
+        comment_count=comment_count,
+        created_at=post.created_at,
+    )
+
+
+@router.get("/discussion/posts", response_model=list[DiscussionPostResponse])
+def list_discussion_posts(
+    category: str | None = Query(default=None, max_length=40),
+    district: str | None = Query(default=None, max_length=80),
+    crop: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """List community threads visible to any signed-in participant."""
+    statement = select(DiscussionPost)
+    if category:
+        statement = statement.where(DiscussionPost.category == category)
+    if district:
+        statement = statement.where(DiscussionPost.district == district)
+    if crop:
+        statement = statement.where(DiscussionPost.crop == crop)
+    statement = statement.order_by(DiscussionPost.created_at.desc(), DiscussionPost.id.desc()).limit(limit)
+    posts = db.scalars(statement).all()
+
+    counts = dict(
+        db.execute(
+            select(DiscussionComment.post_id, func.count(DiscussionComment.id)).group_by(
+                DiscussionComment.post_id
+            )
+        ).all()
+    )
+    authors = {author.id: author for author in db.scalars(select(User)).all()}
+    results = []
+    for post in posts:
+        author = authors.get(post.author_id)
+        if author is None:
+            continue
+        results.append(_post_response(post, author, counts.get(post.id, 0)))
+    return results
+
+
+@router.post(
+    "/discussion/posts",
+    response_model=DiscussionPostResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_discussion_post(
+    payload: DiscussionPostCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """Open a new community thread. Every participant may do this."""
+    post = DiscussionPost(
+        title=payload.title,
+        body=payload.body,
+        author_id=user.id,
+        category=payload.category,
+        district=payload.district,
+        upazila=payload.upazila,
+        crop=payload.crop,
+    )
+    db.add(post)
+    db.flush()
+    record_event(
+        db,
+        entity_type="discussion_post",
+        entity_id=post.id,
+        actor_id=user.id,
+        event_type="discussion_post_created",
+        payload={"category": post.category, "district": post.district, "crop": post.crop},
+    )
+    db.commit()
+    return _post_response(post, user, 0)
+
+
+@router.get("/discussion/posts/{post_id}", response_model=DiscussionThreadResponse)
+def get_discussion_thread(
+    post_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """Return one thread with its replies."""
+    post = db.get(DiscussionPost, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Discussion post not found")
+    author = db.get(User, post.author_id)
+    if author is None:
+        raise HTTPException(status_code=404, detail="Discussion post not found")
+    comments = db.scalars(
+        select(DiscussionComment)
+        .where(DiscussionComment.post_id == post_id)
+        .order_by(DiscussionComment.created_at.asc(), DiscussionComment.id.asc())
+    ).all()
+    authors = {comment.author_id: db.get(User, comment.author_id) for comment in comments}
+    return DiscussionThreadResponse(
+        post=_post_response(post, author, len(comments)),
+        comments=[
+            DiscussionCommentResponse(
+                id=comment.id,
+                post_id=comment.post_id,
+                body=comment.body,
+                author=_discussion_author(authors[comment.author_id]),
+                created_at=comment.created_at,
+            )
+            for comment in comments
+            if authors.get(comment.author_id) is not None
+        ],
+    )
+
+
+@router.post(
+    "/discussion/posts/{post_id}/comments",
+    response_model=DiscussionCommentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_discussion_comment(
+    post_id: str,
+    payload: DiscussionCommentCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """Reply to an existing community thread."""
+    post = db.get(DiscussionPost, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Discussion post not found")
+    comment = DiscussionComment(post_id=post_id, author_id=user.id, body=payload.body)
+    db.add(comment)
+    db.flush()
+    record_event(
+        db,
+        entity_type="discussion_post",
+        entity_id=post_id,
+        actor_id=user.id,
+        event_type="discussion_comment_created",
+        payload={"comment_id": comment.id},
+    )
+    db.commit()
+    return DiscussionCommentResponse(
+        id=comment.id,
+        post_id=comment.post_id,
+        body=comment.body,
+        author=_discussion_author(user),
+        created_at=comment.created_at,
+    )
+
+
+# --- Price trend --------------------------------------------------------------
+
+
+@router.get("/prices/trend")
+def price_trend(
+    district: str = Query(default="Faridpur", max_length=80),
+    upazila: str = Query(default="Faridpur Sadar", max_length=80),
+    crop: str = Query(default="onion", max_length=80),
+    days: int = Query(default=30, ge=7, le=365),
+    db: Session = Depends(get_db),
+):
+    """Return the observed price history used by the trend graph.
+
+    The series is built from recorded market observations and confirmed sales.
+    It is descriptive history, not a forecast.
+    """
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since_date = since.date()
+    observations = db.scalars(
+        select(MarketObservation)
+        .where(
+            MarketObservation.district == district,
+            MarketObservation.upazila == upazila,
+            MarketObservation.crop == crop,
+        )
+        .order_by(MarketObservation.observed_at.asc())
+    ).all()
+
+    sales = db.scalars(
+        select(SaleTransaction)
+        .where(
+            SaleTransaction.district == district,
+            SaleTransaction.upazila == upazila,
+            SaleTransaction.crop == crop,
+            SaleTransaction.status == "confirmed",
+        )
+        .order_by(SaleTransaction.sale_date.asc())
+    ).all()
+
+    by_day: dict[str, list[float]] = {}
+    sources: dict[str, list[str]] = {}
+    simulated_flags: dict[str, bool] = {}
+
+    def _add(day: str, price: float, source: str, simulated: bool) -> None:
+        by_day.setdefault(day, []).append(price)
+        sources.setdefault(day, []).append(source)
+        simulated_flags[day] = simulated_flags.get(day, False) or simulated
+
+    for observation in observations:
+        # SQLite returns naive timestamps, so compare on the calendar day
+        # rather than on the instant.
+        observed_at = observation.observed_at
+        if observed_at.tzinfo is not None:
+            observed_at = observed_at.astimezone(timezone.utc)
+        if observed_at.date() < since_date:
+            continue
+        day = observed_at.date().isoformat()
+        _add(day, float(observation.price_per_kg), observation.source_label, observation.simulated)
+
+    for sale in sales:
+        # sale_date is a date column, but some drivers hand back a datetime.
+        # datetime subclasses date, so check the datetime case first.
+        sale_day = sale.sale_date
+        if isinstance(sale_day, datetime):
+            sale_day = sale_day.date()
+        if sale_day < since_date:
+            continue
+        day = sale_day.isoformat()
+        _add(day, float(sale.price_per_kg), "Confirmed farmer sale", False)
+
+    points = []
+    for day in sorted(by_day):
+        prices = by_day[day]
+        points.append(
+            {
+                "date": day,
+                "minimum": round(min(prices), 2),
+                "maximum": round(max(prices), 2),
+                "average": round(sum(prices) / len(prices), 2),
+                "observation_count": len(prices),
+                "source_label": ", ".join(sorted(set(sources.get(day, [])))),
+                "simulated": simulated_flags.get(day, False),
+            }
+        )
+
+    return {
+        "crop": crop,
+        "district": district,
+        "upazila": upazila,
+        "window_days": days,
+        "points": points,
+        "source_label": (
+            "Market observations and confirmed farmer sales"
+            if points
+            else "No observations recorded for this location yet"
+        ),
+        "simulated": any(point["simulated"] for point in points),
+        "is_forecast": False,
+    }
 
 
 @router.post("/moderation/cases/{case_id}/appeal/decision")

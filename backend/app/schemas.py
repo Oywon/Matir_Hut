@@ -163,6 +163,38 @@ class MovementCreate(BaseModel):
     }]})
 
 
+class MarketBandResponse(BaseModel):
+    """Settled market range for one location, derived from confirmed sales.
+
+    The band is suppressed rather than estimated when fewer than
+    ``privacy_threshold`` distinct farmers contributed.
+    """
+
+    suppressed: bool
+    minimum: Decimal | None = None
+    maximum: Decimal | None = None
+    average_price_per_kg: Decimal | None = None
+    farmer_count_band: str | None = None
+    method: str
+    source: str
+    window_days: int
+    sufficient_history: bool
+    privacy_threshold: int
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "suppressed": False,
+        "minimum": "42",
+        "maximum": "55",
+        "average_price_per_kg": "48",
+        "farmer_count_band": "5-9",
+        "method": "Earliest confirmed sale per farmer and upazila within the last 30 days; quantity capped at 1000 kg per farmer",
+        "source": "Prices actually settled by farmers and confirmed by buyers in this location; not an official market survey",
+        "window_days": 30,
+        "sufficient_history": True,
+        "privacy_threshold": 5,
+    }]})
+
+
 class PriceRangeResponse(BaseModel):
     crop: str
     district: str
@@ -177,6 +209,9 @@ class PriceRangeResponse(BaseModel):
     source_label: str
     simulated: bool
     updated_at: datetime
+    # Side-by-side guidance: the cost floor above, the settled market beside it.
+    cost_floor: Decimal | None = None
+    market_band: MarketBandResponse | None = None
 
 
 class PriceInputUpsert(BaseModel):
@@ -342,3 +377,91 @@ class KnowledgeDocumentCreate(BaseModel):
             raise ValueError("Source URI must use HTTP or HTTPS")
         return value
 
+
+
+class DiscussionPostCreate(BaseModel):
+    """A new community thread. Every participant may open one."""
+
+    title: str = Field(min_length=3, max_length=160)
+    body: str = Field(min_length=3, max_length=4000)
+    category: Literal["general", "price", "harvest", "transport", "policy"] = "general"
+    district: str | None = Field(default=None, max_length=80)
+    upazila: str | None = Field(default=None, max_length=80)
+    crop: str | None = Field(default=None, max_length=80)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "title": "Faridpur Sadar onion price fell this week",
+        "body": "Our local buyers offered less than last week. Has anyone else seen this?",
+        "category": "price",
+        "district": "Faridpur",
+        "upazila": "Faridpur Sadar",
+        "crop": "onion",
+    }]})
+
+    @field_validator("title", "body")
+    @classmethod
+    def strip_whitespace(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Text must not be only whitespace")
+        return stripped
+
+
+class DiscussionCommentCreate(BaseModel):
+    """A reply on an existing thread."""
+
+    body: str = Field(min_length=1, max_length=2000)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "body": "We saw the same thing in Nagarkanda last week.",
+    }]})
+
+    @field_validator("body")
+    @classmethod
+    def strip_whitespace(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Comment must not be only whitespace")
+        return stripped
+
+
+class DiscussionAuthor(BaseModel):
+    """Public-safe author identity for a community post or comment."""
+
+    id: str
+    name: str
+    role: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DiscussionCommentResponse(BaseModel):
+    id: str
+    post_id: str
+    body: str
+    author: DiscussionAuthor
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DiscussionPostResponse(BaseModel):
+    id: str
+    title: str
+    body: str
+    category: str
+    district: str | None = None
+    upazila: str | None = None
+    crop: str | None = None
+    author: DiscussionAuthor
+    comment_count: int = 0
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DiscussionThreadResponse(BaseModel):
+    """A thread with its replies included."""
+
+    post: DiscussionPostResponse
+    comments: list[DiscussionCommentResponse] = []

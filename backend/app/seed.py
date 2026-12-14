@@ -7,8 +7,40 @@ from sqlalchemy import select
 
 from app.core.db import Base, SessionLocal, engine
 from app.core.config import settings
-from app.models import MarketObservation, ProductionCost, User
+from app.models import MarketObservation, ProductionCost, SaleTransaction, User
 from app.security import hash_password
+
+# The farmer-facing market band is derived from confirmed sales. Synthetic
+# demo sales let a fresh setup show that band without waiting for real
+# traffic, and they are labelled as simulated wherever they surface.
+DEMO_SALE_PRICES = ("41", "43", "44", "46", "48", "50")
+
+
+def _seed_demo_sales(db, buyer_id: str, farmer_ids: list[str]) -> None:
+    """Add synthetic confirmed sales across several farmers.
+
+    The privacy threshold requires five distinct farmers before a market
+    band is published, so the demo data must span at least five farmers.
+    """
+    existing = db.scalar(
+        select(SaleTransaction).where(SaleTransaction.district == "Faridpur")
+    )
+    if existing is not None:
+        return
+    now = datetime.now(timezone.utc)
+    for index, farmer_id in enumerate(farmer_ids):
+        db.add(SaleTransaction(
+            farmer_id=farmer_id,
+            buyer_id=buyer_id,
+            crop="onion",
+            quantity_kg=Decimal("120"),
+            price_per_kg=Decimal(DEMO_SALE_PRICES[index % len(DEMO_SALE_PRICES)]),
+            district="Faridpur",
+            upazila="Faridpur Sadar",
+            sale_date=now.date(),
+            status="confirmed",
+            created_at=now,
+        ))
 
 
 def seed() -> None:
@@ -26,8 +58,15 @@ def seed() -> None:
             ("Authority Demo", "+8801700000004", "authority"),
             ("Admin Demo", "+8801700000005", "admin"),
         ]
+        # Additional farmers exist so the market band clears its five-farmer
+        # privacy threshold on a fresh setup.
+        demo_accounts += [
+            (f"Farmer Demo {index}", f"+88017000001{index:02d}", "farmer")
+            for index in range(1, 6)
+        ]
         users: dict[str, User] = {}
         newly_created: list[str] = []
+        farmer_ids: list[str] = []
         for name, phone, role in demo_accounts:
             user = db.scalar(select(User).where(User.phone == phone))
             if user is None:
@@ -36,6 +75,8 @@ def seed() -> None:
                 db.flush()
                 newly_created.append(phone)
             users[role] = user
+            if role == "farmer":
+                farmer_ids.append(user.id)
 
         config = db.scalar(
             select(ProductionCost).where(
@@ -72,6 +113,8 @@ def seed() -> None:
                     for market, price in (("Faridpur Demo Market", "44.00"), ("Sadar Demo Market", "46.00"))
                 ]
             )
+        db.commit()
+        _seed_demo_sales(db, users["buyer"].id, farmer_ids)
         db.commit()
     if newly_created:
         print("Development-only synthetic demo accounts created:")

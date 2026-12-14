@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import './App.css'
 import { PublicTools, StaffWorkspace, ParticipantTools } from './Workspaces'
+import { TrendPage } from './pages/TrendPage'
+import { CommunityPage } from './pages/CommunityPage'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const TODAY = new Date().toISOString().slice(0, 10)
@@ -53,6 +55,19 @@ type Lot = {
   storage_location: string | null
   expected_release_date: string | null
 }
+type MarketBand = {
+  suppressed: boolean
+  minimum: string | null
+  maximum: string | null
+  average_price_per_kg: string | null
+  farmer_count_band: string | null
+  method: string
+  source: string
+  window_days: number
+  sufficient_history: boolean
+  privacy_threshold: number
+}
+
 type PriceData = {
   minimum: string
   maximum: string
@@ -64,6 +79,8 @@ type PriceData = {
   market_observations: { market: string; price_per_kg: string; source: string; simulated: boolean }[]
   source_label: string
   simulated: boolean
+  cost_floor?: string | null
+  market_band?: MarketBand | null
 }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -91,6 +108,8 @@ function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/market" element={<MarketPage />} />
+        <Route path="/trend" element={<TrendPage api={api} />} />
+        <Route path="/community" element={<CommunityPage api={api} />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route
@@ -126,6 +145,8 @@ function SiteHeader() {
         </button>
         <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`}>
           <Link to="/market">বাজারদর <span>Market prices</span></Link>
+          <Link to="/trend">ধারা <span>Trend</span></Link>
+          <Link to="/community">কমিউনিটি <span>Community</span></Link>
           <a href="/#how-it-works">যেভাবে কাজ করে</a>
           <a href="/#radar">AI Radar</a>
           <Link className="nav-login" to="/login">লগইন</Link>
@@ -246,6 +267,17 @@ function MarketPage() {
             <p className="price-method">{price.data.methodology}</p>
             <div className="price-feature-foot"><span><ShieldCheck size={15} /> ব্যাখ্যাযোগ্য হিসাব</span><span>উৎস: {price.data.source_label}</span></div>
           </section>
+          {price.data.market_band && <section className="price-feature band-feature">
+            <div className="price-feature-top"><span className="metric-label">বাজারে যা বস্তবতে দাম হয়েছে</span><span className="metric-date"><TrendingUp size={13} /> গত {price.data.market_band.window_days} দিন</span></div>
+            {price.data.market_band.suppressed
+              ? <div className="band-suppressed"><p>এই এলাকায় এখনো পর্যাপ্ত কৃষকের তথ্য নেই, তাই বাজারের দাম দেখানো হচ্ছে না।</p><small>ন্যায্য মূল্যের হিসাবটি উপরে দেখানো হয়েছে।</small></div>
+              : <>
+                <div className="price-range"><span>৳{Number(price.data.market_band.minimum).toFixed(0)}</span><i>—</i><span>৳{Number(price.data.market_band.maximum).toFixed(0)}</span></div>
+                <p className="price-method">গড় ৳{Number(price.data.market_band.average_price_per_kg).toFixed(0)}/কেজি · কৃষক সংখ্যা: {price.data.market_band.farmer_count_band}</p>
+                <p className="price-method">{price.data.market_band.method}</p>
+                <div className="price-feature-foot"><span><ShieldCheck size={15} /> গোপনীয়তা রক্ষিত</span><span>{price.data.market_band.source}</span></div>
+              </>}
+          </section>}
           <div className="market-grid">
             <section className="content-card">
               <div className="card-title-row"><div><h2>স্থানীয় বাজার পর্যবেক্ষণ</h2><p>সাম্প্রতিক জমাকৃত তথ্য</p></div><TrendingUp size={19} /></div>

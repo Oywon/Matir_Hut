@@ -2,6 +2,7 @@ export { ChartCard } from './ChartCard'
 export { ChartTooltip } from './ChartTooltip'
 export { FairPriceCorridorChart } from './FairPriceCorridorChart'
 export { PriceSpreadChart } from './PriceSpreadChart'
+export { PriceTrendChart } from './PriceTrendChart'
 export { AlertTimelineChart } from './AlertTimelineChart'
 export { LotAgeDistributionChart } from './LotAgeDistributionChart'
 export { DeclaredVsActualReleaseChart } from './DeclaredVsActualReleaseChart'
@@ -39,4 +40,5 @@ export type {
   LotAgeFilterHandlers,
   PriceSpreadPoint,
   ReleaseComparisonPoint,
+  TrendPoint,
 } from './types'
