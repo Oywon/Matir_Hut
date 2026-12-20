@@ -23,8 +23,8 @@ The policy table defines buyer approval and escalation permissions. Persistent a
 
 ## User summary
 
-The interface opens in Bangla and can switch to English.  
-Simulated prices are labelled.  
-Failures show a translated message and a request reference when available.  
-Retried sales keep their original submission key.  
-Review tools use restricted database transactions.
+- The interface opens in Bangla and can switch to English.
+- Simulated prices are labelled.
+- Failures show a translated message and a request reference when available.
+- Retried sales keep their original submission key.
+- Review tools use restricted database transactions.

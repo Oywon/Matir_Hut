@@ -781,7 +781,10 @@ export interface components {
         };
         /** Body_upload_case_evidence_file_api_v1_moderation_cases__case_id__evidence_files_post */
         Body_upload_case_evidence_file_api_v1_moderation_cases__case_id__evidence_files_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** BuyerOption */

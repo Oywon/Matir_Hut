@@ -1362,7 +1362,7 @@ def add_case_evidence(case_id: str, payload: EvidenceCreate, db: Session = Depen
 @router.post("/moderation/cases/{case_id}/evidence-files", status_code=status.HTTP_201_CREATED)
 async def upload_case_evidence_file(
     case_id: str,
-    file: UploadFile = File(...),
+    file: UploadFile = File(..., json_schema_extra={"format": "binary"}),
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
