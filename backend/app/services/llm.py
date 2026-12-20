@@ -8,6 +8,7 @@ import httpx
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.services.prompt_registry import get_prompt, log_prompt_usage
+from app.safety import scan_text
 
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,9 @@ async def generate_grounded_answer(question: str, citations: list[dict[str, Any]
         source_ids = generated.get("source_ids")
         available_ids = {f"S{index}" for index in range(1, len(citations) + 1)}
         if not isinstance(answer, str) or not answer.strip() or not isinstance(source_ids, list):
+            return None
+        explanation = _SOURCE_MARKER.sub("", answer)
+        if any(char.isnumeric() for char in explanation) or scan_text(explanation):
             return None
         selected_ids = set(source_ids)
         if not selected_ids or not selected_ids.issubset(available_ids):

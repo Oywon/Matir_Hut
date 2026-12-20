@@ -48,6 +48,9 @@ def test_local_generation_must_cite_only_retrieved_sources(monkeypatch):
     answer = asyncio.run(llm.generate_grounded_answer("How store onions?", citations))
     assert answer["mode"] == "model_generated_from_retrieved_sources"
     assert answer["citations"] == citations
+    for unsafe in ("Price 45 [S1].", "দাম ৪৫ টাকা [S1].", "A hoarder [S1]."):
+        _FakeAsyncClient.content = json.dumps({"answer": unsafe, "source_ids": ["S1"]})
+        assert asyncio.run(llm.generate_grounded_answer("Question", citations)) is None
 
     _FakeAsyncClient.content = json.dumps({
         "answer": "Store onions in any way [S2].", "source_ids": ["S2"],

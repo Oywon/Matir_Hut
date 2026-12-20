@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,7 @@ def create_access_token(user: User) -> str:
 
 
 def current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -60,6 +61,7 @@ def current_user(
     user = db.get(User, user_id)
     if user is None or payload.get("ver", 0) != user.token_version:
         raise unauthorized
+    request.state.role = user.role
     return user
 
 

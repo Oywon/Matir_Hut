@@ -33,7 +33,8 @@ from sqlalchemy import select
 from app.api import (
     radar_flags,
 )
-from app.core.db import SessionLocal
+from app.core.mcp_db import ReadSession
+from app.core.config import settings
 from app.models import (
     CaseAppeal,
     CaseEvidence,
@@ -80,9 +81,9 @@ _DISCLAIMER = (
 )
 
 server = MCPServer(
-    "SwachchhoHat staff tools",
+    f"{settings.brand_name_en} staff tools",
     description=(
-        "Authenticated, read-only tools for SwachchhoHat staff: price guidance, lot "
+        f"Authenticated, read-only tools for {settings.brand_name_en} staff: price guidance, lot "
         "status, screening alerts and moderation evidence packs."
     ),
     instructions=(
@@ -223,7 +224,7 @@ def get_fair_price(
         return _rejection(exc, "get_fair_price", caller)
 
     try:
-        with SessionLocal() as db:
+        with ReadSession() as db:
             config = db.scalar(
                 select(ProductionCost).where(
                     ProductionCost.crop == request.crop,
@@ -338,7 +339,7 @@ def get_lot_status(
         return _rejection(exc, "get_lot_status", caller)
 
     try:
-        with SessionLocal() as db:
+        with ReadSession() as db:
             lot = db.get(InventoryLot, request.lot_id)
             if lot is None:
                 raise McpToolError("not_found", "No inventory lot exists with that id.")
@@ -425,7 +426,7 @@ def list_alerts(
         return _rejection(exc, "list_alerts", caller)
 
     try:
-        with SessionLocal() as db:
+        with ReadSession() as db:
             screening = radar_flags(db, caller)
             flags = screening.get("flags", [])
             if request.flag_type:
@@ -536,7 +537,7 @@ def get_evidence_pack(
         return _rejection(exc, "get_evidence_pack", caller)
 
     try:
-        with SessionLocal() as db:
+        with ReadSession() as db:
             case = db.get(ModerationCase, request.case_id)
             if case is None:
                 raise McpToolError("not_found", "No moderation case exists with that id.")
