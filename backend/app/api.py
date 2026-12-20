@@ -8,12 +8,13 @@ import secrets
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.core.readiness import ready
 from app.core.config import settings
 from app.core.provenance import reject_simulation
 from app.core.brand import PublicConfig, public_brand
@@ -73,6 +74,8 @@ from app.security import create_access_token, current_user, hash_password, requi
 from app.services.audit import record_event, verify_entity_chain
 from app.services.evidence_storage import (
     EvidenceStorageUnavailable,
+    read_private_blob,
+    use_blob,
     create_evidence_download_url,
     delete_evidence_object,
     store_evidence_object,
@@ -205,11 +208,9 @@ def health():
 
 @router.get("/ready")
 def readiness(db: Session = Depends(get_db)):
-    """Readiness probe: report ready only when the configured database responds."""
-    try:
-        db.execute(select(1))
-    except SQLAlchemyError:
-        raise HTTPException(status_code=503, detail="Database is unavailable") from None
+    """Check the database, migration heads, Redis and private storage."""
+    if not ready(db):
+        raise HTTPException(status_code=503)
     return {"status": "ready"}
 
 
@@ -1453,8 +1454,10 @@ async def upload_case_evidence_file(
     }
 
 
-@router.get("/moderation/evidence-files/{file_id}/download")
-def create_case_evidence_download(file_id: str, db: Session = Depends(get_db),
+@router.get("/moderation/evidence-files/{file_id}/download", responses={
+    200: {"content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}},
+})
+def create_case_evidence_download(file_id: str, raw: bool = False, db: Session = Depends(get_db),
                                   user: User = Depends(current_user)):
     file_record = db.get(CaseEvidenceFile, file_id)
     if file_record is None:
@@ -1467,6 +1470,16 @@ def create_case_evidence_download(file_id: str, db: Session = Depends(get_db),
     }:
         raise HTTPException(status_code=403, detail="This evidence belongs to another account")
     try:
+        if use_blob():
+            if raw:
+                body = read_private_blob(file_record.object_key, file_record.sha256)
+                return Response(body, media_type="application/octet-stream", headers={
+                    "Cache-Control": "private, no-store", "Content-Disposition": "attachment",
+                    "X-Content-Type-Options": "nosniff",
+                })
+            return {"download_url": f"/api/v1/moderation/evidence-files/{file_id}/download?raw=true",
+                    "expires_in_seconds": 0, "requires_auth": True,
+                    "filename": file_record.original_filename, "sha256": file_record.sha256}
         download_url = create_evidence_download_url(
             key=file_record.object_key,
             filename=file_record.original_filename,

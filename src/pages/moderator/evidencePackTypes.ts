@@ -17,6 +17,7 @@ export type EvidenceFileItem = {
 
 export type EvidenceFileDownloadResponse = {
   download_url: string
+  requires_auth?: boolean
   expires_in_seconds: number
   filename: string
   sha256: string

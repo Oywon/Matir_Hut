@@ -61,6 +61,25 @@ def test_private_evidence_upload_and_download_are_participant_scoped(client, mon
                           headers=_headers(buyer))
     assert download.status_code == 200
     assert download.json()["download_url"] == "https://private.example/signed"
+
+    from types import SimpleNamespace
+    from app.services import evidence_storage
+
+    monkeypatch.setenv("STORAGE_PROVIDER", "vercel-blob")
+    monkeypatch.setattr(evidence_storage, "_blob", lambda: SimpleNamespace(
+        get_blob=lambda key, access: SimpleNamespace(body=uploaded["body"] if access == "private" else b"")
+    ))
+    link = client.get(f"/api/v1/moderation/evidence-files/{metadata['id']}/download",
+                      headers=_headers(buyer)).json()
+    assert link["requires_auth"]
+    path = link["download_url"]
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=_headers(outsider)).status_code == 403
+    authorized = client.get(path, headers=_headers(moderator))
+    assert authorized.content == uploaded["body"]
+    assert "no-store" in authorized.headers["Cache-Control"]
+    uploaded["body"] = b"altered"
+    assert client.get(path, headers=_headers(buyer)).status_code == 503
     invalid = client.post(f"/api/v1/moderation/cases/{case['id']}/evidence-files",
         headers=_headers(farmer), files={"file": ("fake.pdf", b"not a pdf", "application/pdf")})
     assert invalid.status_code == 415

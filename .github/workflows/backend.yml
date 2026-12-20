@@ -8,6 +8,8 @@ jobs:
   compose-smoke:
     runs-on: ubuntu-latest
     env:
+      APP_ENV: development
+      # The legacy compose file has no storage or Redis services. Run it as development.
       POSTGRES_PASSWORD: ci-only-compose-password
       SECRET_KEY: ci-only-compose-signing-key-not-for-production-123
     steps:

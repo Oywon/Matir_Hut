@@ -11,7 +11,8 @@ from app import models  # noqa: F401 - register model metadata
 config = context.config
 if config.config_file_name:
     fileConfig(config.config_file_name)
-config.set_main_option("sqlalchemy.url", normalize_database_url(os.getenv("DATABASE_URL", settings.database_url)))
+migration_url = os.getenv("DATABASE_URL_MIGRATE") or settings.database_url
+config.set_main_option("sqlalchemy.url", normalize_database_url(migration_url).replace("%", "%%"))
 target_metadata = Base.metadata
 
 

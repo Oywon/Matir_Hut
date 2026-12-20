@@ -640,7 +640,7 @@ export interface paths {
         };
         /**
          * Readiness
-         * @description Readiness probe: report ready only when the configured database responds.
+         * @description Check the database, migration heads, Redis and private storage.
          */
         get: operations["readiness_api_v1_ready_get"];
         put?: never;
@@ -2560,7 +2560,9 @@ export interface operations {
     };
     create_case_evidence_download_api_v1_moderation_evidence_files__file_id__download_get: {
         parameters: {
-            query?: never;
+            query?: {
+                raw?: boolean;
+            };
             header?: never;
             path: {
                 file_id: string;
@@ -2576,6 +2578,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                    "application/octet-stream": string;
                 };
             };
             /** @description Request error */
