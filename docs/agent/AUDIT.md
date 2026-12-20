@@ -18,7 +18,7 @@ The frontend uses React, TypeScript, React Query, Recharts and CSS. No installed
 
 ## Integration status
 
-GitHub search returned 422 and gh is unavailable. Compared fetched branch trees, merge history and 25 PR head refs via git ls-remote. A ref alone cannot establish an open PR. Status below refers to develop.
+GitHub search under the legacy repository name returned 422. Repository metadata resolved the canonical name Oywon/Matir_Hut. A second search located 25 PRs. #24 (fair-price branch integration) and #25 (trends and discussion) are open. Compared fetched trees, history and PR refs. Status below refers to develop.
 
 | Feature | Status | Evidence |
 |---|---|---|

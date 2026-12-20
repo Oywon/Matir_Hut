@@ -1,6 +1,7 @@
 """Private S3-compatible object storage for moderation evidence uploads."""
 
 import os
+from app.core.config import settings
 from urllib.parse import quote, urlsplit
 
 
@@ -22,7 +23,7 @@ def _client():
     secret_key = os.getenv("EVIDENCE_S3_SECRET_ACCESS_KEY", "").strip() or None
     if bool(access_key) != bool(secret_key):
         raise EvidenceStorageUnavailable("Both S3 access key and secret key must be configured together")
-    if endpoint and os.getenv("APP_ENV", "development") == "production":
+    if endpoint and settings.app_env == "production":
         parsed = urlsplit(endpoint)
         if parsed.scheme != "https" or not parsed.hostname:
             raise EvidenceStorageUnavailable("Production evidence storage endpoints must use HTTPS")

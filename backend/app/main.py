@@ -1,9 +1,17 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import json
 import logging
+import re
 from time import perf_counter
 from uuid import uuid4
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
+
+from app.core.errors import http_error, invalid_input, problem
+from app.core.provenance import check_production_data
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router
@@ -14,11 +22,12 @@ request_logger.setLevel(logging.INFO)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    check_production_data()
     yield
 
 
 app = FastAPI(
-    title="SwachchhoHat API",
+    title=f"{settings.brand_name_en} API",
     description=(
         "Bangla-first agricultural market transparency API. "
         "Amounts are BDT per kilogram unless noted. Synthetic demo inputs are explicitly labeled. "
@@ -30,40 +39,38 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
+app.add_exception_handler(HTTPException, http_error)
+app.add_exception_handler(RequestValidationError, invalid_input)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID",
+                   "X-Input-Mode", "X-Requested-With"],
+    expose_headers=["X-Request-ID", "Retry-After"],
 )
 
 
 @app.middleware("http")
 async def request_observability(request, call_next):
-    request_id = uuid4().hex
+    supplied = request.headers.get("X-Request-ID", "")
+    valid = re.fullmatch(r"[A-Za-z0-9_-]{1,64}", supplied) and not re.search(r"\d{7}", supplied)
+    request.state.request_id = supplied if valid else uuid4().hex
     started = perf_counter()
     try:
         response = await call_next(request)
-    except Exception as exc:
-        request_logger.error(
-            "request_failed request_id=%s method=%s path=%s error_type=%s",
-            request_id,
-            request.method,
-            request.url.path,
-            type(exc).__name__,
-        )
-        raise
-    duration_ms = (perf_counter() - started) * 1000
-    response.headers["X-Request-ID"] = request_id
-    request_logger.info(
-        "request_completed request_id=%s method=%s path=%s status=%s duration_ms=%.2f",
-        request_id,
-        request.method,
-        request.url.path,
-        response.status_code,
-        duration_ms,
-    )
+    except Exception:
+        response = problem(request, 500)
+    response.headers["X-Request-ID"] = request.state.request_id
+    level = logging.ERROR if response.status_code >= 500 else logging.INFO
+    request_logger.log(level, json.dumps({
+        "event": "request_completed", "ts": datetime.now(timezone.utc).isoformat(),
+        "level": logging.getLevelName(level), "request_id": request.state.request_id,
+        "user_pseudonym": None, "role": getattr(request.state, "role", None),
+        "method": request.method, "route": getattr(request.scope.get("route"), "path", "unmatched"),
+        "status": response.status_code, "latency_ms": round((perf_counter() - started) * 1000, 2),
+    }))
     return response
 
 

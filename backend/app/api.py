@@ -15,6 +15,10 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.config import settings
+from app.core.provenance import reject_simulation
+from app.core.brand import public_brand
+from app.services.flags import get_flags
+from app.services.idempotency import finish, request_key, reserve
 from app.models import (
     CaseAppeal,
     CaseEvidence,
@@ -25,6 +29,7 @@ from app.models import (
     MarketObservation,
     ModerationCase,
     Notification,
+    Outbox,
     PasswordResetChallenge,
     PhoneVerificationChallenge,
     RefreshSession,
@@ -99,7 +104,10 @@ _EVIDENCE_FILE_SIGNATURES = {
 
 
 def _notify(db: Session, user_id: str, title: str, message: str) -> None:
-    db.add(Notification(user_id=user_id, title=title, message=message))
+    notification_id = new_id()
+    db.add(Notification(id=notification_id, user_id=user_id, title=title, message=message))
+    db.add(Outbox(topic="notification.created", dedupe_key=f"notification:{notification_id}",
+                  payload={"notification_id": notification_id}))
 
 
 def _login_bucket_hash(scope: str, value: str) -> str:
@@ -182,6 +190,11 @@ def _issue_auth_response(
 def _expire_pending(db: Session, user: User) -> None:
     if expire_pending_transactions(db, user=user):
         db.commit()
+
+
+@router.get("/config")
+def configuration(db: Session = Depends(get_db)):
+    return {"brand": public_brand(), "demo_mode": settings.demo_mode, "flags": get_flags(db)}
 
 
 @router.get("/health")
@@ -613,6 +626,7 @@ def upsert_price_input(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin")),
 ):
+    reject_simulation(payload.simulated)
     key = (payload.crop, payload.district, payload.upazila)
     config = db.scalar(select(ProductionCost).where(
         ProductionCost.crop == key[0],
@@ -665,6 +679,7 @@ def create_market_observation(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin")),
 ):
+    reject_simulation(payload.simulated)
     observation = MarketObservation(
         crop=payload.crop,
         district=payload.district,
@@ -697,12 +712,17 @@ def create_market_observation(
     return observation
 
 
+@router.post("/sales", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/transactions", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)
 def create_transaction(
     payload: SaleCreate,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("farmer")),
+    key=Depends(request_key),
 ):
+    record = reserve(db, user.id, key, "sale", payload)
+    if isinstance(record, JSONResponse):
+        return record
     buyer = db.get(User, payload.buyer_id)
     if buyer is None or buyer.role != "buyer":
         raise HTTPException(status_code=404, detail="Buyer account not found")
@@ -734,8 +754,7 @@ def create_transaction(
         },
     )
     _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.")
-    db.commit()
-    return transaction
+    return finish(db, record, SaleResponse.model_validate(transaction), 201)
 
 
 @router.get("/transactions", response_model=list[SaleResponse])
@@ -787,13 +806,18 @@ def expire_overdue_transactions(
     return {"expired_count": expired_count}
 
 
+@router.post("/lots/{transaction_id}/confirm", response_model=SaleResponse)
 @router.post("/transactions/{transaction_id}/confirm", response_model=SaleResponse)
 def confirm_transaction(
     transaction_id: str,
     payload: ConfirmationRequest,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("buyer")),
+    key=Depends(request_key),
 ):
+    record = reserve(db, user.id, key, f"confirm:{transaction_id}", payload)
+    if isinstance(record, JSONResponse):
+        return record
     transaction = db.scalar(
         select(SaleTransaction).where(SaleTransaction.id == transaction_id).with_for_update()
     )
@@ -832,8 +856,7 @@ def confirm_transaction(
             event_type="verified_lot_created",
             payload={"transaction_id": transaction.id, "quantity_kg": str(lot.original_quantity_kg)},
         )
-    db.commit()
-    return transaction
+    return finish(db, record, SaleResponse.model_validate(transaction))
 
 
 @router.get("/inventory/lots")
@@ -846,13 +869,18 @@ def list_lots(db: Session = Depends(get_db), user: User = Depends(current_user))
     return db.scalars(query.order_by(InventoryLot.created_at.desc())).all()
 
 
+@router.post("/lots/{lot_id}/declare")
 @router.post("/inventory/lots/{lot_id}/declaration")
 def declare_lot(
     lot_id: str,
     payload: DeclarationCreate,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("buyer")),
+    key=Depends(request_key),
 ):
+    record = reserve(db, user.id, key, f"declare:{lot_id}", payload)
+    if isinstance(record, JSONResponse):
+        return record
     lot = db.scalar(select(InventoryLot).where(InventoryLot.id == lot_id).with_for_update())
     if lot is None:
         raise HTTPException(status_code=404, detail="Lot not found")
@@ -877,8 +905,7 @@ def declare_lot(
             "expected_release_date": payload.expected_release_date.isoformat(),
         },
     )
-    db.commit()
-    return lot
+    return finish(db, record, lot)
 
 
 @router.post("/inventory/lots/{lot_id}/movements")
@@ -1519,6 +1546,7 @@ def add_knowledge_document(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("moderator", "authority", "admin")),
 ):
+    reject_simulation(payload.synthetic)
     content = payload.content.strip()
     document = KnowledgeDocument(
         title=payload.title.strip(),

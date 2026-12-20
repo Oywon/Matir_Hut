@@ -9,11 +9,12 @@ from mcp.types import ToolAnnotations
 
 from app.api import fair_range, public_market_summary
 from app.core.db import SessionLocal
+from app.core.config import settings
 from app.services.rag import retrieve_public_evidence
 
 
 server = MCPServer(
-    "SwachchhoHat public market data",
+    f"{settings.brand_name_en} public market data",
     description="Read-only tools for public price guidance, privacy-filtered market summaries, and verified source excerpts.",
     instructions="All figures may be synthetic and are labeled in tool results. Do not treat screening or guidance as official advice.",
 )

@@ -34,6 +34,7 @@ from app.api import (
     radar_flags,
 )
 from app.core.db import SessionLocal
+from app.core.config import settings
 from app.models import (
     CaseAppeal,
     CaseEvidence,
@@ -80,9 +81,9 @@ _DISCLAIMER = (
 )
 
 server = MCPServer(
-    "SwachchhoHat staff tools",
+    f"{settings.brand_name_en} staff tools",
     description=(
-        "Authenticated, read-only tools for SwachchhoHat staff: price guidance, lot "
+        f"Authenticated, read-only tools for {settings.brand_name_en} staff: price guidance, lot "
         "status, screening alerts and moderation evidence packs."
     ),
     instructions=(
