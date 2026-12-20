@@ -17,6 +17,7 @@ from app.core.db import get_db
 from app.core.config import settings
 from app.core.provenance import reject_simulation
 from app.core.brand import public_brand
+from app.core.policy import roles_for
 from app.services.flags import get_flags
 from app.services.idempotency import finish, request_key, reserve
 from app.models import (
@@ -624,7 +625,7 @@ def fair_range(
 def upsert_price_input(
     payload: PriceInputUpsert,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles("admin")),
+    user: User = Depends(require_roles(*roles_for("settings", "M"))),
 ):
     reject_simulation(payload.simulated)
     key = (payload.crop, payload.district, payload.upazila)
@@ -677,7 +678,7 @@ def upsert_price_input(
 def create_market_observation(
     payload: MarketObservationCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles("admin")),
+    user: User = Depends(require_roles(*roles_for("settings", "M"))),
 ):
     reject_simulation(payload.simulated)
     observation = MarketObservation(
@@ -753,7 +754,7 @@ def create_transaction(
             "price_per_kg": str(transaction.price_per_kg),
         },
     )
-    _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.")
+    _notify(db, buyer.id, "Sale confirmation requested", f"A farmer submitted sale {transaction.id} for your review.")
     return finish(db, record, SaleResponse.model_validate(transaction), 201)
 
 
@@ -799,7 +800,7 @@ def transaction_history(
 @router.post("/maintenance/transactions/expire-pending")
 def expire_overdue_transactions(
     db: Session = Depends(get_db),
-    _user: User = Depends(require_roles("admin")),
+    _user: User = Depends(require_roles(*roles_for("settings", "M"))),
 ):
     expired_count = expire_pending_transactions(db)
     db.commit()
@@ -837,7 +838,7 @@ def confirm_transaction(
         event_type=event_type,
         payload={"reason": payload.reason, "status": transaction.status},
     )
-    _notify(db, transaction.farmer_id, "Buyer response received", f"Buyer {user.name} {('confirmed' if payload.confirm else 'disputed')} sale {transaction.id}.")
+    _notify(db, transaction.farmer_id, "Buyer response received", f"The buyer {('confirmed' if payload.confirm else 'disputed')} sale {transaction.id}.")
     if payload.confirm:
         lot = InventoryLot(
             transaction_id=transaction.id,
@@ -1080,7 +1081,7 @@ def public_market_summary(
 @router.get("/moderation/radar")
 def radar_flags(
     db: Session = Depends(get_db),
-    _user: User = Depends(require_roles("moderator", "authority", "admin")),
+    _user: User = Depends(require_roles(*roles_for("radar", "R"))),
 ):
     """Explainable screening rules for human review; flags are not findings."""
     flags: list[dict] = []
@@ -1223,7 +1224,7 @@ def _case_payload(db: Session, case: ModerationCase) -> dict:
 
 @router.post("/moderation/cases", status_code=status.HTTP_201_CREATED)
 def open_case(payload: CaseCreate, db: Session = Depends(get_db),
-              user: User = Depends(require_roles("moderator", "admin"))):
+              user: User = Depends(require_roles(*roles_for("evidence", "M")))):
     transaction = db.scalar(select(SaleTransaction).where(
         SaleTransaction.id == payload.transaction_id
     ).with_for_update())
@@ -1250,7 +1251,7 @@ def open_case(payload: CaseCreate, db: Session = Depends(get_db),
 
 @router.get("/moderation/cases")
 def list_cases(db: Session = Depends(get_db),
-               _user: User = Depends(require_roles("moderator", "admin"))):
+               _user: User = Depends(require_roles(*roles_for("evidence", "R")))):
     cases = db.scalars(select(ModerationCase).order_by(ModerationCase.created_at.desc())).all()
     return [_case_payload(db, case) for case in cases]
 
@@ -1259,7 +1260,7 @@ def list_cases(db: Session = Depends(get_db),
 def case_evidence_package(
     case_id: str,
     db: Session = Depends(get_db),
-    _user: User = Depends(require_roles("moderator", "admin")),
+    _user: User = Depends(require_roles(*roles_for("evidence", "R"))),
 ):
     """Return a review bundle with source evidence and verifiable audit history."""
     case = db.get(ModerationCase, case_id)
@@ -1479,7 +1480,7 @@ def create_case_evidence_download(file_id: str, db: Session = Depends(get_db),
 
 @router.post("/moderation/cases/{case_id}/decision")
 def decide_case(case_id: str, payload: CaseDecision, db: Session = Depends(get_db),
-                user: User = Depends(require_roles("moderator", "admin"))):
+                user: User = Depends(require_roles(*roles_for("evidence", "M")))):
     case = db.scalar(select(ModerationCase).where(ModerationCase.id == case_id).with_for_update())
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -1523,7 +1524,7 @@ def appeal_case(case_id: str, payload: AppealCreate, db: Session = Depends(get_d
 
 @router.post("/moderation/cases/{case_id}/appeal/decision")
 def decide_appeal(case_id: str, payload: AppealDecision, db: Session = Depends(get_db),
-                  user: User = Depends(require_roles("moderator", "admin"))):
+                  user: User = Depends(require_roles(*roles_for("evidence", "M")))):
     appeal = db.scalar(select(CaseAppeal).where(CaseAppeal.case_id == case_id).with_for_update())
     if appeal is None:
         raise HTTPException(status_code=404, detail="Appeal not found")
@@ -1578,7 +1579,7 @@ def add_knowledge_document(
 def publish_knowledge_document(
     document_id: str,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles("admin")),
+    user: User = Depends(require_roles(*roles_for("settings", "M"))),
 ):
     document = db.scalar(select(KnowledgeDocument).where(
         KnowledgeDocument.id == document_id
