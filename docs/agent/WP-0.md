@@ -1,6 +1,6 @@
 # WP-0 verification · 2026-12-21
 
-The audit and implementation plan are in [AUDIT.md](AUDIT.md). Gate G0 remains open pending review and integration. No staging or production deployment is evidenced.
+The audit and implementation plan are in [AUDIT.md](AUDIT.md). G0 passed with the squash of #28, #27 and #26 into develop at c4c4117. The [backend checks](https://github.com/Oywon/Matir_Hut/actions/runs/50664895547) passed on PostgreSQL (152), SQLite (147 plus five PostgreSQL-only skips) and Compose. The [web checks](https://github.com/Oywon/Matir_Hut/actions/runs/50664895574) passed. The integrated file tree matched the reviewed branch. Staging readiness is tracked separately under G1.
 
 ## Local checks
 

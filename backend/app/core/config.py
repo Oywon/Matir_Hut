@@ -58,14 +58,15 @@ class Settings(BaseSettings):
                     or url.path or url.query or url.fragment or "*" in origin or "\\" in origin
                     or any(c.isspace() for c in origin) or url.port == 0):
                 raise ValueError("CORS_ORIGINS must contain exact HTTP origins")
+        deployed = self.env in {"staging", "production"}
         if not self.secret_key:
-            if self.app_env == "production":
-                raise ValueError("SECRET_KEY must be configured in production")
+            if deployed:
+                raise ValueError("SECRET_KEY must be configured in staging and production")
             self.secret_key = secrets.token_urlsafe(48)
-        if self.app_env == "production" and (len(self.secret_key) < 32 or len(set(self.secret_key)) < 12):
-            raise ValueError("SECRET_KEY must be at least 32 characters in production")
-        if self.app_env == "production" and self.database_url.startswith("sqlite"):
-            raise ValueError("DATABASE_URL must use a persistent PostgreSQL database in production")
+        if deployed and (len(self.secret_key) < 32 or len(set(self.secret_key)) < 12):
+            raise ValueError("SECRET_KEY must be at least 32 characters in staging and production")
+        if deployed and not self.database_url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):
+            raise ValueError("DATABASE_URL must use a persistent PostgreSQL database in staging and production")
         return self
 
     @property

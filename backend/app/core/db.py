@@ -30,7 +30,12 @@ database_url = validate_database_url(settings.database_url, settings.app_env)
 connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
 engine_options = {"connect_args": connect_args, "pool_pre_ping": True}
 if database_url.startswith("postgresql+psycopg://"):
+    connect_args["connect_timeout"] = 4
+    if os.getenv("DB_STATEMENT_TIMEOUT_MS"):
+        timeout = max(1, int(os.environ["DB_STATEMENT_TIMEOUT_MS"]))
+        connect_args["options"] = f"-c statement_timeout={timeout}"
     engine_options.update(
+        pool_timeout=4,
         pool_size=max(1, int(os.getenv("DB_POOL_SIZE", "2"))),
         max_overflow=max(0, int(os.getenv("DB_MAX_OVERFLOW", "0"))),
         pool_recycle=300,

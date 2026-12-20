@@ -63,7 +63,15 @@ export function EvidencePackAuditCard({
     }
     try {
       const res = await fetchEvidenceFileDownload(file.id)
-      window.open(res.download_url, '_blank', 'noopener,noreferrer')
+      if (res.requires_auth) {
+        const link = document.createElement('a')
+        link.href = res.download_url
+        link.download = res.filename
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+      } else {
+        window.open(res.download_url, '_blank', 'noopener,noreferrer')
+      }
       setDownloadStatus(`${res.filename} এর নিরাপদ ডাউনলোড লিংক খোলা হয়েছে।`)
     } catch (error) {
       setDownloadStatus(

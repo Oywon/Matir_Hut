@@ -124,7 +124,19 @@ export async function fetchEvidenceFileDownload(
         : `ডাউনলোড লিংক পাওয়া যায়নি (${response.status})`,
     )
   }
-  return (await response.json()) as EvidenceFileDownloadResponse
+  const data = (await response.json()) as EvidenceFileDownloadResponse
+  if (data.requires_auth) {
+    // Never send a bearer credential to a server-provided URL.
+    const content = await fetch(
+      `${API_BASE}/moderation/evidence-files/${encodeURIComponent(fileId)}/download?raw=true`,
+      { headers: authHeaders(), redirect: 'error', cache: 'no-store' },
+    )
+    if (!content.ok || content.headers.get('content-type') !== 'application/octet-stream') {
+      throw new Error('ফাইল ডাউনলোড করা যায়নি।')
+    }
+    data.download_url = URL.createObjectURL(await content.blob())
+  }
+  return data
 }
 
 export function buildApprovedExportJson(
