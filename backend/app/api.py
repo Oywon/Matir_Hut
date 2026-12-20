@@ -1065,6 +1065,10 @@ def public_market_summary(
             "average_price_per_kg": float(rounded_price),
             "total_quantity_band": quantity_band,
         })
+    return market_summary_response(district, crop, summaries)
+
+
+def market_summary_response(district: str, crop: str, summaries: list[dict]) -> dict:
     return {
         "district": district,
         "crop": crop,

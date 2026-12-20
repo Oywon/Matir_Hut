@@ -1,0 +1,9 @@
+# Production uses managed PostgreSQL and HTTPS S3. Require release image tags.
+services:
+  api:
+    image: ${IMAGE_PREFIX:?set registry path}-api:${IMAGE_TAG:?set approved SHA}
+    environment: {ENV: production, DEBUG: "false", DEMO_MODE: "false"}
+  worker:
+    environment: {ENV: production, DEBUG: "false", DEMO_MODE: "false"}
+  mcp:
+    environment: {ENV: production}

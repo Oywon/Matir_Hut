@@ -1,0 +1,60 @@
+# Layer on top of staging and demo for local builds with private MinIO storage.
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.worker
+      additional_contexts:
+        apibase: service:api
+      args:
+        API_IMAGE: apibase
+  caddy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    ports: !override ["127.0.0.1:8080:80"]
+    environment:
+      SITE_ADDRESS: ":80"
+  minio:
+    image: matir-minio:dev
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.minio
+    command: server /data
+    ports: ["127.0.0.1:9000:9000"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?local MinIO user}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?local MinIO password}
+    volumes: [objects:/data]
+  init-storage:
+    image: matir-api:dev
+    profiles: [maintenance]
+    depends_on: [minio]
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET_PRIVATE: ${S3_BUCKET_PRIVATE}
+      S3_ENDPOINT: http://minio:9000
+    entrypoint:
+      - python
+      - -c
+      - |
+        import time
+        from botocore.exceptions import EndpointConnectionError
+        from app.services.evidence_storage import _client
+        client, bucket = _client()
+        for attempt in range(30):
+            try:
+                if bucket not in {b["Name"] for b in client.list_buckets()["Buckets"]}:
+                    client.create_bucket(Bucket=bucket)
+                break
+            except EndpointConnectionError:
+                time.sleep(2)
+        else:
+            raise RuntimeError("MinIO start failed")
+volumes:
+  objects:

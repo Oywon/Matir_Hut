@@ -1,0 +1,4 @@
+ARG API_IMAGE=matir-api:dev
+FROM ${API_IMAGE}
+HEALTHCHECK --interval=20s --timeout=5s CMD ["python","-c","import os,time; assert time.time()-os.stat('/tmp/heartbeat').st_mtime < 120"]
+CMD ["python","-m","app.worker","--watch"]

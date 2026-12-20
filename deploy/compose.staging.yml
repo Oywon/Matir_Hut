@@ -1,0 +1,95 @@
+# Base for hosted deployments. Add one override for dev, demo or production.
+x-app: &app
+  image: ${IMAGE_PREFIX:-matir}-api:${IMAGE_TAG:-dev}
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-env: &env
+  ENV: ${ENV:?set ENV}
+  SECRET_KEY: ${SECRET_KEY:?set a random key}
+  DATABASE_URL: ${DATABASE_URL:?set mh_app URL}
+  CORS_ORIGINS: ${CORS_ORIGINS:?set exact origins}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set public origin}
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-2}
+  DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-10000}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  STORAGE_PROVIDER: s3
+  S3_BUCKET_PRIVATE: ${S3_BUCKET_PRIVATE:?set private bucket}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+  BRAND_NAME_EN: ${BRAND_NAME_EN:-Matir Hat}
+  BRAND_NAME_BN: ${BRAND_NAME_BN:-মাটির হাট}
+  CHECK_MIGRATIONS: "1"
+
+services:
+  caddy:
+    image: ${IMAGE_PREFIX:-matir}-web:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set public hostname}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes: [certs:/data, config:/config]
+    depends_on:
+      api: {condition: service_healthy}
+  api:
+    <<: *app
+    environment: *env
+    depends_on:
+      redis: {condition: service_healthy}
+  worker:
+    <<: *app
+    image: ${IMAGE_PREFIX:-matir}-worker:${IMAGE_TAG:-dev}
+    environment:
+      <<: *env
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+    depends_on:
+      api: {condition: service_healthy}
+  migrate:
+    <<: *app
+    profiles: [maintenance]
+    command: [python, migrate.py]
+    restart: "no"
+    healthcheck: {disable: true}
+    environment:
+      ENV: dev
+      DATABASE_URL_MIGRATE: ${DATABASE_URL_MIGRATE:-}
+  mcp:
+    <<: *app
+    command: [python, -m, app.mcp_server]
+    environment:
+      ENV: ${ENV}
+      DATABASE_URL: ${MCP_DATABASE_URL:?set read-only URL}
+      MCP_DATABASE_URL: ${MCP_DATABASE_URL}
+      SECRET_KEY: ${MCP_PROCESS_KEY:?independent process key}
+      MCP_HOST: 0.0.0.0
+      MCP_ALLOWED_HOSTS: mcp:8766
+      MCP_ALLOWED_ORIGINS: ${CORS_ORIGINS}
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8766),3).close()"]
+      interval: 10s
+      retries: 6
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes"]
+    volumes: [redis:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 10
+volumes:
+  redis:
+  certs:
+  config:
