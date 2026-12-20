@@ -18,10 +18,14 @@ The new sales, lot confirmation and declaration routes require UUID keys. Legacy
 
 Use config for the public brand. Retain historical webhook signature headers for protocol compatibility. Keep existing Python package names, database URLs and npm project identity.
 
-## D-0005 · 2026-12-21 · WP-0 · Review pending
+## D-0005 · 2026-12-21 · WP-0 · Accepted
 
 Group closely related tasks into three dependent review branches for the API foundation, access policy and web integration. Each builds on the preceding branch so web checks can exercise the actual API contract. Integrate in order and verify each resulting base before merging. The contract generator uses a separate locked TypeScript 5 toolchain because its peer requirement conflicts with the application compiler.
 
-## D-0006 · 2026-12-21 · WP-0 · Review pending
+## D-0006 · 2026-12-21 · WP-0 · Accepted
 
 The role matrix grants moderators case decisions and admins read access. Until escalated data is available, authority users cannot read the unfiltered Radar. MCP uses a dedicated connection pool with read-only transactions. A deployment-specific restricted role still needs F1 provisioning.
+
+## D-0007 · 2026-12-21 · WP-0 · Accepted
+
+The owner delegated the review choice. GitHub reports no mandatory reviewer or branch rule on develop or the two intermediate targets. Use implementation review and successful checks on each current head. No independent approval is claimed. Squash #28 into #27, then #27 into #26, then #26 into develop. This keeps the client and API together and avoids publishing intermediate contracts on develop. Verify the resulting file tree at each step. Respect any later rules or requested changes.

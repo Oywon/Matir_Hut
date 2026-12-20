@@ -1,10 +1,14 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from threading import Barrier
 from uuid import uuid4
 
 from sqlalchemy import func, select
 
 from app.core.db import SessionLocal
-from app.models import FeatureFlag, IdempotencyRecord, Notification, Outbox, SaleTransaction
+from app.models import (
+    AuditEvent, FeatureFlag, IdempotencyRecord, InventoryLot, Notification, Outbox, SaleTransaction,
+)
 from app.services.flags import get_flags
 from tests.test_workflows import auth, register
 
@@ -46,7 +50,46 @@ def test_safe_retries_are_scoped_and_atomic(client):
         assert db.scalar(select(func.count()).select_from(SaleTransaction)) == 1
         assert db.scalar(select(func.count()).select_from(Notification)) == 2
         assert db.scalar(select(func.count()).select_from(Outbox)) == 2
+        lot_id = db.scalar(select(InventoryLot.id))
         record = db.scalar(select(IdempotencyRecord).where(IdempotencyRecord.actor_id == farmer["user"]["id"]))
         record.expires_at -= timedelta(hours=25)
         db.commit()
+    declare = f"/api/v1/lots/{lot_id}/declare"
+    declaration = dict(purpose="storage", storage_location="Test store",
+                       expected_release_date=(date.today() + timedelta(days=2)).isoformat())
+    assert client.post(declare, headers=auth(buyer["access_token"]), json=declaration).status_code == 422
+    buyer_headers["Idempotency-Key"] = str(uuid4())
+    original = client.post(declare, headers=buyer_headers, json=declaration)
+    repeated = client.post(declare, headers=buyer_headers, json=declaration)
+    assert original.status_code == repeated.status_code == 200
+    assert original.json() == repeated.json()
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(AuditEvent).where(
+            AuditEvent.entity_id == lot_id, AuditEvent.event_type == "inventory_declared",
+        )) == 1
     assert client.post(path, headers=headers, json=payload).json()["id"] != first.json()["id"]
+
+
+def test_simultaneous_retries_create_one_sale_and_notification(client):
+    farmer = register(client, "Test seller", "+8801700000243", "farmer")
+    buyer = register(client, "Test buyer", "+8801700000244", "buyer")
+    data = dict(buyer_id=buyer["user"]["id"], quantity_kg="15", price_per_kg="42",
+                district="Faridpur", upazila="Sadar", sale_date=date.today().isoformat())
+    headers = auth(farmer["access_token"]) | {"Idempotency-Key": str(uuid4())}
+    barrier = Barrier(2)
+
+    def submit():
+        barrier.wait(timeout=10)
+        return client.post("/api/v1/sales", headers=headers, json=data)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(submit) for _ in range(2)]
+        a, b = [future.result(timeout=30) for future in futures]
+    assert a.status_code == b.status_code == 201
+    assert a.json() == b.json()
+    with SessionLocal() as db:
+        for table in (SaleTransaction, Notification, Outbox, IdempotencyRecord):
+            assert db.scalar(select(func.count()).select_from(table)) == 1
+        assert db.scalar(select(func.count()).select_from(AuditEvent).where(
+            AuditEvent.entity_id == a.json()["id"], AuditEvent.event_type == "submitted",
+        )) == 1
