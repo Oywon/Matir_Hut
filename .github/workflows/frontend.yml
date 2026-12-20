@@ -12,5 +12,17 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r backend/requirements.txt
       - run: npm ci
+      - run: npm ci --prefix tools/contract
+      - run: npm run api:generate
+      - run: git diff --exit-code -- src/api.generated.ts
+      - run: npm test
+      - run: python -m pytest -q tests/test_web_contract.py
+        working-directory: backend
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

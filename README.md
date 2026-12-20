@@ -1,8 +1,12 @@
-# SwachchhoHat (স্বচ্ছহাট)
+# Matir Hat (মাটির হাট)
+
+[WP-0 verification and limitations](docs/agent/WP-0.md) · [Baseline audit](docs/agent/AUDIT.md) · [Runtime flags](docs/flags.md) · [Data map](docs/privacy/DATA_MAP.md)
+
+This branch is under review. Apply migrations with `python -m alembic upgrade head` from `backend` before starting the API. For local development run `python -m uvicorn app.main:app` there and `npm run dev` at the repository root. Configure BRAND_NAME_BN, BRAND_NAME_EN, BRAND_TAGLINE_BN, BRAND_TAGLINE_EN and SUPPORT_EMAIL on the server. The interface reads public settings from `/api/v1/config`.
 
 ### A Bangla-First Agricultural Market Transparency Platform
 
-SwachchhoHat is an agricultural market transparency platform designed to improve fair-price awareness, transaction accountability, and stock visibility in Bangladesh's agricultural supply chain.
+Matir Hat is an agricultural market transparency platform designed to improve fair-price awareness, transaction accountability, and stock visibility in Bangladesh's agricultural supply chain.
 
 The platform aims to help farmers make informed selling decisions while making agricultural transactions more transparent through buyer-confirmed records, inventory tracking, and auditable stock histories.
 
@@ -29,7 +33,7 @@ The platform aims to help farmers make informed selling decisions while making a
 
 ## Key Objectives
 
-SwachchhoHat is being developed around the following objectives:
+Matir Hat is being developed around the following objectives:
 
 - **Fair-Price Awareness:** Provide an explainable agricultural fair-price range based on configured production costs, margins, and market observations.
 - **Transaction Transparency:** Maintain transaction records that require confirmation from both farmers and buyers.
@@ -57,7 +61,7 @@ The initial development scope focuses on onion markets in Faridpur, Bangladesh.
 
 ## Getting Started
 
-Follow these instructions to run SwachchhoHat locally.
+Follow these instructions to run Matir Hat locally.
 
 ### Prerequisites
 
@@ -375,8 +379,8 @@ Do not set a Vercel service binding URL in this frontend variable; the browser r
 
 ## Project Vision
 
-SwachchhoHat aims to make agricultural markets more transparent, accessible, and accountable.
+Matir Hat aims to make agricultural markets more transparent, accessible, and accountable.
 
 By combining fair-price awareness, verified transaction records, inventory visibility, and data-driven market monitoring, the platform seeks to strengthen farmers' bargaining power and support a more transparent agricultural supply chain in Bangladesh.
 
-**SwachchhoHat — Building a Fairer and More Transparent Agricultural Market.**
+**Matir Hat — Building a Fairer and More Transparent Agricultural Market.**

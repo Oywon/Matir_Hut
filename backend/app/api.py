@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.config import settings
 from app.core.provenance import reject_simulation
-from app.core.brand import public_brand
+from app.core.brand import PublicConfig, public_brand
 from app.core.policy import roles_for
 from app.services.flags import get_flags
 from app.services.idempotency import finish, request_key, reserve
@@ -193,7 +193,7 @@ def _expire_pending(db: Session, user: User) -> None:
         db.commit()
 
 
-@router.get("/config")
+@router.get("/config", response_model=PublicConfig)
 def configuration(db: Session = Depends(get_db)):
     return {"brand": public_brand(), "demo_mode": settings.demo_mode, "flags": get_flags(db)}
 
@@ -1362,7 +1362,7 @@ def add_case_evidence(case_id: str, payload: EvidenceCreate, db: Session = Depen
 @router.post("/moderation/cases/{case_id}/evidence-files", status_code=status.HTTP_201_CREATED)
 async def upload_case_evidence_file(
     case_id: str,
-    file: UploadFile = File(...),
+    file: UploadFile = File(..., json_schema_extra={"format": "binary"}),
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):

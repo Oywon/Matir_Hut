@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -64,7 +65,7 @@ export function PublicDashboardPage() {
       <header className="sh-public-hero">
         <div>
           <span className="sh-badge sh-badge-neutral">জনসাধারণের ড্যাশবোর্ড · ফরিদপুর পাইলট</span>
-          <h1 className="sh-public-title">স্বচ্ছহাট বাজার তথ্য ও সমষ্টিগত সূচক</h1>
+          <h1 className="sh-public-title">{t('nav.bengali')} · {t('nav.public')}</h1>
           <p className="sh-public-subtitle">
             উপজেলাভিত্তিক পেঁয়াজের নির্দেশনামূলক ন্যায্য দাম, নামবিহীন সমষ্টিগত মজুত সূচক এবং হিসাবের স্বচ্ছ পদ্ধতি।
           </p>

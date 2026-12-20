@@ -76,3 +76,37 @@ async def request_observability(request, call_next):
 
 app.include_router(router, prefix="/api/v1")
 
+
+# Aliases share their handlers, but only the new endpoints mandate retry keys.
+_default_schema = app.openapi
+
+
+def openapi_contract():
+    schema = _default_schema()
+    if "ProblemDetails" in schema["components"]["schemas"]:
+        return schema
+    schema["components"]["schemas"]["ProblemDetails"] = {
+        "type": "object",
+        "required": ["type", "title", "status", "code", "message_key", "detail", "request_id", "errors"],
+        "properties": {
+            **{field: {"type": "string"} for field in ("type", "title", "code", "message_key", "detail", "request_id")},
+            "status": {"type": "integer"},
+            "errors": {"type": "array", "items": {"type": "object", "additionalProperties": {"type": "string"}}},
+        },
+    }
+    for path, methods in schema["paths"].items():
+        for operation in methods.values():
+            for param in operation.get("parameters", []):
+                if param["name"].lower() == "idempotency-key" and path.startswith(("/api/v1/sales", "/api/v1/lots/")):
+                    param.update(required=True, schema={"type": "string", "format": "uuid"})
+            responses = operation["responses"]
+            for status in ["default", *[key for key in responses if key.startswith(("4", "5"))]]:
+                responses[status] = {
+                    "description": "Request error",
+                    "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ProblemDetails"}}},
+                }
+    return schema
+
+
+app.openapi = openapi_contract
+

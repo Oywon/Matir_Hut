@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { useState } from 'react'
 import { BookOpen, GitBranch } from 'lucide-react'
 import {
@@ -38,7 +39,7 @@ export function DocsPage() {
             <BookOpen size={13} aria-hidden="true" />
             ডকুমেন্টেশন পোর্টাল · /docs
           </span>
-          <h1 className="sh-public-title">স্বচ্ছহাট ডকুমেন্টেশন ও পদ্ধতি নির্দেশিকা</h1>
+          <h1 className="sh-public-title">{t('nav.bengali')} · {t('nav.details')}</h1>
           <p className="sh-public-subtitle">
             প্ল্যাটফর্মের সারসংক্ষেপ, লট প্রবাহ, ভূমিকা, সতর্কতা স্তর, মূল্যায়ন এবং রোডম্যাপ।
           </p>
