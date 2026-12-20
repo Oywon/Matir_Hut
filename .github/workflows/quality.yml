@@ -1,0 +1,76 @@
+name: Platform verification
+on:
+  pull_request:
+  push:
+    branches: [develop]
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Backend lint and deployment type checks
+        run: |
+          pip install -r backend/requirements.txt ruff mypy
+          ruff check --select E9,F63,F7,F82 backend/app deploy
+          mypy --follow-imports=silent --ignore-missing-imports backend/app/core/readiness.py deploy/migrate.py
+      - name: Frontend lint, compiler and dependency audits
+        run: |
+          npm ci
+          npm run lint
+          npm exec --yes --package=eslint@10 -- eslint --no-config-lookup --rule 'no-debugger:error' --rule 'no-unreachable:error' tools/contract/generate.mjs
+          npm exec -- tsc -b
+          npm audit
+          npm audit --prefix tools/contract
+      - name: Verify public API against its schema using an isolated local database
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///./contract.db
+        run: |
+          pipx install schemathesis==4.36.4
+          alembic upgrade head
+          uvicorn app.main:app --host 127.0.0.1 --port 8091 &
+          api=$!
+          trap 'kill "$api" || true' EXIT
+          schemathesis run http://127.0.0.1:8091/api/openapi.json --wait-for-schema 30 \
+            --include-path-regex '^/api/v1/(health|ready|config)$' --mode positive --phases fuzzing --max-examples 5
+      - name: Audit resolved Python dependencies
+        run: pipx run pip-audit -r backend/requirements.txt --progress-spinner off
+      - name: Check tracked source for leaked credentials
+        run: |
+          mkdir "$RUNNER_TEMP/source"
+          git archive HEAD | tar x -C "$RUNNER_TEMP/source"
+          docker run --rm -v "$RUNNER_TEMP/source:/src:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir /src --redact --no-banner
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan release images
+        run: |
+          bash deploy/images.sh build
+          mkdir -p "$RUNNER_TEMP/trivy"
+          for image in api worker web; do
+            docker save "matir-$image:sha-$GITHUB_SHA" -o "$RUNNER_TEMP/image.tar"
+            docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/trivy:/root/.cache" \
+              aquasec/trivy:0.77.0 image --input /image.tar --scanners vuln --severity CRITICAL --exit-code 1 --no-progress
+          done
+      - name: Save the scanned SHA for an opted-in deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.CONTAINER_STAGING == 'enabled'
+        run: docker save matir-{api,worker,web}:sha-$GITHUB_SHA | gzip > "$RUNNER_TEMP/images.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.CONTAINER_STAGING == 'enabled'
+        with:
+          name: images-${{ github.sha }}
+          path: ${{ runner.temp }}/images.tar.gz
+          retention-days: 2

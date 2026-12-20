@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [develop]
+    tags: ["v*.*.*"]
 permissions:
   contents: read
 jobs:
@@ -13,12 +14,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Prepare isolated credentials
         run: python deploy/local_env.py
+      - name: Validate release scripts and slots
+        run: |
+          for file in deploy/*.sh; do bash -n "$file"; done
+          bash tests/rollout.sh
+          SLOT_PORT=18081 REDIS_URL=redis://redis:6379 IMAGE_PREFIX=matir IMAGE_TAG=check docker compose --env-file deploy/.env.local -f deploy/compose.staging.yml -f deploy/compose.prod.yml -f deploy/compose.slot.yml config --quiet
       - name: Validate production and demo overlays
         run: |
           IMAGE_PREFIX=matir IMAGE_TAG=check docker compose --env-file deploy/.env.local -f deploy/compose.staging.yml -f deploy/compose.prod.yml config --quiet
           docker compose --env-file deploy/.env.local -f deploy/compose.staging.yml -f deploy/compose.demo.yml config --quiet
+      - uses: actions/cache@v4
+        id: minio
+        with:
+          key: local-minio-${{ runner.arch }}-${{ hashFiles('deploy/Dockerfile.minio') }}
+          path: ${{ runner.temp }}/minio.tar
+      - if: steps.minio.outputs.cache-hit == 'true'
+        run: docker load -i "$RUNNER_TEMP/minio.tar"
       - name: Build images, initialize storage, migrate and start all services
+        env:
+          CACHED_MINIO: ${{ steps.minio.outputs.cache-hit }}
         run: bash deploy/stack.sh start
+      - if: steps.minio.outputs.cache-hit != 'true'
+        run: docker save matir-minio:dev -o "$RUNNER_TEMP/minio.tar"
       - name: Check application, grants and migration replay
         run: |
           bash deploy/stack.sh run --rm --no-deps migrate

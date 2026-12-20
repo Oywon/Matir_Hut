@@ -1,9 +1,9 @@
 name: Backend
 on:
   push:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    branches: [develop, main, "wp-*/**", feature/backend-completion]
+    tags: ["v*.*.*"]
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
 jobs:
   compose-smoke:
     runs-on: ubuntu-latest

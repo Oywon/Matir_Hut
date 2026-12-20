@@ -2,7 +2,8 @@ name: Frontend verification
 on:
   pull_request:
   push:
-    branches: [main, feature/backend-completion]
+    branches: [develop, main, feature/backend-completion]
+    tags: ["v*.*.*"]
 jobs:
   build:
     runs-on: ubuntu-latest

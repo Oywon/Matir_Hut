@@ -1,0 +1,14 @@
+# An outer Caddy holds the certificate and selects the active loopback port.
+services:
+  caddy:
+    ports: !override ["127.0.0.1:${SLOT_PORT:?choose slot}:80"]
+    environment: {SITE_ADDRESS: ":80"}
+  api:
+    depends_on: !override {}
+    environment:
+      REDIS_URL: ${REDIS_URL:?use one managed Redis across both slots}
+  worker:
+    environment:
+      REDIS_URL: ${REDIS_URL:?use one managed Redis across both slots}
+  redis:
+    profiles: [local-only]

@@ -1,0 +1,89 @@
+name: Container release
+on:
+  push:
+    branches: [develop]
+    tags: ["v*.*.*"]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: containers-${{ github.ref_type }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: vars.CONTAINER_STAGING == 'enabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      images: ${{ steps.gate.outputs.images }}
+    steps:
+      - name: Wait for all verification workflows on this commit
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..65}; do
+            runs=$(gh run list -R "$GITHUB_REPOSITORY" --event push --commit "$GITHUB_SHA" --json name,conclusion,databaseId,headBranch)
+            selected=$(jq --arg ref "$GITHUB_REF_NAME" '[.[] | select(.headBranch==$ref) | select(.name=="Backend" or .name=="Platform verification" or .name=="Platform stack" or .name=="Frontend verification")] | unique_by(.name)' <<< "$runs")
+            if jq -e 'any(.[]; .conclusion != "" and .conclusion != null and .conclusion != "success")' <<< "$selected"; then exit 1; fi
+            if jq -e 'length == 4 and all(.[]; .conclusion == "success")' <<< "$selected"; then
+              echo "images=$(jq -r '.[] | select(.name=="Platform verification") | .databaseId' <<< "$selected")" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 30
+          done
+          exit 1
+  staging:
+    needs: verify
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: images-${{ github.sha }}
+          run-id: ${{ needs.verify.outputs.images }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Publish scanned images to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/develop --jq .sha)" = "$GITHUB_SHA"
+          docker load --input "$RUNNER_TEMP/images.tar.gz"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" bash deploy/images.sh push
+      - name: Migrate and switch staging with rollback
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: bash deploy/release.sh staging
+  production:
+    needs: verify
+    if: github.ref_type == 'tag' && vars.PRODUCTION_REVIEW_GATE == 'enabled'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require an exact release tag and prior staging success
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          gh run list --branch develop --workflow release.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[].databaseId' |
+            while read -r run; do gh run view "$run" --json jobs --jq '.jobs[] | select(.name=="staging" and .conclusion=="success") | .name'; done | grep -x staging
+      - name: Promote the staged SHA after environment review
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: bash deploy/release.sh production
