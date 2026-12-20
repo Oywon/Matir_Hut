@@ -1,0 +1,23 @@
+# Overlay for disposable databases. Demo requires a separate private S3 bucket.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: matir
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set bootstrap password}
+      MH_OWNER_PASSWORD: ${MH_OWNER_PASSWORD:?set owner password}
+      MH_APP_PASSWORD: ${MH_APP_PASSWORD:?set app password}
+      MH_MCP_PASSWORD: ${MH_MCP_PASSWORD:?set MCP password}
+      MH_BACKUP_PASSWORD: ${MH_BACKUP_PASSWORD:?set backup password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./bootstrap.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, postgres, -d, matir]
+      interval: 4s
+      retries: 20
+  migrate:
+    depends_on:
+      postgres: {condition: service_healthy}
+volumes:
+  pgdata:

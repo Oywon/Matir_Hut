@@ -48,9 +48,11 @@ def _bucket() -> str:
     return bucket
 
 
-def _client():
+def _client(*, download: bool = False):
     bucket = _bucket()
     endpoint = os.getenv("EVIDENCE_S3_ENDPOINT_URL") or os.getenv("S3_ENDPOINT") or None
+    if download and endpoint == "http://minio:9000" and settings.env == "dev":
+        endpoint = "http://localhost:9000"
     access_key = os.getenv("EVIDENCE_S3_ACCESS_KEY_ID") or os.getenv("S3_ACCESS_KEY") or None
     secret_key = os.getenv("EVIDENCE_S3_SECRET_ACCESS_KEY") or os.getenv("S3_SECRET_KEY") or None
     if bool(access_key) != bool(secret_key):
@@ -87,7 +89,8 @@ def store_evidence_object(*, key: str, body: bytes, content_type: str, sha256: s
             Key=key,
             Body=body,
             ContentType=content_type,
-            ServerSideEncryption="AES256",
+            **({} if settings.env == "dev" and os.getenv("S3_ENDPOINT") == "http://minio:9000"
+               else {"ServerSideEncryption": "AES256"}),
             Metadata={"sha256": sha256},
         )
     except Exception as error:
@@ -106,7 +109,7 @@ def delete_evidence_object(key: str) -> None:
 
 
 def create_evidence_download_url(*, key: str, filename: str, content_type: str, expires_seconds: int = 300) -> str:
-    client, bucket = _client()
+    client, bucket = _client(download=True)
     disposition = f"attachment; filename*=UTF-8''{quote(filename, safe='')}"
     try:
         return client.generate_presigned_url(

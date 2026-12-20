@@ -1,0 +1,36 @@
+name: Platform stack
+on:
+  pull_request:
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated credentials
+        run: python deploy/local_env.py
+      - name: Validate production and demo overlays
+        run: |
+          IMAGE_PREFIX=matir IMAGE_TAG=check docker compose --env-file deploy/.env.local -f deploy/compose.staging.yml -f deploy/compose.prod.yml config --quiet
+          docker compose --env-file deploy/.env.local -f deploy/compose.staging.yml -f deploy/compose.demo.yml config --quiet
+      - name: Build images, initialize storage, migrate and start all services
+        run: bash deploy/stack.sh start
+      - name: Check application, grants and migration replay
+        run: |
+          bash deploy/stack.sh run --rm --no-deps migrate
+          bash deploy/stack.sh exec -T api python - < deploy/check_stack.py
+          bash deploy/stack.sh exec -T mcp python -c "from app.mcp_server import get_public_market_summary; assert get_public_market_summary('Faridpur')['suppressed']"
+          curl -fsS --retry 5 --retry-connrefused http://localhost:8080/api/v1/ready | grep ready
+          curl -fsSI http://localhost:8080/market | grep -i 'cache-control: no-cache'
+          curl -fsSI http://localhost:8080/ | grep -i 'content-security-policy:'
+          bash deploy/stack.sh stop redis
+          test "$(curl -sw '%{http_code}' -o /dev/null http://localhost:8080/api/v1/ready)" = 503
+          curl -fsS http://localhost:8080/api/v1/health | grep alive
+      - if: failure()
+        run: bash deploy/stack.sh logs --tail 35 api worker mcp caddy
+      - if: always()
+        run: bash deploy/stack.sh down --volumes --remove-orphans

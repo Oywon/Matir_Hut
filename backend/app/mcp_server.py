@@ -3,11 +3,13 @@
 import os
 from typing import Any
 
+from sqlalchemy import text
+
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
-from app.api import fair_range, public_market_summary
+from app.api import fair_range, market_summary_response, public_market_summary
 from app.core.mcp_db import ReadSession
 from app.core.config import settings
 from app.services.rag import retrieve_public_evidence
@@ -33,6 +35,12 @@ def get_fair_price_range(crop: str, district: str, upazila: str) -> dict[str, An
 def get_public_market_summary(district: str, crop: str = "onion") -> dict[str, Any]:
     """Return confirmed-sale aggregates only for groups meeting the five-farmer privacy threshold."""
     with ReadSession() as db:
+        if settings.mcp_database_url and db.get_bind().dialect.name == "postgresql":
+            groups = db.execute(text(
+                "SELECT upazila, transaction_count_band, average_price_per_kg, total_quantity_band "
+                "FROM mh_reports.market_summary WHERE district = :district AND crop = :crop ORDER BY upazila"
+            ), {"district": district, "crop": crop}).mappings()
+            return market_summary_response(district, crop, [dict(row) for row in groups])
         return public_market_summary(district=district, crop=crop, db=db)
 
 
