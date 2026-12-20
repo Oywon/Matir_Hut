@@ -28,6 +28,16 @@ The linked swachchhohat project deploys develop to a protected preview. Keep pro
 
 Run the same migration job on the isolated database before testing a new preview. A hosted function alone does not run the persistent worker or MCP services. Check the merged SHA, deployment log, valid certificate and both probes using authorized preview access. A sign-in redirect, cached page, liveness alone or a successful build leaves G1 open.
 
+## Opt-in release workflow
+
+Vercel runs independently. Leave CONTAINER_STAGING unset until a host is ready. When enabled, the workflow waits for backend, browser, stack and quality checks, publishes the scanned SHA images to GHCR and deploys over SSH. A release tag must point to a staged commit reachable from main. Preserve that SHA when integrating releases.
+
+Prepare separate hosts with Docker Compose, Python 3, Bash, flock, curl, GHCR read access and an outer Caddy. In each GitHub environment set DEPLOY_HOST to user@hostname, DEPLOY_HOST_KEY to a verified known_hosts line and DEPLOY_KEY to a dedicated SSH key. Restrict branches. Set CONTAINER_STAGING=enabled only for an approved deployment. Require production reviewers and prevent self-review before setting PRODUCTION_REVIEW_GATE=enabled.
+
+Use ~/matir/staging or ~/matir/production. Store runtime.env and migration.env there with mode 600. Only migration.env contains DATABASE_URL_MIGRATE. Set IMAGE_PREFIX to ghcr.io/oywon/matir_hut, use an external REDIS_URL shared across slots, and configure ENV and PUBLIC_BASE_URL. Start with a maintenance response in upstream.caddy and import it into the HTTPS site. Give Caddy read access to this file and the deploy user permission to reload Caddy. Inner web containers use loopback ports 18081 and 18082. Apply HSTS at the outer proxy.
+
+Automatic rollback keeps the old slot available during smoke tests, restores its upstream and worker on failure and drains it for 30 seconds after success. First deploy restores the maintenance response on failure. For manual recovery check compatibility with the current Alembic head first. Never run an older migrator against a newer schema.
+
 ## Smoke and recovery
 
 Verify the exact deployed SHA. GET /api/v1/health must return 200 with alive and GET /api/v1/ready must return 200 with ready. Verify a deep link, static caching, worker heartbeat, MCP health and the latest migration head. Record timestamps and request IDs without credentials or personal data. Investigate dependency failures using the redacted readiness log. Never substitute demo data for failed connections.
