@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     env: Literal["dev", "demo", "staging", "production"] | None = None
     app_env: Literal["development", "dev", "demo", "staging", "production"] | None = None
+    mcp_database_url: str = ""
     debug: bool = False
     demo_mode: bool = False
     brand_name_bn: str = "মাটির হাট"

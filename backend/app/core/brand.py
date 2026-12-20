@@ -1,4 +1,20 @@
+from pydantic import BaseModel
+
 from app.core.config import settings
+
+
+class PublicBrand(BaseModel):
+    name_bn: str
+    name_en: str
+    tagline_bn: str
+    tagline_en: str
+    support_email: str
+
+
+class PublicConfig(BaseModel):
+    brand: PublicBrand
+    flags: dict[str, bool]
+    demo_mode: bool
 
 
 def public_brand() -> dict[str, str]:

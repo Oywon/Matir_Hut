@@ -1,7 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+@import '@fontsource-variable/noto-sans-bengali';
 
 :root {
-  font-family: 'Hind Siliguri', 'Inter', sans-serif;
+  font-family: 'Noto Sans Bengali Variable', 'Nirmala UI', system-ui, sans-serif;
   color: #28301C;
   background: #FAF9F2;
   font-synthesis: none;
