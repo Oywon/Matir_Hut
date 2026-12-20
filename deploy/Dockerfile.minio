@@ -1,0 +1,9 @@
+# Local development only. Pin the archived upstream source and use the Go checksum database.
+FROM golang:1.25-bookworm AS builder
+RUN CGO_ENABLED=0 go install github.com/minio/minio@v0.0.0-20260212201848-7aac2a2c5b7c
+FROM debian:bookworm-slim
+COPY --from=builder /go/bin/minio /usr/local/bin/minio
+RUN mkdir /data && chown 10002:10002 /data
+ENV HOME=/tmp
+USER 10002:10002
+ENTRYPOINT ["minio"]
