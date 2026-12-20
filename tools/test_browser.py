@@ -1,0 +1,47 @@
+"""Use a disposable migrated local database for the browser tests."""
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+from urllib.request import urlopen
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    with TemporaryDirectory() as temp:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        origin = f"http://127.0.0.1:{port}"
+        env = dict(os.environ, ENV="dev", APP_ENV="development", DEMO_MODE="false",
+                   DATABASE_URL="sqlite:///" + (Path(temp) / "browser.db").as_posix(),
+                   SECRET_KEY=secrets.token_urlsafe(48), SMS_WEBHOOK_URL="", N8N_WEBHOOK_URL="")
+        subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"],
+                       cwd=root / "backend", env=env, check=True)
+        api = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
+                                "--port", str(port), "--no-access-log"], cwd=root / "backend", env=env)
+        try:
+            for _ in range(150):
+                if api.poll() is not None:
+                    raise RuntimeError("Test API exited before readiness")
+                try:
+                    with urlopen(origin + "/api/v1/ready", timeout=1) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.2)
+            else:
+                raise RuntimeError("Test API did not become ready")
+            return subprocess.call(["node", "node_modules/@playwright/test/cli.js", "test", *sys.argv[1:]],
+                                   cwd=root, env=dict(os.environ, TEST_API_ORIGIN=origin))
+        finally:
+            api.terminate()
+            api.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

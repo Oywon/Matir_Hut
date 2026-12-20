@@ -1,6 +1,10 @@
 node_modules/
 dist/
 coverage/
+.coverage
+browser-wp0.log
+test-results/
+playwright-report/
 .env
 .venv/
 __pycache__/
