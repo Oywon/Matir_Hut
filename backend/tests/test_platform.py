@@ -58,3 +58,20 @@ def test_storage_probe_and_empty_private_store(monkeypatch):
     storage.store_evidence_object(key="test", body=b"fixture", content_type="image/png", sha256="")
     storage.delete_evidence_object("test")
     assert calls == [{"access": "private", "content_type": "image/png"}, "test"]
+
+
+def test_serverless_trust_preserves_host_validation_and_custom_roots(monkeypatch):
+    import certifi
+    from app.core.db import serverless_tls_options
+
+    base = "postgresql+psycopg://example/db?sslmode=verify-full"
+    monkeypatch.delenv("VERCEL", raising=False)
+    assert serverless_tls_options(base) == {}
+    monkeypatch.setenv("VERCEL", "1")
+    assert serverless_tls_options(base + "&sslrootcert=system") == {"sslrootcert": certifi.where()}
+    assert serverless_tls_options(base + "&sslrootcert=/private/cert") == {}
+
+
+def test_driver_errors_have_fixed_categories():
+    assert readiness.failure_category(ValueError("certificate verify failed for private-host")) == "tls"
+    assert readiness.failure_category(ValueError("unexpected private data")) == "other"

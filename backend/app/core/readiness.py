@@ -4,6 +4,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+import certifi
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import select
@@ -34,10 +35,25 @@ def check_redis() -> None:
     url = os.environ["REDIS_URL"]
     if not url.startswith(("redis://", "rediss://")):
         raise ValueError("Invalid Redis endpoint")
-    with Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2,
+    tls = {"ssl_ca_certs": certifi.where()} if url.startswith("rediss://") and os.getenv("VERCEL") else {}
+    with Redis.from_url(url, **tls, socket_connect_timeout=3, socket_timeout=3,
                         retry=Retry(NoBackoff(), 0)) as client:
         if not client.ping():
             raise RuntimeError("Redis ping failed")
+
+
+def failure_category(error: Exception) -> str:
+    # Driver messages may contain connection URLs, credentials or database names.
+    message = str(error).lower()
+    for phrase, category in (
+        ("certificate", "tls"), ("ssl error", "tls"), ("password authentication", "authentication"),
+        ("connection refused", "refused"), ("timeout", "timeout"), ("timed out", "timeout"),
+        ("could not translate", "dns"), ("name resolution", "dns"), ("does not exist", "missing"),
+        ("permission denied", "permission"), ("channel binding", "binding"), ("not authorized", "authorization"),
+    ):
+        if phrase in message:
+            return category
+    return "other"
 
 
 def ready(db: Session) -> bool:
@@ -58,6 +74,7 @@ def ready(db: Session) -> bool:
             stage = "storage"
             check_storage()
         return True
-    except Exception:
-        logging.getLogger(__name__).warning("readiness_failed dependency=%s", stage)
+    except Exception as error:
+        logging.getLogger(__name__).warning("readiness_failed dependency=%s category=%s type=%s",
+                                            stage, failure_category(error), type(error).__name__)
         return False
