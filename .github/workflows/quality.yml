@@ -28,7 +28,7 @@ jobs:
         run: |
           npm ci
           npm run lint
-          npm exec --yes --package=eslint@9 -- eslint --no-config-lookup --rule 'no-debugger:error' --rule 'no-unreachable:error' tools/contract/generate.mjs
+          npm exec --yes --package=eslint@10 -- eslint --no-config-lookup --rule 'no-debugger:error' --rule 'no-unreachable:error' tools/contract/generate.mjs
           npm exec -- tsc -b
           npm audit
           npm audit --prefix tools/contract

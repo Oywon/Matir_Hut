@@ -17,6 +17,7 @@ jobs:
       - name: Validate release scripts and slots
         run: |
           for file in deploy/*.sh; do bash -n "$file"; done
+          bash tests/rollout.sh
           SLOT_PORT=18081 REDIS_URL=redis://redis:6379 IMAGE_PREFIX=matir IMAGE_TAG=check docker compose --env-file deploy/.env.local -f deploy/compose.staging.yml -f deploy/compose.prod.yml -f deploy/compose.slot.yml config --quiet
       - name: Validate production and demo overlays
         run: |
