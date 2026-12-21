@@ -17,6 +17,8 @@ export interface OtpSignInResult {
 export interface AuthContextValue {
   user: User | null
   isAuthenticated: boolean
+  isShowcase: boolean
+  startShowcase: () => void
   isLoading: boolean
   isDevMockSession: boolean
   devMockAvailable: boolean

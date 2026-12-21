@@ -378,6 +378,22 @@ td small { margin-top: 3px; color: #9aa39a; font-size: 9px; }
 /* Phase 2 Auth & Onboarding controls */
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
 .auth-tabs .button { flex: 1; }
+.showcase-credentials {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d6e2cd;
+  border-radius: 10px;
+  background: #f3f7ee;
+  color: #304529;
+  font-size: 14px;
+}
+.showcase-credentials span { display: block; margin-top: 4px; }
+.showcase-credentials bdi { font-variant-numeric: tabular-nums; font-weight: 600; }
+.auth-card .showcase-credentials button { margin: 0; min-height: 40px; }
 .field-hint { display: block; margin-top: -6px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .otp-actions-row { display: flex; align-items: center; gap: 8px; }
 .form-stack label.checkbox-row { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 1.5; cursor: pointer; }

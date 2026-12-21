@@ -3,6 +3,7 @@ import { ArrowRight, MapPin, Sprout } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AppShell } from '../layout/AppShell'
+import { useAuth } from '../auth/useAuth'
 import { formatNumericDisplay } from '../i18n/format'
 import { defaultDistrict, demoMarket, demoMarketUrl, districtGroups } from './districts'
 import './presentation.css'
@@ -41,6 +42,7 @@ export function LocalMarketPicker() {
 
 export function DemoMarketPage() {
   const { t, i18n } = useTranslation()
+  const { isShowcase } = useAuth()
   const [params, setParams] = useSearchParams()
   const market = demoMarket(params.get('district'))
   const [offer, setOffer] = useState('')
@@ -53,6 +55,10 @@ export function DemoMarketPage() {
   ]
   return <AppShell showSimulatedNotice={false}>
     <main className="container market-main presentation">
+      {isShowcase && <div className="presentation-heading presentation-result">
+        <strong>{t('auth.demoWelcome')}</strong>
+        <Link className="button button-primary button-small" to="/demo">{t('pages.home.demoCta')}</Link>
+      </div>}
       <header className="presentation-heading">
         <div><h1>{t('presentation.marketTitle')}</h1><p>{t('presentation.marketIntro')}</p></div>
         <DistrictSelect value={market.district} onChange={(district) => {
