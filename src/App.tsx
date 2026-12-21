@@ -11,6 +11,7 @@ import { ToastProvider } from './app/ToastProvider'
 import { useLowBandwidth } from './app/useLowBandwidth'
 import { useToast } from './app/useToast'
 import { AuthProvider } from './auth/AuthContext'
+import { Dashboard } from './dashboard/Dashboard'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { getHomeRouteForRole } from './auth/navigation'
 import { useAuth } from './auth/useAuth'
@@ -71,6 +72,7 @@ export function AppRoutes() {
       <Route path="/transactions/:id/passport" element={<LotPassport mode="transaction" />} />
       <Route path="/passport/:id" element={<LotPassport mode="public" />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/public" element={<PublicPage />} />

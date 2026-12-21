@@ -44,6 +44,7 @@ export function Release() {
   const releaseMutation = useRecordReleaseMutation()
 
   const [quantityInput, setQuantityInput] = useState('')
+  const [resaleRate, setResaleRate] = useState('')
   const [noteInput, setNoteInput] = useState('')
   const [fieldErrors, setFieldErrors] = useState<ReleaseFieldErrors>({})
   const [submitError, setSubmitError] = useState('')
@@ -117,12 +118,15 @@ export function Release() {
     try {
       const response = await releaseMutation.mutateAsync({
         lotId: lot.id,
-        payload: trimmedNote
-          ? { movement_type: 'release', quantity_kg: parsedQty, note: trimmedNote }
-          : { movement_type: 'release', quantity_kg: parsedQty },
+        payload: {
+          movement_type: 'release', quantity_kg: parsedQty,
+          ...(trimmedNote ? {note:trimmedNote} : {}),
+          ...(resaleRate ? {resale_per_kg:resaleRate} : {}),
+        },
       })
       setFieldErrors({})
       setQuantityInput('')
+      setResaleRate('')
       setNoteInput('')
       setSuccessNotice(
         t('pages.buyerRelease.successNotice', {
@@ -471,6 +475,9 @@ export function Release() {
                   </div>
 
                   <div className="form-field">
+                    <label>{language.startsWith('bn') ? 'পুনর্বিক্রয় দর (৳/কেজি, ঐচ্ছিক)' : 'Resale price (BDT/kg, optional)'}
+                      <input type="number" min="0.01" step="0.01" value={resaleRate} onChange={e=>setResaleRate(e.target.value)} />
+                    </label>
                     <label htmlFor="release-notes">{t('pages.buyerRelease.notesLabel')}</label>
                     <textarea
                       id="release-notes"

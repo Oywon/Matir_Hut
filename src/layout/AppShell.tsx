@@ -8,7 +8,21 @@ import { useAuth } from '../auth/useAuth'
 import { useLowBandwidth } from '../app/useLowBandwidth'
 import { useToast } from '../app/useToast'
 import { TourContext } from '../demo/TourContext'
-import { demoMarketUrl } from '../demo/districts'
+import { useQuery } from '@tanstack/react-query'
+import { apiClient } from '../api/useApi'
+import { useLocation } from 'react-router-dom'
+import { Bell } from 'lucide-react'
+
+function TradeAlerts({owner}:{owner:string}) {
+  const {i18n}=useTranslation()
+  const notices=useQuery({
+    queryKey:['trade-notices',owner], queryFn:({signal})=>apiClient.getNotifications(signal),
+    refetchInterval:15000,
+  })
+  const count=notices.data?.filter(n=>n.transaction_id && !n.read_at).length
+  return count ? <Link to="/dashboard#inbox" aria-label={(i18n.language.startsWith('bn')?'নোটিফিকেশন ':'Notifications ')+count}>
+    <Bell size={17}/> {count}</Link> : null
+}
 
 export function Brand() {
   return (
@@ -75,9 +89,10 @@ export function AppShell({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { user, isShowcase, isDevMockSession, logout } = useAuth()
+  const { user, isShowcase, showcaseRole, isDevMockSession, logout } = useAuth()
+  const location=useLocation()
   // Only the menu shows a demo profile. Protected routes still require a real user.
-  const profile = user ?? (isShowcase ? { name: t('auth.demoFarmer'), role: 'farmer' } : null)
+  const profile = user ?? (showcaseRole ? { name: t(showcaseRole==='buyer'?'auth.demoBuyer':'auth.demoFarmer'), role: showcaseRole } : null)
   const { isLowBandwidth, setLowBandwidth } = useLowBandwidth()
   const toast = useToast()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -88,6 +103,7 @@ export function AppShell({
   const userMenuWrapperRef = useRef<HTMLDivElement | null>(null)
 
   const navItems = getNavItemsForRole(user?.role)
+  if(isShowcase) navItems.splice(0,1,{to:'/dashboard',labelKey:'nav.portal'})
 
   useEffect(() => {
     if (!userMenuOpen) return
@@ -149,6 +165,8 @@ export function AppShell({
           <div className="header-controls">
             <LowBandwidthToggle />
             <LanguageToggle />
+            {user && !isDevMockSession && (user.role==='buyer'||user.role==='farmer') &&
+              !['/dashboard','/buyer/appeals'].includes(location.pathname) && <TradeAlerts owner={user.id}/>}
 
             {profile ? (
               <div
@@ -178,7 +196,7 @@ export function AppShell({
                 {userMenuOpen && (
                   <div className="user-menu-dropdown" role="menu">
                     <Link
-                      to={isShowcase ? demoMarketUrl() : getHomeRouteForRole(profile.role)}
+                      to={getHomeRouteForRole(profile.role)}
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
                     >
@@ -195,7 +213,7 @@ export function AppShell({
                 <Link className="nav-login" to="/login">
                   {t('nav.login')}
                 </Link>
-                <Link className="button button-primary button-small" to="/join">
+                <Link className="button button-primary button-small" to="/register">
                   {t('nav.register')}
                 </Link>
               </div>
@@ -254,7 +272,7 @@ export function AppShell({
                   </Link>
                   <Link
                     className="button button-primary button-small"
-                    to="/join"
+                    to="/register"
                     onClick={() => setMenuOpen(false)}
                   >
                     {t('nav.register')}

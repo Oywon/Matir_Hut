@@ -7,6 +7,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:5181',
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
     viewport: { width: 375, height: 800 },
     reducedMotion: 'reduce',
   },

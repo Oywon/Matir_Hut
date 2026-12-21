@@ -40,7 +40,7 @@ export function HomePage() {
                 <Link className="button button-outline touch-target" to="/demo">
                   <Play size={17} aria-hidden="true" /> {t('pages.home.demoCta')}
                 </Link>
-                <Link className="button button-quiet touch-target" to="/join">
+                <Link className="button button-quiet touch-target" to="/register">
                   {t('pages.home.secondaryCta')}
                 </Link>
               </div>

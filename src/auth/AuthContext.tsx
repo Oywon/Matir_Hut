@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AUTH_EXPIRED_EVENT, ApiError, clearAuthTokens, getAccessToken } from '../api/client'
 import { apiClient } from '../api/useApi'
-import { hasShowcaseSession, saveShowcaseSession } from '../demo/showcase'
+import { getShowcaseRole, saveShowcaseSession } from '../demo/showcase'
 import type { LoginPayload, RegisterPayload, User, UserRole } from '../api/types'
 import { AuthContext } from './authContextValue'
 import type { OtpSignInResult } from './authContextValue'
@@ -20,21 +20,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const devMockAvailable = isDevMockAuthEnabled()
   const [user, setUser] = useState<User | null>(() => getStoredDevMockUser())
-  const [showcase, setShowcase] = useState(() => !getAccessToken() && hasShowcaseSession())
+  const [showcase, setShowcase] = useState(() => getAccessToken() ? null : getShowcaseRole())
   const [isDevMockSession, setIsDevMockSession] = useState<boolean>(() => Boolean(getStoredDevMockUser()))
   const [isLoading, setIsLoading] = useState<boolean>(() => {
     if (getStoredDevMockUser()) return false
     return Boolean(getAccessToken())
   })
 
-  const startShowcase = useCallback(() => {
+  const startShowcase = useCallback((role: 'farmer' | 'buyer') => {
     if (user || getAccessToken()) return
-    saveShowcaseSession(true)
-    setShowcase(true)
+    saveShowcaseSession(role)
+    setShowcase(role)
   }, [user])
 
   useEffect(() => {
-    if (user) saveShowcaseSession(false)
+    if (user) saveShowcaseSession(null)
   }, [user])
 
   const refreshUser = useCallback(async (): Promise<User | null> => {
@@ -71,8 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handleExpired = () => {
-      saveShowcaseSession(false)
-      setShowcase(false)
+      saveShowcaseSession(null)
+      setShowcase(null)
       clearStoredDevMockRole()
       setUser(null)
       setIsDevMockSession(false)
@@ -177,8 +177,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
-    saveShowcaseSession(false)
-    setShowcase(false)
+    saveShowcaseSession(null)
+    setShowcase(null)
     try {
       if (!isDevMockSession && getAccessToken()) {
         await apiClient.logout()
@@ -210,7 +210,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       isAuthenticated: Boolean(user),
-      isShowcase: showcase && !user,
+      isShowcase: !!showcase && !user,
+      showcaseRole: user ? null : showcase,
       startShowcase,
       isLoading,
       isDevMockSession,

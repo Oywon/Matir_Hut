@@ -11,12 +11,12 @@ import { DEV_MOCK_OTP } from '../../auth/mockAuth'
 import { getHomeRouteForRole } from '../../auth/navigation'
 import { isValidOtpCode, normalizeBangladeshPhone, normalizeOtpCode } from '../../auth/phone'
 import { useAuth } from '../../auth/useAuth'
-import { demoMarketUrl } from '../../demo/districts'
-import { SHOWCASE_PASSWORD, SHOWCASE_PHONE } from '../../demo/showcase'
+import { BUYER_PHONE, SHOWCASE_PASSWORD, SHOWCASE_PHONE } from '../../demo/showcase'
 import { AppShell } from '../../layout/AppShell'
 
 const MOCK_ROLES: UserRole[] = ['farmer', 'buyer', 'moderator', 'authority', 'admin']
 const RESEND_COOLDOWN_SECONDS = 60
+const smsEnabled = import.meta.env.DEV || import.meta.env.VITE_SMS_ENABLED === 'true'
 
 export function LoginPage() {
   const { t } = useTranslation()
@@ -39,7 +39,7 @@ export function LoginPage() {
   const errorId = useId()
 
   const [authTab, setAuthTab] = useState<'otp' | 'password'>(() =>
-    new URLSearchParams(location.search).get('method') === 'password' ? 'password' : 'otp',
+    !smsEnabled || new URLSearchParams(location.search).get('method') === 'password' ? 'password' : 'otp',
   )
   const [phoneInput, setPhoneInput] = useState('')
   const [otpInput, setOtpInput] = useState('')
@@ -187,9 +187,9 @@ export function LoginPage() {
       return
     }
 
-    if (normalizedPhone === '+88' + SHOWCASE_PHONE && passwordInput === SHOWCASE_PASSWORD) {
-      startShowcase()
-      navigate(demoMarketUrl(), { replace: true })
+    if (['+88' + SHOWCASE_PHONE, '+88' + BUYER_PHONE].includes(normalizedPhone) && passwordInput === SHOWCASE_PASSWORD) {
+      startShowcase(normalizedPhone === '+88' + BUYER_PHONE ? 'buyer' : 'farmer')
+      navigate('/dashboard', { replace: true })
       return
     }
 
@@ -224,7 +224,7 @@ export function LoginPage() {
           <h1>{t('auth.loginTitle')}</h1>
           <p>{t(authTab === 'password' ? 'auth.passwordSubtitle' : 'auth.loginSubtitle')}</p>
 
-          <div className="auth-tabs" role="tablist" aria-label={t('auth.loginEyebrow')}>
+          {smsEnabled && <div className="auth-tabs" role="tablist" aria-label={t('auth.loginEyebrow')}>
             <button
               id={otpTabId}
               type="button"
@@ -234,7 +234,7 @@ export function LoginPage() {
               className={`button button-small touch-target ${authTab === 'otp' ? 'button-primary' : 'button-outline'}`}
               onClick={() => {
                 setAuthTab('otp')
-                if (phoneInput === SHOWCASE_PHONE && passwordInput === SHOWCASE_PASSWORD) {
+                if ([SHOWCASE_PHONE, BUYER_PHONE].includes(phoneInput) && passwordInput === SHOWCASE_PASSWORD) {
                   setPhoneInput('')
                   setPasswordInput('')
                 }
@@ -261,7 +261,7 @@ export function LoginPage() {
             >
               {t('auth.passwordTab')}
             </button>
-          </div>
+          </div>}
 
           {authTab === 'otp' ? (
             <div role="tabpanel" id={otpPanelId} aria-labelledby={otpTabId}>
@@ -356,7 +356,7 @@ export function LoginPage() {
               </form>
             </div>
           ) : (
-            <div role="tabpanel" id={passwordPanelId} aria-labelledby={passwordTabId}>
+            <div role={smsEnabled?'tabpanel':undefined} id={passwordPanelId} aria-labelledby={smsEnabled?passwordTabId:undefined}>
               <form className="form-stack" onSubmit={handlePasswordSubmit} noValidate>
                 {!isAuthenticated && !isLoading && <div className="showcase-credentials">
                   <div>
@@ -370,6 +370,12 @@ export function LoginPage() {
                     setErrorField(null)
                     setStatusMessage('')
                   }}>{t('auth.fillDemo')}</button>
+                  <button className="button button-outline button-small" type="button" onClick={() => {
+                    setPhoneInput(BUYER_PHONE)
+                    setPasswordInput(SHOWCASE_PASSWORD)
+                    setError('')
+                    setErrorField(null)
+                  }}>{t('auth.demoBuyer')} · {BUYER_PHONE}</button>
                 </div>}
                 <label htmlFor={passwordPhoneId}>
                   {t('auth.phone')}
@@ -431,7 +437,7 @@ export function LoginPage() {
           )}
 
           <div className="auth-switch">
-            {t('auth.noAccount')} <Link to="/onboarding">{t('nav.onboarding')}</Link>
+            {t('auth.noAccount')} <Link to="/register">{t('nav.register')}</Link>
           </div>
 
           {devMockAvailable && (

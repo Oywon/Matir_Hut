@@ -16,19 +16,17 @@ export const PUBLIC_NAV_ITEMS: NavItem[] = [
 
 export const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
   farmer: [
+    { to: '/dashboard', labelKey: 'nav.portal' },
     { to: '/farmer/price', labelKey: 'nav.farmerPrice', roles: ['farmer'] },
     { to: '/farmer/sale', labelKey: 'nav.farmerSale', roles: ['farmer'] },
     { to: '/farmer/bulk', labelKey: 'nav.farmerBulk', roles: ['farmer'] },
     { to: '/farmer/lots', labelKey: 'nav.farmerLots', roles: ['farmer'] },
-    { to: '/public', labelKey: 'nav.publicSummary' },
-    { to: '/docs', labelKey: 'nav.docs' },
   ],
   buyer: [
+    { to: '/dashboard', labelKey: 'nav.portal' },
     { to: '/buyer/pending', labelKey: 'nav.buyerPending', roles: ['buyer'] },
     { to: '/buyer/lots', labelKey: 'nav.buyerLots', roles: ['buyer'] },
     { to: '/buyer/appeals', labelKey: 'nav.buyerAppeals', roles: ['buyer'] },
-    { to: '/public', labelKey: 'nav.publicSummary' },
-    { to: '/docs', labelKey: 'nav.docs' },
   ],
   moderator: [
     { to: '/moderator', labelKey: 'nav.moderatorPortal', roles: ['moderator', 'admin'] },
@@ -50,8 +48,8 @@ export const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
 }
 
 export const ROLE_HOME_ROUTES: Record<UserRole, string> = {
-  farmer: '/farmer/price',
-  buyer: '/buyer/pending',
+  farmer: '/dashboard',
+  buyer: '/dashboard',
   moderator: '/moderator',
   authority: '/authority',
   admin: '/admin',

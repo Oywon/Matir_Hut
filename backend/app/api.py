@@ -126,8 +126,14 @@ _EVIDENCE_FILE_SIGNATURES = {
 }
 
 
-def _notify(db: Session, user_id: str, title: str, message: str) -> None:
-    db.add(Notification(user_id=user_id, title=title, message=message))
+def _notify(db: Session, user_id: str, title: str, message: str, transaction_id: str | None = None) -> None:
+    db.add(Notification(user_id=user_id, title=title, message=message, transaction_id=transaction_id))
+
+
+def _verification_required(role: str) -> bool:
+    return settings.app_env == "production" and not (
+        settings.phone_as_login_id and role in {"farmer", "buyer"}
+    )
 
 
 def _login_bucket_hash(scope: str, value: str) -> str:
@@ -240,7 +246,13 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     phone = payload.phone.strip()
     if db.scalar(select(User).where(User.phone == phone)):
         raise HTTPException(status_code=409, detail="A user with this phone number already exists")
-    production_registration = settings.app_env == "production"
+    production_registration = _verification_required(payload.role)
+    if settings.phone_as_login_id and not re.fullmatch(r"\+8801[3-9][0-9]{8}", phone):
+        raise HTTPException(422, "Use a Bangladesh mobile number")
+    if settings.phone_as_login_id and (len(payload.password.strip()) < 10
+                                      or len(set(payload.password)) < 5
+                                      or payload.password.isdecimal()):
+        raise HTTPException(422, "Choose a stronger password with at least 10 characters")
     if production_registration:
         now = datetime.now(timezone.utc)
         client_ip = request.client.host if request.client else "unknown"
@@ -248,7 +260,7 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
             db, phone=phone, client_ip=client_ip, scope="verify-phone", now=now,
         )
     user = User(name=payload.name.strip(), phone=phone, password_hash=hash_password(payload.password),
-                role=payload.role, phone_verified=not production_registration)
+                role=payload.role, phone_verified=settings.app_env != "production")
     db.add(user)
     db.flush()
     verification_challenge = None
@@ -308,7 +320,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     if user is None or not password_valid:
         _record_login_failure(db, buckets, now)
         raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
-    if settings.app_env == "production" and not user.phone_verified:
+    if _verification_required(user.role) and not user.phone_verified:
         raise HTTPException(status_code=403, detail="Phone verification is required before sign-in")
     auth_response = _issue_auth_response(db, user)
     db.commit()
@@ -555,7 +567,7 @@ def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db
         db.commit()
         raise unauthorized
     user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
-    if (user is None or (settings.app_env == "production" and not user.phone_verified)
+    if (user is None or (_verification_required(user.role) and not user.phone_verified)
             or (is_demo_account(user) and not settings.demo_enabled)):
         session.revoked_at = now
         db.commit()
@@ -833,6 +845,7 @@ def create_transaction(
                 and previous.crop == payload.crop.strip()
                 and previous.quantity_kg == payload.quantity_kg
                 and previous.price_per_kg == payload.price_per_kg
+                and previous.cost_per_kg == payload.cost_per_kg
                 and previous.district == payload.district.strip()
                 and previous.upazila == payload.upazila.strip()
                 and previous.sale_date.date() == payload.sale_date
@@ -844,6 +857,7 @@ def create_transaction(
     transaction = SaleTransaction(
         farmer_id=user.id,
         buyer_id=buyer.id,
+        cost_per_kg=payload.cost_per_kg,
         crop=payload.crop.strip(),
         quantity_kg=payload.quantity_kg,
         price_per_kg=payload.price_per_kg,
@@ -872,7 +886,7 @@ def create_transaction(
             "source": transaction.source,
         },
     )
-    _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.")
+    _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.", transaction.id)
     db.commit()
     return transaction
 
@@ -1048,7 +1062,7 @@ def confirm_bulk_lots(
                 "row_number": row["row_number"],
             },
         )
-        _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.")
+        _notify(db, buyer.id, "Sale confirmation requested", f"Farmer {user.name} submitted sale {transaction.id} for your review.", transaction.id)
         created_ids.append(transaction.id)
     batch.status = "confirmed"
     db.commit()
@@ -1171,7 +1185,11 @@ def confirm_transaction(
         event_type=event_type,
         payload={"reason": payload.reason, "status": transaction.status},
     )
-    _notify(db, transaction.farmer_id, "Buyer response received", f"Buyer {user.name} {('confirmed' if payload.confirm else 'disputed')} sale {transaction.id}.")
+    db.execute(update(Notification).where(
+        Notification.transaction_id == transaction.id, Notification.user_id == user.id,
+        Notification.read_at.is_(None),
+    ).values(read_at=datetime.now(timezone.utc)))
+    _notify(db, transaction.farmer_id, "Buyer response received", f"Buyer {user.name} {('confirmed' if payload.confirm else 'disputed')} sale {transaction.id}.", transaction.id)
     if payload.confirm:
         lot = InventoryLot(
             transaction_id=transaction.id,
@@ -1392,6 +1410,8 @@ def create_movement(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("buyer")),
 ):
+    if payload.resale_per_kg is not None and payload.movement_type != "release":
+        raise HTTPException(422, "Only released stock can record a sale price")
     lot = db.scalar(select(InventoryLot).where(InventoryLot.id == lot_id).with_for_update())
     if lot is None:
         raise HTTPException(status_code=404, detail="Lot not found")
@@ -1419,6 +1439,7 @@ def create_movement(
         lot_id=lot.id,
         actor_id=user.id,
         movement_type=payload.movement_type,
+        resale_per_kg=payload.resale_per_kg,
         quantity_kg=payload.quantity_kg,
         note=payload.note,
     )

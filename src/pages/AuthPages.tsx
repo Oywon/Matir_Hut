@@ -9,6 +9,7 @@ import type { UserRole } from '../api/types'
 import { apiClient } from '../api/useApi'
 import { getHomeRouteForRole } from '../auth/navigation'
 import { useAuth } from '../auth/useAuth'
+import { normalizeBangladeshPhone } from '../auth/phone'
 import { AppShell } from '../layout/AppShell'
 
 const MOCK_ROLES: UserRole[] = ['farmer', 'buyer', 'moderator', 'authority', 'admin']
@@ -65,9 +66,11 @@ function AuthFormView({ mode, headingAs = 'h1' }: { mode: 'login' | 'register'; 
       if (mode === 'login') {
         return login({ phone: values.phone ?? '', password: values.password ?? '' })
       }
+      const phone = normalizeBangladeshPhone(values.phone ?? '')
+      if (!phone) throw new Error(t('auth.invalidPhoneError'))
       return register({
-        name: values.name ?? '',
-        phone: values.phone ?? '',
+        name: values.name.trim(),
+        phone,
         password: values.password ?? '',
         role: (values.role === 'buyer' ? 'buyer' : 'farmer'),
       })
@@ -90,6 +93,15 @@ function AuthFormView({ mode, headingAs = 'h1' }: { mode: 'login' | 'register'; 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
+    if (isRegister && !normalizeBangladeshPhone(String(formData.get('phone')))) {
+      setError(t('auth.invalidPhoneError'))
+      return
+    }
+    const password = String(formData.get('password'))
+    if (isRegister && (password.trim().length < 10 || new Set(password).size < 5 || /^\p{Nd}+$/u.test(password))) {
+      setError(t('auth.strongPassword'))
+      return
+    }
     mutation.mutate(Object.fromEntries(formData.entries()) as Record<string, string>)
   }
 
@@ -225,7 +237,7 @@ function AuthFormView({ mode, headingAs = 'h1' }: { mode: 'login' | 'register'; 
 
       <div className="auth-switch">
         {isRegister ? t('auth.hasAccount') : t('auth.noAccount')}{' '}
-        <Link to={isRegister ? '/login' : '/onboarding'}>
+        <Link to={isRegister ? '/login?method=password' : '/onboarding'}>
           {isRegister ? t('auth.loginSubmit') : t('auth.registerSubmit')}
         </Link>
       </div>

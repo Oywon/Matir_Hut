@@ -78,6 +78,7 @@ class SaleTransaction(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     farmer_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    cost_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     buyer_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     crop: Mapped[str] = mapped_column(String(80))
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(12, 3))
@@ -155,9 +156,21 @@ class StockMovement(Base):
     lot_id: Mapped[str] = mapped_column(ForeignKey("inventory_lots.id"), index=True)
     actor_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     movement_type: Mapped[str] = mapped_column(String(20))
+    resale_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class FarmPurchase(Base):
+    __tablename__ = "farm_purchases"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    farmer_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    item: Mapped[str] = mapped_column(String(80))
+    seller: Mapped[str] = mapped_column(String(120))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    purchased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class AuditEvent(Base):
@@ -204,6 +217,7 @@ for _audit_mutation in ("UPDATE", "DELETE"):
 
 class Notification(Base):
     __tablename__ = "notifications"
+    transaction_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)

@@ -16,7 +16,7 @@ jobs:
       - run: npm run build
       - name: Check static login and demo entry pages
         run: |
-          for page in login market demo; do
+          for page in login market demo dashboard register; do
             cmp dist/index.html "dist/$page/index.html"
           done
       - run: npm run lint
