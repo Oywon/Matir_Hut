@@ -1,0 +1,234 @@
+.book {
+  padding-block: 30px 64px;
+  color: #23391e;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.book,
+.book-report {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.book :is(h1, h2, h3, p) {
+  margin: 0;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+.book h1 {
+  font-size: clamp(25px, 4vw, 36px);
+}
+.book h2 {
+  font-size: 22px;
+}
+.book h3 {
+  font-size: 18px;
+}
+.book small {
+  display: block;
+  font-size: 14px;
+  color: #485941;
+}
+.book a {
+  color: #264c30;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.book .button {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+}
+.book-panel {
+  background: #fff;
+  border-radius: 18px;
+  border: 1px solid #d4dfca;
+  padding: clamp(14px, 2vw, 24px);
+  min-width: 0;
+}
+.book-panel > :not(:first-child) {
+  margin-top: 12px;
+}
+.book-row,
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.book-actions {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.book :is(.book-row, .book-actions, .book-form) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.book-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(196px, 100%), 1fr));
+  gap: 14px;
+  align-items: end;
+  background: #f5f8f0;
+  border-radius: 12px;
+  padding: 15px;
+}
+.book :is(input, select) {
+  font: inherit;
+  color: #22361d;
+  border: 1px solid #899781;
+  background: white;
+  padding: 7px 10px;
+  min-height: 44px;
+  border-radius: 8px;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.book-form :is(select, input) {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.book-entry,
+.book-lot {
+  padding: 14px 0 4px;
+  border-top: 1px solid #e1e7dc;
+  font-variant-numeric: tabular-nums;
+}
+.book-lot summary {
+  cursor: pointer;
+  padding-block: 5px;
+}
+.book-lot small {
+  margin-left: 18px;
+}
+.book-lot[open] > :not(summary) {
+  margin-top: 12px;
+}
+.book-success,
+.book-warn {
+  background: #e0f2d9;
+  padding: 14px;
+  border-radius: 10px;
+}
+.book-warn {
+  background: #fff0da;
+  color: #853312;
+}
+.book-grid,
+.book-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.book-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.book-metrics > div {
+  background: #f1e9d6;
+  padding: 18px;
+  border-radius: 16px;
+}
+.book-metrics > div:nth-child(2) {
+  background: #dfecd8;
+}
+.book-metrics > div:last-child {
+  background: #304629;
+  color: white;
+}
+.book-metrics strong {
+  display: block;
+  font-size: clamp(21px, 3vw, 32px);
+  font-variant-numeric: tabular-nums;
+}
+.book-bars {
+  display: grid;
+  grid-template-columns: 28% minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.book-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.book-line > span {
+  flex: 1;
+  background: #edf0ea;
+  border-radius: 4px;
+}
+.book-line strong {
+  min-width: 5em;
+  max-width: 58%;
+  text-align: right;
+}
+.book i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  margin-right: 5px;
+  background: #32684f;
+  print-color-adjust: exact;
+}
+.book-line i {
+  display: block;
+  margin: 0;
+}
+.book i.series-1 {
+  background: #ab611c;
+}
+.book i.negative {
+  background: #a3322c;
+}
+.book :is(#report, #inbox) {
+  scroll-margin-top: 100px;
+}
+.book-more {
+  display: none;
+}
+@media (max-width: 740px) {
+  .book-grid,
+  .book-metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .book-metrics > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+}
+@media print {
+  .app-shell:has(.book) > :not(.shell-content),
+  .book .no-print {
+    display: none !important;
+  }
+  .book,
+  .book-report,
+  .book-grid {
+    display: block;
+    width: 100%;
+    padding: 0;
+  }
+  .book-more {
+    display: flex;
+  }
+  .book-metrics > div {
+    color: black !important;
+    background: white !important;
+  }
+  .book-panel,
+  .book-entry,
+  .book-bars {
+    break-inside: avoid;
+  }
+}

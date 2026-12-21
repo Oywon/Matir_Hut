@@ -87,6 +87,7 @@ class AuthResponse(BaseModel):
 
 
 class SaleCreate(BaseModel):
+    cost_per_kg: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     buyer_id: str
     crop: str = Field(default="onion", min_length=2, max_length=80)
     quantity_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
@@ -172,6 +173,7 @@ class DeclarationCreate(BaseModel):
 
 
 class MovementCreate(BaseModel):
+    resale_per_kg: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     movement_type: Literal["release", "loss"]
     quantity_kg: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
     note: str | None = Field(default=None, max_length=1000)

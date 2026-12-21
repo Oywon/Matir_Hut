@@ -71,6 +71,7 @@ function getDevMockTransactions() {
 }
 
 export const handlers = [
+  http.get(apiUrl('/dashboard'), () => HttpResponse.json({trades:[],purchases:[],movements:[],notices:[]})),
   http.get(apiUrl(ENDPOINTS.health), () => HttpResponse.json({ status: 'alive' })),
   http.get(apiUrl(ENDPOINTS.ready), () => HttpResponse.json({ status: 'ready' })),
   http.get(apiUrl(ENDPOINTS.prices.onionTrend), () => HttpResponse.json({

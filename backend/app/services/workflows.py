@@ -36,6 +36,7 @@ def expire_pending_transactions(db: Session, *, user: User | None = None, now: d
         db.add_all((
             Notification(
                 user_id=transaction.farmer_id,
+                transaction_id=transaction.id,
                 title="Transaction unconfirmed",
                 message=f"Sale {transaction.id} was not confirmed within 48 hours.",
             ),

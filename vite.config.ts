@@ -13,7 +13,11 @@ export default defineConfig({
         // Static hosts can serve deep links even without a history fallback.
         const entry = bundle['index.html']
         if (entry?.type !== 'asset') this.error('Missing application index.html')
-        for (const route of ['login', 'market', 'demo']) {
+        for (const route of [
+          'login', 'market', 'demo', 'dashboard', 'register', 'app', 'join',
+          'farmer/sale', 'farmer/price', 'farmer/bulk', 'farmer/lots',
+          'buyer/lots', 'buyer/pending', 'buyer/appeals',
+        ]) {
           this.emitFile({ type: 'asset', fileName: route + '/index.html', source: entry.source })
         }
       },

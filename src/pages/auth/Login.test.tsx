@@ -45,7 +45,7 @@ describe('Login OTP authentication', () => {
     )
   })
 
-  it('accepts Bangla digits, requests OTP, and verifies farmer to /farmer/price', async () => {
+  it('accepts Bangla digits, requests OTP, and verifies farmer to /dashboard', async () => {
     const user = userEvent.setup()
     renderAt('/login')
 
@@ -61,11 +61,11 @@ describe('Login OTP authentication', () => {
     await user.click(screen.getByRole('button', { name: /ওটিপি যাচাই করুন/ }))
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe('/farmer/price')
+      expect(window.location.pathname).toBe('/dashboard')
     })
   })
 
-  it('accepts English digits and redirects buyer to /buyer/pending', async () => {
+  it('accepts English digits and redirects buyer to /dashboard', async () => {
     const user = userEvent.setup()
     renderAt('/login')
 
@@ -77,7 +77,7 @@ describe('Login OTP authentication', () => {
     await user.click(screen.getByRole('button', { name: /ওটিপি যাচাই করুন/ }))
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe('/buyer/pending')
+      expect(window.location.pathname).toBe('/dashboard')
     })
   })
 
@@ -103,7 +103,7 @@ describe('Login OTP authentication', () => {
     await user.click(screen.getByRole('button', { name: /ওটিপি যাচাই করুন/ }))
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe('/farmer/price')
+      expect(window.location.pathname).toBe('/dashboard')
     })
 
     renderAt('/admin')
@@ -138,11 +138,11 @@ describe('Login OTP authentication', () => {
     expect(screen.getByLabelText('পাসওয়ার্ড')).toHaveValue('12345')
     await user.click(screen.getByRole('button', { name: /লগইন করুন/ }))
     expect(await screen.findByText('স্বাগতম, ডেমো কৃষক!')).toBeVisible()
-    expect(window.location.search).toBe('?demo=1')
+    expect(window.location.pathname).toBe('/dashboard')
     expect(sessionStorage.getItem('access_token')).toBeNull()
     expect(sessionStorage.getItem('refresh_token')).toBeNull()
     first.unmount()
-    renderAt('/market?demo=1')
+    renderAt('/dashboard')
     expect(screen.getByText('স্বাগতম, ডেমো কৃষক!')).toBeVisible()
     await user.click(screen.getByRole('button', { name: /ডেমো কৃষক/ }))
     await user.click(screen.getByRole('menuitem', { name: 'লগআউট' }))
@@ -205,7 +205,7 @@ describe('Login OTP authentication', () => {
     await user.click(screen.getByRole('button', { name: /লগইন করুন/ }))
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe('/farmer/price')
+      expect(window.location.pathname).toBe('/dashboard')
     })
   })
 })

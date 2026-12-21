@@ -135,6 +135,7 @@ export interface PriceQueryParams {
 }
 
 export interface SaleCreatePayload {
+  cost_per_kg?: string
   buyer_id: string
   crop?: string
   quantity_kg: string
@@ -191,6 +192,7 @@ export interface Lot {
 }
 
 export interface StockMovementCreate {
+  resale_per_kg?: string
   movement_type: 'release' | 'loss'
   quantity_kg: string
   note?: string | null
@@ -262,6 +264,7 @@ export interface RadarResponse {
 }
 
 export interface NotificationItem {
+  transaction_id?: string | null
   id: string
   user_id?: string
   title: string

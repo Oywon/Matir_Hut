@@ -42,7 +42,7 @@ export function LocalMarketPicker() {
 
 export function DemoMarketPage() {
   const { t, i18n } = useTranslation()
-  const { isShowcase } = useAuth()
+  const { isShowcase, showcaseRole } = useAuth()
   const [params, setParams] = useSearchParams()
   const market = demoMarket(params.get('district'))
   const [offer, setOffer] = useState('')
@@ -56,7 +56,7 @@ export function DemoMarketPage() {
   return <AppShell showSimulatedNotice={false}>
     <main className="container market-main presentation">
       {isShowcase && <div className="presentation-heading presentation-result">
-        <strong>{t('auth.demoWelcome')}</strong>
+        <strong>{t(showcaseRole === 'buyer' ? 'auth.buyerWelcome' : 'auth.demoWelcome')}</strong>
         <Link className="button button-primary button-small" to="/demo">{t('pages.home.demoCta')}</Link>
       </div>}
       <header className="presentation-heading">
@@ -113,6 +113,7 @@ export function DemoJoinPage() {
       <header className="presentation-heading">
         <div><h1>{t('presentation.joinTitle')}</h1><p>{t('presentation.joinIntro')}</p></div>
         <Link className="button button-outline" to="/login">{t('nav.login')}</Link>
+        <Link className="button button-primary" to="/register">{t('auth.registerSubmit')}</Link>
       </header>
       <DemoDataNotice joining />
       <ol className="presentation-join-steps">

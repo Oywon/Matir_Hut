@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     secret_key: str = ""
     internal_api_key: str = ""
     demo_mode: bool = False
+    phone_as_login_id: bool = False
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
 

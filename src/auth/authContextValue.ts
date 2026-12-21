@@ -18,7 +18,8 @@ export interface AuthContextValue {
   user: User | null
   isAuthenticated: boolean
   isShowcase: boolean
-  startShowcase: () => void
+  showcaseRole: 'farmer' | 'buyer' | null
+  startShowcase: (role: 'farmer' | 'buyer') => void
   isLoading: boolean
   isDevMockSession: boolean
   devMockAvailable: boolean
