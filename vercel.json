@@ -18,13 +18,6 @@
       }
     },
     {
-      "source": "/(login|market|demo)",
-      "destination": {
-        "service": "app",
-        "path": "/index.html"
-      }
-    },
-    {
       "source": "/(.*)",
       "destination": {
         "service": "app"

@@ -3,7 +3,22 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'showcase-entry-pages',
+      apply: 'build',
+      enforce: 'post',
+      generateBundle(_, bundle) {
+        // Static hosts can serve deep links even without a history fallback.
+        const entry = bundle['index.html']
+        if (entry?.type !== 'asset') this.error('Missing application index.html')
+        for (const route of ['login', 'market', 'demo']) {
+          this.emitFile({ type: 'asset', fileName: route + '/index.html', source: entry.source })
+        }
+      },
+    },
+  ],
   server: {
     watch: { ignored: ['**/.pytest_cache/**', '**/test-results/**', '**/*.db'] },
     proxy: {
