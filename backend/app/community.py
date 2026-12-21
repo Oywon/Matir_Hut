@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import (
     APIRouter,
     Depends,
+    File,
     HTTPException,
     Query,
     Request,
@@ -191,7 +192,11 @@ def serialize(db, e, private=False):
 
 
 @router.post("/media/photos", status_code=201)
-def upload(file: UploadFile, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def upload(
+    file: UploadFile = File(..., json_schema_extra={"format": "binary"}),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
     raw = file.file.read(5242881)
     if len(raw) > 5242880:
         raise HTTPException(413)

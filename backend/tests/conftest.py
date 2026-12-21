@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.core.db import Base, engine
 from app.main import app
+from app.services import flags
 
 
 @pytest.fixture()
@@ -28,7 +29,11 @@ def preapproved_buyers(monkeypatch):
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
+    # The schema is recreated per test. Cached flags from an earlier database
+    # must not survive into this one, even when the test uses a synthetic clock.
+    monkeypatch.setattr(flags, "_loaded_at", float("-inf"))
+    monkeypatch.setattr(flags, "_overrides", {})
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     with TestClient(app) as test_client:

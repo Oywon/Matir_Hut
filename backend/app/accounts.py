@@ -6,7 +6,7 @@ from datetime import timedelta
 from io import BytesIO
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, func, select, update
@@ -187,7 +187,11 @@ def change_profile(payload: Profile, db: Session = Depends(get_db), user: User =
 
 
 @router.post("/me/avatar", status_code=201)
-def avatar(file: UploadFile, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def avatar(
+    file: UploadFile = File(..., json_schema_extra={"format": "binary"}),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
     content = file.file.read(5 * 1024 * 1024 + 1)
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(413)

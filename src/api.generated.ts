@@ -1336,12 +1336,18 @@ export interface components {
         };
         /** Body_avatar_api_v1_me_avatar_post */
         Body_avatar_api_v1_me_avatar_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_api_v1_media_photos_post */
         Body_upload_api_v1_media_photos_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_case_evidence_file_api_v1_moderation_cases__case_id__evidence_files_post */
