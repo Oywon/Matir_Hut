@@ -32,6 +32,7 @@ class RegisterRequest(IdentityInput):
 
 
 class LoginRequest(IdentityInput):
+    second_factor: str | None = Field(default=None, max_length=32)
     password: str = Field(min_length=1, max_length=128)
 
     model_config = ConfigDict(json_schema_extra={"examples": [{

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     sms_daily_budget: int = 0
     dual_review_limit: int = Field(20, ge=0)
     _ephemeral: bool = PrivateAttr(False)
+    staff_2fa_required: bool = False
     feature_sms: bool = False
     otp_outbox: bool = False
     feature_community: bool = False

@@ -21,6 +21,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), index=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    staff_totp: Mapped[str | None] = mapped_column(Text)
+    staff_step: Mapped[int | None] = mapped_column(Integer)
+    recovery_hashes: Mapped[list | None] = mapped_column(JSON)
     identity_cipher: Mapped[str | None] = mapped_column(Text)
     identity_hash: Mapped[str | None] = mapped_column(String(64), index=True, unique=True)
     pseudonym: Mapped[str | None] = mapped_column(String(36), index=True, unique=True, default=new_id)
@@ -338,3 +341,39 @@ class KnowledgeDocument(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+
+class CommunityEntry(Base):
+    __tablename__ = "community_entries"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    author: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    post: Mapped[str | None] = mapped_column(ForeignKey("community_entries.id"),index=True)
+    parent: Mapped[str | None] = mapped_column(String(36))
+    title: Mapped[str] = mapped_column(String(140), default="")
+    body: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(24),default="")
+    district: Mapped[str | None] = mapped_column(String(60))
+    chip: Mapped[dict | None] = mapped_column(JSON)
+    state: Mapped[str] = mapped_column(String(24),index=True)
+    reason: Mapped[str] = mapped_column(String(80),default="")
+    appealed: Mapped[bool] = mapped_column(Boolean,default=False)
+    created: Mapped[datetime] = mapped_column(DateTime(timezone=True),default=datetime.utcnow,index=True)
+
+
+class CommunityPhoto(Base):
+    __tablename__ = "community_photos"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    post: Mapped[str | None] = mapped_column(ForeignKey("community_entries.id"),index=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary,deferred=True)
+    thumb: Mapped[bytes] = mapped_column(LargeBinary,deferred=True)
+    created: Mapped[datetime] = mapped_column(DateTime(timezone=True),default=datetime.utcnow)
+
+
+class CommunityAction(Base):
+    __tablename__ = "community_actions"
+    entry: Mapped[str] = mapped_column(ForeignKey("community_entries.id"),primary_key=True)
+    actor: Mapped[str] = mapped_column(ForeignKey("users.id"),primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20),primary_key=True)
+    reason: Mapped[str] = mapped_column(String(40),default="")
+    active: Mapped[bool] = mapped_column(Boolean,default=True)
+    created: Mapped[datetime] = mapped_column(DateTime(timezone=True),default=datetime.utcnow)

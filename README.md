@@ -2,11 +2,11 @@
 
 ## Run the local demo
 
-On this Windows checkout, open **Start Matir Hat.cmd** and visit [the local app](http://127.0.0.1:4185/). If the demo is already running, use the link directly. Register with fictional details or use the temporary accounts printed by the launcher. Demo buyers are pre-approved. No SMS, external email or production database is used. Stopping the server discards these records.
+On this Windows checkout, open **Start Matir Hat.cmd** and visit [the local app](http://127.0.0.1:4187/). If the demo is already running, use the link directly. Register with fictional details or use the temporary accounts printed by the launcher. Demo buyers are pre-approved. No SMS, external email or production database is used. Stopping the server discards these records.
 
 For a fresh checkout use Python 3.11 and Node 24. Install `python -m pip install -r backend/requirements.txt`, run `npm ci` and `npm run build`, then `python tools/local_app.py`. Rebuild after changing the frontend. The developer server below is separate from the disposable demo.
 
-[Account verification and remaining work](docs/agent/WP-A.md) · [Session and identity configuration](docs/security/SESSIONS.md) · [WP-0 verification and limitations](docs/agent/WP-0.md) · [Baseline audit](docs/agent/AUDIT.md) · [Runtime flags](docs/flags.md) · [Data map](docs/privacy/DATA_MAP.md)
+[Current release checks](docs/PRODUCTION_READINESS.md) · [Account verification and remaining work](docs/agent/WP-A.md) · [Session and identity configuration](docs/security/SESSIONS.md) · [WP-0 verification and limitations](docs/agent/WP-0.md) · [Baseline audit](docs/agent/AUDIT.md) · [Runtime flags](docs/flags.md) · [Data map](docs/privacy/DATA_MAP.md)
 
 This branch is under review. Apply migrations with `python -m alembic upgrade head` from `backend` before starting the API. For local development run `python -m uvicorn app.main:app` there and `npm run dev` at the repository root. Configure BRAND_NAME_BN, BRAND_NAME_EN, BRAND_TAGLINE_BN, BRAND_TAGLINE_EN and SUPPORT_EMAIL on the server. The interface reads public settings from `/api/v1/config`.
 
@@ -16,7 +16,7 @@ Matir Hat is an agricultural market transparency platform designed to improve fa
 
 The platform aims to help farmers make informed selling decisions while making agricultural transactions more transparent through buyer-confirmed records, inventory tracking, and auditable stock histories.
 
-> **Project Status:** Early-stage development. The current implementation represents a connected development slice rather than the complete proposed platform. Refer to [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) for a detailed overview of implemented features, limitations, and pending development work.
+> **Project status** · The local pilot includes account verification adapters, guided sales, buyer confirmations, community moderation, Bengali voice controls and offline price access. See [release checks](docs/PRODUCTION_READINESS.md) for current evidence and the outstanding hosted launch requirements.
 
 ---
 

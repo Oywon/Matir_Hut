@@ -1,4 +1,4 @@
-"""Loopback-only signed SMS receiver for the disposable Playwright API."""
+"""Loopback-only signed SMS and email receiver for the disposable Playwright API."""
 
 import hmac
 import json
@@ -26,9 +26,12 @@ def test_inbox():
             ):
                 return self.send_error(403)
             body = json.loads(raw)
-            if body.get("phone") != "+8801712345678" or body["request_id"] != self.headers["Idempotency-Key"]:
+            prefix = "email-" if body.get("email") == "otp@example.test" else ""
+            if not prefix and body.get("phone") != "+8801712345678":
                 return self.send_error(400)
-            inbox[body["purpose"]] = body["code"]
+            if body["request_id"] != self.headers["Idempotency-Key"]:
+                return self.send_error(400)
+            inbox[prefix + body["purpose"]] = body["code"]
             self.send_response(204)
             self.end_headers()
 

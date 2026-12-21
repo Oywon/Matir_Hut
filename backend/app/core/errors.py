@@ -17,6 +17,10 @@ class Problem(HTTPException):
         self.code = code
 
 
+def voice_denied():
+    return Problem(403, "VOICE_NOT_ALLOWED")
+
+
 def message_key(code: str) -> str:
     return "errors." + ("validation" if code == "VALIDATION_ERROR" else code.lower())
 

@@ -256,6 +256,11 @@ def erase_due(db, at=None):
     ).all()
     for user in users:
         uid = user.id
+        from app.models import CommunityAction, CommunityEntry, CommunityPhoto
+        db.execute(delete(CommunityAction).where(CommunityAction.actor == uid))
+        db.execute(delete(CommunityPhoto).where(CommunityPhoto.owner == uid))
+        db.execute(update(CommunityEntry).where(CommunityEntry.author == uid).values(
+            state="deleted", title="", body="", district=None, chip=None))
         for model in (RefreshSession, PasswordResetChallenge, PhoneVerificationChallenge, Notification):
             db.execute(delete(model).where(model.user_id == uid))
         db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.actor_id == uid))
@@ -264,6 +269,7 @@ def erase_due(db, at=None):
         user.phone_verified = False
         user.token_version += 1
         for key in (
+            "staff_totp","staff_step","recovery_hashes",
             "identity_hash",
             "identity_cipher",
             "handle",

@@ -14,7 +14,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import accounts
+from app import accounts, mfa
 from app.identity import lookup, protect, contact, expired, utc
 from app.core.db import get_db
 from app.core.readiness import ready
@@ -357,7 +357,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     accounts.browser_request(request)
     user = lookup(db, payload.phone, lock=True)
     password_valid = verify_password(payload.password, user.password_hash if user is not None else None)
-    if user is None or not password_valid or expired(user):
+    if user is None or not password_valid or expired(user) or not mfa.verify(db,user,payload.second_factor):
         _record_login_failure(db, buckets, now)
         raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
     if (settings.app_env in {"production", "staging"} or settings.feature_sms) and not user.phone_verified:
@@ -604,7 +604,7 @@ def refresh_authentication(request: Request, response: Response, payload: Refres
         db.commit()
         raise unauthorized
     user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
-    if (user is None or expired(user)
+    if (user is None or expired(user) or (mfa.required(user) and not user.staff_totp)
             or ((settings.app_env in {"staging", "production"} or settings.feature_sms) and not user.phone_verified)
             or (user.role in accounts.STAFF and now - utc(session.last_seen_at or session.created_at) > timedelta(minutes=30))):
         session.revoked_at = now
@@ -655,9 +655,8 @@ def fair_range(
     )
     if config is None:
         raise HTTPException(status_code=404, detail="No price calculation inputs are available for this location")
-    base = config.cost_per_kg * (Decimal("1") + config.margin_rate)
-    minimum = (base * (Decimal("1") - config.range_rate)).quantize(Decimal("0.01"))
-    maximum = (base * (Decimal("1") + config.range_rate)).quantize(Decimal("0.01"))
+    from app.services.band import band
+    minimum, maximum = band(config)
     observations = db.scalars(
         select(MarketObservation)
         .where(
@@ -787,12 +786,13 @@ def create_market_observation(
 @router.post("/sales", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/transactions", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)
 def create_transaction(
+    request: Request,
     payload: SaleCreate,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("farmer")),
     key=Depends(request_key),
 ):
-    record = reserve(db, user.id, key, "sale", payload)
+    record = reserve(db, user.id, key, "sale", payload, offline=request.headers.get("X-Offline-Queue") == "1")
     if isinstance(record, JSONResponse):
         return record
     buyer = db.get(User, payload.buyer_id)

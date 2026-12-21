@@ -1,6 +1,5 @@
 """Atomic challenge delivery with short-lived, encrypted retry data."""
 
-import os
 from datetime import timedelta
 
 from cryptography.fernet import InvalidToken
@@ -9,7 +8,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.identity import contact, expired, keys, now, utc
 from app.models import Outbox, PasswordResetChallenge, PhoneVerificationChallenge, User
-from app.services.sms import SmsDeliveryUnavailable, deliver_sms_code
+from app.services.sms import SmsDeliveryUnavailable, deliver_sms_code, validate_channel
 
 TOPIC = "auth.otp"
 
@@ -19,11 +18,7 @@ def send_or_queue(db, deliver, phone, code, request_id, purpose):
         deliver(phone=phone, code=code, request_id=request_id)
         return
     channel = "EMAIL" if "@" in phone else "SMS"
-    if (
-        not os.getenv(channel + "_WEBHOOK_URL", "").startswith("https://")
-        or len(os.getenv(channel + "_WEBHOOK_SECRET", "")) < 32
-    ):
-        raise SmsDeliveryUnavailable("Configure a signed HTTPS delivery service")
+    validate_channel(channel)
     sealed = keys()[0].encrypt(code.encode()).decode()
     db.add(
         Outbox(

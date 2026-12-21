@@ -35,9 +35,13 @@ def create_admin(db, identity, password):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["create-admin"])
+    parser.add_argument("command", choices=["create-admin", "enroll-staff"])
     parser.add_argument("--allow-script", action="store_true")
     args = parser.parse_args()
+    if args.command == "enroll-staff":
+        from app.mfa import enroll
+
+        return enroll()
     if not sys.stdin.isatty() and not args.allow_script:
         parser.error("Use an interactive terminal or --allow-script with a protected input stream")
     identity = input("Verified phone or email: ")

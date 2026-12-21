@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-PORT = 4185
+PORT = 4187
 
 
 def run(folder):
@@ -21,7 +21,9 @@ def run(folder):
         DEMO_MODE="true",
         OTP_OUTBOX="false",
         FEATURE_SMS="false",
-        FEATURE_COMMUNITY="false",
+        FEATURE_COMMUNITY="true",
+        SMS_PROVIDER="webhook",
+        EMAIL_PROVIDER="webhook",
         BUYER_APPROVAL_REQUIRED="false",
         SECRET_KEY=secrets.token_urlsafe(48),
         DEMO_PASSWORD=secrets.token_urlsafe(15),
@@ -29,6 +31,7 @@ def run(folder):
         PEPPER_KEY=secrets.token_urlsafe(48),
         DATABASE_URL="sqlite:///" + (Path(folder) / "local.db").as_posix(),
         CORS_ORIGINS=origin,
+        PUBLIC_BASE_URL=origin,
         CHECK_MIGRATIONS="1",
         SMS_WEBHOOK_URL="",
         EMAIL_WEBHOOK_URL="",
@@ -50,10 +53,24 @@ def run(folder):
     from fastapi.responses import FileResponse
     from fastapi.staticfiles import StaticFiles
     from starlette.middleware.trustedhost import TrustedHostMiddleware
+    from starlette.middleware.gzip import GZipMiddleware
 
     command.upgrade(Config("alembic.ini"), "head")
+    app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=5)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
-    for route in ("/", "/app", "/market", "/register", "/login"):
+    for route in (
+        "/",
+        "/app",
+        "/market",
+        "/register",
+        "/login",
+        "/community",
+        "/process",
+        "/terms",
+        "/privacy",
+        "/content-policy",
+        "/takedown-and-appeal",
+    ):
         app.add_api_route(route, lambda: FileResponse(DIST / "index.html"), include_in_schema=False)
     app.mount("/", StaticFiles(directory=DIST), name="local-assets")
     try:

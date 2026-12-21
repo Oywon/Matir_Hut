@@ -2,6 +2,7 @@ import os
 import sys
 from pathlib import Path
 
+os.environ.update(SMS_PROVIDER="webhook", EMAIL_PROVIDER="webhook", SMS_WEBHOOK_URL="", EMAIL_WEBHOOK_URL="")
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite:///./test_swachchhohat.db")
 os.environ.setdefault("SECRET_KEY", "test-key-not-for-production-1234567890")
 

@@ -2,6 +2,7 @@ fastapi>=0.165,<1
 uvicorn[standard]>=0.34,<1
 sqlalchemy>=2.0,<3
 pydantic-settings>=2.7,<3
+pyotp>=2.9,<3
 PyJWT>=2.10,<3
 cryptography>=46,<51
 Pillow>=12.2,<14

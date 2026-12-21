@@ -64,6 +64,9 @@ def current_user(
     user = db.get(User, user_id)
     if user is None or expired(user) or payload.get("ver", 0) != user.token_version:
         raise unauthorized
+    from app.mfa import required
+    if required(user) and not user.staff_totp:
+        raise unauthorized
     sid = payload.get("sid")
     request.state.sid = sid
     if sid:

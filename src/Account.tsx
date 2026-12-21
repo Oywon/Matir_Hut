@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, MonitorSmartphone, ShieldCheck, UserRound } from 'lucide-react'
-import { api } from './session'
+import { api,accountId } from './session'
+import { pending } from './offline'
 import { language, t } from './i18n'
 import './Account.css'
 
@@ -124,7 +125,7 @@ export function Account({role, leave}: {role: string; leave: () => void}) {
             {device.current ? <span>{t('account.current')}</span> :
               <button className={outline} disabled={save.isPending} onClick={() => save.mutate({method:'DELETE',path:'/auth/sessions/'+device.id})}>{t('dashboard.logout')}</button>}
           </div>)}
-          <button className={outline} disabled={save.isPending} onClick={() => save.mutate({path:'/auth/logout-all',exit:true})}>{t('account.logoutAll')}</button>
+          <button className={outline} disabled={save.isPending} onClick={async() => {if(!(await pending(accountId()).catch(()=>[])).length || confirm(t('offline.warn')))save.mutate({path:'/auth/logout-all',exit:true})}}>{t('account.logoutAll')}</button>
           <details className="danger" open={!!data.delete_after}>
             <summary>{t('account.delete')}</summary>
             <p>{t('account.grace')}</p>

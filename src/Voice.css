@@ -1,0 +1,23 @@
+.platform-tools{display:flex;min-height:54px;align-items:center;background:var(--green-950);padding-inline:max(5%, (100vw - 1120px) / 2);gap:12px}
+.platform-tools .site-tools{flex:1;padding:0;gap:12px}
+.platform-tools .site-tools strong{line-height:1.5;padding:6px 0}
+.voice-trigger,.voice-dialog header button,.voice-buttons button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;border:none;font-weight:600}
+.voice-trigger{background:transparent;color:white;font-size:14px}
+.voice-dialog{margin:auto;border:none;padding:22px;border-radius:18px;width:min(450px,94vw);max-height:90dvh;background:#fff;color:#23382a;box-shadow:0 14px 90px #15261b3d}
+.voice-dialog::backdrop{background:#10241594}
+.voice-dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.voice-dialog header button{background:#eff5ed;color:#224429;width:44px;border-radius:50%}
+.voice-dialog h2{font-size:23px}
+.voice-dialog label,.voice-dialog .form-stack label,.voice-dialog p{display:block;line-height:1.55;font-size:15px;color:#34493b;margin:10px 0}
+.voice-dialog .form-stack label{margin:0}
+.voice-dialog .form-stack input,.voice-dialog .form-stack select{display:block;font-size:16px;margin-top:6px}
+.voice-dialog .form-stack{margin-top:18px}
+.voice-dialog input[type=checkbox]{margin-inline-end:10px;accent-color:#235b3d;width:18px;height:18px;vertical-align:middle}
+.voice-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.voice-buttons button{background:#e8f2e5;color:#204e31;min-height:64px;border-radius:10px;font-size:15px;padding:8px}
+.voice-buttons button:last-child{grid-column:1/-1}
+.simple .voice-buttons{grid-template-columns:1fr}
+.simple button,.simple label,.simple .form-stack label{font-size:20px}
+.voice-dialog [role=status]{background:#fff5d8;padding:14px;border-radius:8px}
+.voice-dialog [role=alert]{color:#93261d}
+@media(max-width:480px){.platform-tools .site-tools strong{font-size:12px}.voice-trigger{font-size:13px}.platform-tools .site-tools button{min-width:54px}}

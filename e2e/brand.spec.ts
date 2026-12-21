@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
+// The mocked API must be intercepted by Playwright. Real service worker coverage lives in release.spec.
+test.use({serviceWorkers:'block'})
+
 for (const pageName of ['/', '/market', '/login', '/register', 'farmer', 'buyer', 'moderator', 'admin', 'authority']) {
   test('brand, language and accessibility ' + pageName, async ({ page }) => {
     const errors: string[] = []

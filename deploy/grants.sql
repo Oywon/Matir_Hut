@@ -1,6 +1,7 @@
 -- Run after each upgrade as mh_owner. Keep future tables private until reviewed.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM mh_app, mh_mcp_ro, PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
+    community_entries, community_actions, community_photos,
     users, feature_flags, idempotency_records, outbox, production_costs, market_observations,
     sales_transactions, inventory_lots, stock_movements, notifications, moderation_cases,
     case_evidence, case_evidence_files, case_appeals, login_attempts, password_reset_challenges,

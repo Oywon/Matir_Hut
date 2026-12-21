@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 
-test('signed loopback delivery, phone verification, recovery and sign-out', async ({page, request}) => {
-  const phone = '০১৭১২৩৪৫৬৭৮'
+for (const channel of ['phone','email']) test(`signed loopback delivery, ${channel} verification, recovery and sign-out`, async ({page, request}) => {
+  const phone = channel==='email'?'otp@example.test':'০১৭১২৩৪৫৬৭৮'
   const password = randomUUID()
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', event => { if (event.type() === 'error') errors.push(event.text()) })
   async function code(purpose: string) {
-    const result = await request.get(process.env.TEST_INBOX + '/' + purpose)
+    const result = await request.get(process.env.TEST_INBOX + '/' + (channel==='email'?'email-':'') + purpose)
     expect(result.ok()).toBe(true)
     await page.locator('[name=code]').fill(await result.text())
   }

@@ -20,12 +20,12 @@ from app.models import IdempotencyRecord as Record
 def request_key(request: Request, idempotency_key: UUID | None = Header(None)) -> UUID | None:
     # Original v1 paths predate retry keys. New paths always require one.
     path = request.scope["route"].path.removeprefix("/api/v1")
-    if idempotency_key is None and path.startswith(("/sales", "/lots/")):
+    if idempotency_key is None and path.startswith(("/sales", "/lots/", "/posts")):
         raise Problem(422, "IDEMPOTENCY_REQUIRED")
     return idempotency_key
 
 
-def reserve(db: Session, actor: str, key: UUID | None, operation: str, payload: BaseModel):
+def reserve(db: Session, actor: str, key: UUID | None, operation: str, payload: BaseModel, *, offline: bool = False):
     if key is None:
         return None
     now = datetime.now(timezone.utc)
@@ -35,7 +35,7 @@ def reserve(db: Session, actor: str, key: UUID | None, operation: str, payload: 
     db.execute(delete(Record).where(*identity, Record.expires_at <= now))
     insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
     stmt = insert(Record).values(actor_id=actor, key=str(key), digest=digest,
-                                 expires_at=now + timedelta(hours=24)).on_conflict_do_nothing()
+                                 expires_at=now + (timedelta(days=8) if offline or operation == "comment" else timedelta(hours=24))).on_conflict_do_nothing()
     db.execute(stmt)
     record = db.scalar(select(Record).where(*identity).with_for_update())
     if record.digest != digest:

@@ -53,6 +53,7 @@ def record_event(
     # row lock. Keeping this lock until commit prevents two requests from
     # extending the same chain from the same head.
     from app.models import (
+        CommunityEntry,
         InventoryLot,
         KnowledgeDocument,
         MarketObservation,
@@ -63,6 +64,7 @@ def record_event(
     )
 
     owner_models = {
+        "community": CommunityEntry,
         "transaction": SaleTransaction,
         "lot": InventoryLot,
         "user": User,

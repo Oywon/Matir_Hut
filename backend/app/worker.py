@@ -1,16 +1,19 @@
 """Probe the outbox and optionally poll the existing signed webhook dispatcher."""
+
 import argparse
-from pathlib import Path
 import signal
+from datetime import timedelta
+from pathlib import Path
 from threading import Event
 
-from app.accounts import erase_due
-from app.services.otp import dispatch
-from app.services.notifications import dispatch_pending_notifications
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
+from app.accounts import erase_due
 from app.core.db import SessionLocal
-from app.models import Outbox
+from app.identity import now
+from app.models import CommunityPhoto, Outbox
+from app.services.notifications import dispatch_pending_notifications
+from app.services.otp import dispatch
 
 
 def pending_count() -> int:
@@ -22,6 +25,11 @@ def watch(stop: Event, heartbeat: Path) -> None:
     while not stop.is_set():
         pending_count()
         with SessionLocal() as db:
+            db.execute(
+                delete(CommunityPhoto).where(
+                    CommunityPhoto.post.is_(None), CommunityPhoto.created < now() - timedelta(days=1)
+                )
+            )
             erase_due(db)
             for _ in range(10):
                 if stop.is_set() or not dispatch(db):

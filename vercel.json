@@ -12,6 +12,10 @@
   },
   "rewrites": [
     {
+      "source": "/share/blog/(.*)",
+      "destination": { "service": "backend" }
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
         "service": "backend"
