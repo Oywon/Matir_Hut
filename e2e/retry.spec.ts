@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
+// Playwright owns the simulated gateway response. Offline replay is tested with a real worker separately.
+test.use({serviceWorkers:'block'})
+
 test('a lost sale response creates one transaction and one confirmed lot', async ({page, request}) => {
   const password = randomUUID()
   async function register(role: string, phone: string) {
@@ -42,6 +45,10 @@ test('a lost sale response creates one transaction and one confirmed lot', async
   const headers = {Authorization: 'Bearer ' + buyer.access_token}
   const sales = await (await request.get('/api/v1/transactions', {headers})).json()
   expect(sales).toHaveLength(1)
+  const path = '/api/v1/transactions/'+sales[0].id+'/progress'
+  const before = await (await request.get(path,{headers})).json()
+  expect(Object.keys(before.steps)).toEqual(['submitted'])
+  expect((await (await request.get('/api/v1/me/next-action',{headers})).json()).key).toBe('confirm_sale')
   const confirm = {headers: {...headers, 'Idempotency-Key': randomUUID()}, data: {confirm:true}}
   for (let n=0; n<2; n++) {
     const r = await request.post('/api/v1/lots/' + sales[0].id + '/confirm', confirm)
@@ -50,4 +57,15 @@ test('a lost sale response creates one transaction and one confirmed lot', async
   const lots = await (await request.get('/api/v1/inventory/lots', {headers})).json()
   expect(lots).toHaveLength(1)
   expect(lots[0].transaction_id).toBe(sales[0].id)
+  const after = await (await request.get(path,{headers})).json()
+  expect(after.verified).toBe(true)
+  expect(after.steps.buyer_confirmed.role).toBe('buyer')
+  expect(JSON.stringify(after)).not.toContain(buyer.user.id)
+  expect((await (await request.get('/api/v1/me/next-action',{headers})).json()).key).toBe('declare_stock')
+  await page.reload()
+  await page.locator('.sale-steps summary').click()
+  await expect(page.locator('.sale-steps b')).toHaveText('অডিট রেকর্ড মিলেছে')
+  await expect(page.locator('.sale-steps li.recorded')).toHaveCount(2)
+  const notes=await (await request.get('/api/v1/notifications',{headers:{Authorization:'Bearer '+farmer.access_token}})).json()
+  expect(notes.some((n:{title:string})=>n.title==='Buyer response received')).toBe(true)
 })

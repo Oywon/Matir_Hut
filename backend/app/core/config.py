@@ -3,7 +3,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import Field, PrivateAttr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,7 +18,14 @@ class Settings(BaseSettings):
     brand_tagline_bn: str = "ন্যায্য দাম, স্বচ্ছ বাজার।"
     brand_tagline_en: str = "Fair prices, transparent markets."
     support_email: str = ""
+    field_encryption_key: str = ""
+    pepper_key: str = ""
+    sms_daily_budget: int = 0
+    dual_review_limit: int = Field(20, ge=0)
+    _ephemeral: bool = PrivateAttr(False)
+    staff_2fa_required: bool = False
     feature_sms: bool = False
+    otp_outbox: bool = False
     feature_community: bool = False
     feature_voice_server_stt: bool = False
     buyer_approval_required: bool = True
@@ -63,6 +70,7 @@ class Settings(BaseSettings):
             if deployed:
                 raise ValueError("SECRET_KEY must be configured in staging and production")
             self.secret_key = secrets.token_urlsafe(48)
+            self._ephemeral = True
         if deployed and (len(self.secret_key) < 32 or len(set(self.secret_key)) < 12):
             raise ValueError("SECRET_KEY must be at least 32 characters in staging and production")
         if deployed and not self.database_url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):

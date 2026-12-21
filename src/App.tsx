@@ -1,5 +1,5 @@
-import { apiError, language, setLanguage, t } from './i18n'
-import { apiBase, brand, loadBrand } from './config/brand'
+import { language, setLanguage, t } from './i18n'
+import { brand, loadBrand, communityEnabled } from './config/brand'
 import type { components } from './api.generated'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -28,8 +28,17 @@ import {
 import './App.css'
 import { PublicTools, StaffWorkspace, ParticipantTools } from './Workspaces'
 
-const retryKeys = new Map<string, string>()
-const TODAY = new Date().toISOString().slice(0, 10)
+import { Information, InformationLinks } from './Information'
+import {sections} from './infoRoutes'
+import {NextAction,Timeline} from './Progress'
+import Voice from './Voice'
+import { Connectivity } from './Connectivity'
+import { pending } from './offline'
+import { api, changeAccount, accountId, signedIn } from './session'
+import { Account, BuyerStatus } from './Account'
+import Community from './Community'
+import {dhakaDay,marketTime} from './marketTime'
+const TODAY = dhakaDay()
 
 type User = components['schemas']['UserResponse']
 type Transaction = components['schemas']['SaleResponse']
@@ -50,6 +59,8 @@ type PriceData = {
   crop: string
   district: string
   upazila: string
+  updated_at?:string
+  cachedAt?:string
   production_cost_per_kg: string
   methodology: string
   market_observations: { market: string; price_per_kg: string; source: string; simulated: boolean }[]
@@ -57,60 +68,39 @@ type PriceData = {
   simulated: boolean
 }
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = sessionStorage.getItem('access_token')
-  const retryable = init.method === 'POST' && (path === '/sales' || path.startsWith('/lots/'))
-  const fingerprint = retryable ? path + JSON.stringify(init.body) : ''
-  const key = retryable ? retryKeys.get(fingerprint) ?? crypto.randomUUID() : undefined
-  if (key) retryKeys.set(fingerprint, key)
-  const response = await fetch(`${apiBase}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(key ? { 'Idempotency-Key': key } : {}),
-      ...init.headers,
-    },
-  }).catch(() => { throw new Error(apiError(null)) })
-  if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    const requestId = response.headers.get('X-Request-ID')
-    throw new Error(apiError(body) + (requestId ? ' · ' + requestId : ''))
-  }
-  if (response.status === 204) return undefined as T
-  const result = await response.json() as T
-  if (key) retryKeys.delete(fingerprint)
-  return result
-}
-
 function App() {
   const queryClient = useQueryClient()
   const [locale, updateLocale] = useState(language)
+  function chooseLanguage(next: 'bn' | 'en') {
+    setLanguage(next)
+    updateLocale(next)
+  }
   const config = useQuery({ queryKey: ['public-config'], queryFn: loadBrand, retry: false, staleTime: 30000 })
   useEffect(() => {
     document.documentElement.lang = locale
     document.title = brand.name_bn + ' · ' + brand.name_en
   }, [locale, config.dataUpdatedAt])
   function toggleLanguage() {
-    setLanguage(locale === 'bn' ? 'en' : 'bn')
-    updateLocale(language())
+    chooseLanguage(locale === 'bn' ? 'en' : 'bn')
   }
   return (
     <BrowserRouter>
-      <div className="site-tools">
+      <Connectivity/>
+      <div className="platform-tools"><div className="site-tools">
         {config.data && <strong role="status">{t('footer.demo')}</strong>}
         <button type="button" lang={locale === 'bn' ? 'en' : 'bn'} onClick={toggleLanguage}>{t('nav.language')}</button>
-      </div>
+      </div><Voice/></div>
       <Routes>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={!navigator.onLine ? <Navigate to="/market" replace/> : location.search.includes("launch=1") && signedIn() ? <Navigate to="/app" replace/> : <HomePage />} />
+        {sections.map(s=><Route key={s} path={'/'+s} element={<><SiteHeader/><Information/><SiteFooter/></>}/>)}
+        <Route path="/community" element={<><SiteHeader/><Community/><SiteFooter/></>} />
         <Route path="/market" element={<MarketPage />} />
-        <Route path="/login" element={<AuthPage mode="login" />} />
-        <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/login" element={<AuthPage mode="login" chooseLanguage={chooseLanguage} />} />
+        <Route path="/register" element={<AuthPage mode="register" chooseLanguage={chooseLanguage} />} />
         <Route
           path="/app"
           element={<DashboardPage onSignOut={() => {
-            sessionStorage.removeItem('access_token')
-            retryKeys.clear()
+            changeAccount()
             queryClient.clear()
           }} />}
         />
@@ -130,6 +120,8 @@ function Brand({ inverse = false }: { inverse?: boolean }) {
 }
 
 function SiteHeader() {
+  const cache = useQueryClient()
+  const signedIn = Boolean(cache.getQueryData(['me'])) || sessionStorage.getItem('dashboard-link') === 'yes'
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <header className="site-header">
@@ -140,10 +132,12 @@ function SiteHeader() {
         </button>
         <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`}>
           <Link to="/market">{t('nav.prices')} <span>{t('nav.product')}</span></Link>
-          <a href="/#how-it-works">{t('nav.process')}</a>
+          <Link to="/process">{t('nav.process')}</Link>
+          {communityEnabled && <Link to="/community">{t('nav.community')}</Link>}
           <a href="/#radar">{t('nav.radar')}</a>
+          {signedIn ? <Link className="button button-primary button-small" to="/app">{t('account.dashboard')}</Link> : <>
           <Link className="nav-login" to="/login">{t('nav.login')}</Link>
-          <Link className="button button-primary button-small" to="/register">{t('nav.start')} <ArrowRight size={15} /></Link>
+          <Link className="button button-primary button-small" to="/register">{t('nav.start')} <ArrowRight size={15} /></Link></>}
         </nav>
       </div>
     </header>
@@ -236,12 +230,39 @@ function HomePage() {
   )
 }
 
+function money(value:string) {
+  return Number(value).toLocaleString(language()+'-BD',{minimumFractionDigits:2,maximumFractionDigits:2})
+}
+
+function marketText(label:string) {
+  if (language() !== 'bn') return label
+  switch (label) {
+    case 'Faridpur Sadar': return t('market.sadar')
+    case 'Nagarkanda': return t('market.nagarkanda')
+    case 'Boalmari': return t('market.boalmari')
+    case 'Faridpur Demo Market': return t('market.demoFaridpur')
+    case 'Sadar Demo Market': return t('market.demoSadar')
+    case 'Simulated development example': return t('market.sample')
+    case 'Simulated development example; not verified market or government data': return t('market.sampleSource')
+    default: return label
+  }
+}
+
 function MarketPage() {
-  const [upazila, setUpazila] = useState('Faridpur Sadar')
+  const [upazila, setUpazila] = useState(()=>{
+    const saved=localStorage.getItem('last-price-area')
+    return saved && ['Boalmari','Nagarkanda'].includes(saved)?saved:'Faridpur Sadar'
+  })
   const price = useQuery({
     queryKey: ['fair-range', upazila],
     queryFn: () => api<PriceData>(`/prices/fair-range?district=Faridpur&upazila=${encodeURIComponent(upazila)}&crop=onion`),
   })
+  useEffect(()=>{
+    if(price.data&&!price.data.cachedAt){
+      sessionStorage.setItem('price-viewed',dhakaDay())
+      localStorage.setItem('last-price-area',upazila)
+    }
+  },[price.data,upazila])
   return (
     <div className="app-shell">
       <SiteHeader />
@@ -250,22 +271,22 @@ function MarketPage() {
         <div className="market-heading"><div><h1>{t('market.title')}</h1><p>{t('market.disclaimer')}</p></div>
           <label className="location-select"><MapPin size={16} /><select aria-label={t('market.select')} value={upazila} onChange={(event) => setUpazila(event.target.value)}><option value="Faridpur Sadar">{t('market.sadar')}</option><option value="Boalmari">{t('market.boalmari')}</option><option value="Nagarkanda">{t('market.nagarkanda')}</option></select><ChevronDown size={15} /></label>
         </div>
-        {price.isPending && <div className="state-card">{t('market.loading')}</div>}
+        {price.isPending && <div className="state-card price-loading">{t('market.loading')}</div>}
         {price.isError && <div className="state-card error-state"><CircleHelp size={22} /><div><strong>{t('market.missing')}</strong><p>{price.error.message}{t('market.retry')}</p><button className="button button-outline" onClick={() => void price.refetch()}>{t('market.refresh')}</button></div></div>}
         {price.data && <>
           {price.data.simulated && <div className="simulation-banner"><span>{t('market.demo')}</span> {t('market.example')}</div>}
           <section className="price-feature">
-            <div className="price-feature-top"><span className="metric-label">{t('market.band')}</span><span className="metric-date"><MapPin size={13} /> {price.data.upazila}, {price.data.district}</span></div>
-            <div className="price-range"><span>৳{Number(price.data.minimum).toFixed(2)}</span><i>—</i><span>৳{Number(price.data.maximum).toFixed(2)}</span></div>
-            <p className="price-method">{price.data.methodology}</p>
-            <div className="price-feature-foot"><span><ShieldCheck size={15} /> {t('market.basis')}</span><span>{t('market.source')} {price.data.source_label}</span></div>
+            <div className="price-feature-top"><span className="metric-label">{t('market.band')}</span><span className="metric-date"><MapPin size={13} /> {marketText(price.data.upazila)}{price.data.district === 'Faridpur' ? ' '+t('dashboard.district') : ', '+price.data.district}</span></div>
+            <div className="price-range"><span>৳{money(price.data.minimum)}</span><i>—</i><span>৳{money(price.data.maximum)}</span></div>
+            {(price.data.cachedAt||price.data.updated_at)&&<p>{price.data.cachedAt?t('offline.cached'):t('offline.updated')} {marketTime((price.data.cachedAt||price.data.updated_at)!).toLocaleString(language()+'-BD',{timeZone:'Asia/Dhaka',dateStyle:'medium',timeStyle:'short'})}</p>}
+            <div className="price-feature-foot"><span><ShieldCheck size={15} /> {t('market.basis')}</span><span>{t('market.source')} {marketText(price.data.source_label)}</span></div>
           </section>
           <div className="market-grid">
             <section className="content-card">
               <div className="card-title-row"><div><h2>{t('market.observations')}</h2><p>{t('market.recent')}</p></div><TrendingUp size={19} /></div>
-              {price.data.market_observations.length ? <div className="observation-list">{price.data.market_observations.map((item, index) => <div className="observation" key={`${item.market}-${index}`}><span className="market-avatar"><MapPin size={16} /></span><span className="observation-name"><strong>{item.market}</strong><small>{item.source}{item.simulated ? ' '+ t('market.simulated') : ''}</small></span><b>৳{Number(item.price_per_kg).toFixed(2)}<small>{t('market.perKg')}</small></b></div>)}</div> : <p className="empty-note">{t('market.empty')}</p>}
+              {price.data.market_observations.length ? <div className="observation-list">{price.data.market_observations.map((item, index) => <div className="observation" key={`${item.market}-${index}`}><span className="market-avatar"><MapPin size={16} /></span><span className="observation-name"><strong>{marketText(item.market)}</strong><small>{marketText(item.source)}{item.simulated ? ' '+ t('market.simulated') : ''}</small></span><b>৳{money(item.price_per_kg)}<small>{t('market.perKg')}</small></b></div>)}</div> : <p className="empty-note">{t('market.empty')}</p>}
             </section>
-            <section className="content-card methodology-card"><span className="method-icon"><CircleHelp size={20} /></span><h2>{t('market.how')}</h2><p>{price.data.methodology}</p><div className="cost-line"><span>{t('market.cost')}</span><strong>৳{Number(price.data.production_cost_per_kg).toFixed(2)}{t('market.unit')}</strong></div><div className="notice-note">{t('market.method')}</div></section>
+            <section className="content-card methodology-card"><span className="method-icon"><CircleHelp size={20} /></span><h2>{t('market.how')}</h2><p>{language() === 'bn' ? t('market.formula') : price.data.methodology}</p><div className="cost-line"><span>{t('market.cost')}</span><strong>৳{money(price.data.production_cost_per_kg)}{t('market.unit')}</strong></div><div className="notice-note">{t('market.method')}</div></section>
           </div>
         </>}
         <PublicTools api={api} />
@@ -276,10 +297,12 @@ function MarketPage() {
   )
 }
 
-function AuthPage({ mode }: { mode: 'login' | 'register' }) {
+function AuthPage({ mode, chooseLanguage }: { mode: 'login' | 'register'; chooseLanguage: (value: 'bn' | 'en') => void }) {
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const cache = useQueryClient()
   const isRegister = mode === 'register'
+  const [verifying, setVerifying] = useState(false)
   const [verifyPhone,setVerifyPhone] = useState('')
   const [recovery,setRecovery] = useState(false)
   const [otpMessage,setOtpMessage] = useState('')
@@ -288,7 +311,7 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     const values = Object.fromEntries(new FormData(event.currentTarget))
     try {
       await api(recovery ? '/auth/password-reset/confirm' : '/auth/phone-verification/confirm',{method:'POST',body:JSON.stringify(values)})
-      setVerifyPhone('');setRecovery(false);setOtpMessage(t('auth.complete'));navigate('/login')
+      setVerifying(false);setVerifyPhone('');setRecovery(false);setOtpMessage(t('auth.complete'));navigate('/login')
     } catch(e) {setOtpMessage(String(e))}
   }
   async function requestCode(phone:string) {
@@ -300,9 +323,11 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       body: JSON.stringify(values),
     }),
     onSuccess: (result) => {
-      if (result.verification_required) {setVerifyPhone(result.phone || '');return}
+      if (result.verification_required) {setVerifying(true);setVerifyPhone(result.phone || '');return}
       if (!result.access_token) {setError(t('auth.token'));return}
-      sessionStorage.setItem('access_token', result.access_token)
+      if (result.user?.language === 'bn' || result.user?.language === 'en') chooseLanguage(result.user.language)
+      cache.clear()
+      changeAccount(result.access_token, result.user?.id)
       setError('')
       navigate('/app')
     },
@@ -321,16 +346,21 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         <span className="eyebrow plain">{isRegister ? t('auth.new') : t('auth.account')}</span>
         <h1>{isRegister ? t('auth.join') : t('auth.welcome')}</h1>
         <p>{isRegister ? t('auth.registerHint') : t('auth.loginHint')}</p>
-        {verifyPhone || recovery ? <form className="form-stack" onSubmit={otpSubmit}><label>{t('auth.phone')}<input name="phone" value={verifyPhone} onChange={e=>setVerifyPhone(e.target.value)} required /></label><button type="button" className="button button-outline" disabled={!verifyPhone} onClick={()=>void requestCode(verifyPhone)}>{t('auth.request')}</button><label>{t('auth.otp')}<input name="code" pattern="[0-9]{6}" required autoComplete="one-time-code"/></label>{recovery&&<label>{t('auth.newPassword')}<input name="new_password" type="password" minLength={10} required/></label>}<button className="button button-primary">{t('auth.confirm')}</button><button type="button" className="button button-outline" onClick={()=>{setVerifyPhone("");setRecovery(false)}}>{t('auth.back')}</button></form> : <form className="form-stack" onSubmit={submit}>
+        {verifying || recovery ? <form className="form-stack" onSubmit={otpSubmit}><label>{t('auth.phone')}<input name="phone" value={verifyPhone} onChange={e=>setVerifyPhone(e.target.value)} required /></label><button type="button" className="button button-outline" disabled={!verifyPhone} onClick={()=>void requestCode(verifyPhone)}>{t('auth.request')}</button><label>{t('auth.otp')}<input name="code" inputMode="numeric" pattern="[0-9]{6}" required autoComplete="one-time-code"/></label>{recovery&&<label>{t('auth.newPassword')}<input name="new_password" type="password" minLength={10} required/></label>}<button className="button button-primary">{t('auth.confirm')}</button><button type="button" className="button button-outline" onClick={()=>{setVerifyPhone("");setVerifying(false);setRecovery(false);setOtpMessage("")}}>{t('auth.back')}</button></form> : <form className="form-stack" onSubmit={submit}>
           {isRegister && <label>{t('auth.name')}<input name="name" required minLength={2} maxLength={120} placeholder={t('auth.nameHint')} /></label>}
-          <label>{t('auth.mobile')}<input name="phone" required minLength={7} maxLength={32} placeholder={t('auth.example')} autoComplete="tel" /></label>
+          <label>{t('auth.mobile')}<input name="phone" required minLength={7} maxLength={254} placeholder={t('auth.example')} autoComplete="username" /></label>
           <label>{t('auth.password')}<input name="password" type="password" required minLength={isRegister ? 10 : 1} maxLength={128} placeholder={isRegister ? t('auth.length') : t('auth.passwordHint')} autoComplete={isRegister ? 'new-password' : 'current-password'} /></label>
-          {isRegister && <label>{t('auth.role')}<select name="role" required defaultValue="farmer"><option value="farmer">{t('auth.farmer')}</option><option value="buyer">{t('auth.buyer')}</option></select></label>}
+          {isRegister && <><input name="language" type="hidden" value={language()} />
+          <label>{t('sale.district')}<input name="district_id" required minLength={2} maxLength={60} defaultValue="Faridpur" /></label></>}
+          {isRegister && <label>{t('auth.role')}<select name="role" required defaultValue="farmer"><option value="farmer">{t('auth.farmer')}</option><option value="buyer">{t('auth.buyer')}</option><option value="consumer">{t('auth.consumer')}</option></select></label>}
+          {!isRegister && <details className="staff-code"><summary>{t('auth.staff')}</summary>
+            <label>{t('auth.factor')}<input name="second_factor" autoComplete="one-time-code" maxLength={32}/></label>
+          </details>}
           {error && <div className="form-error" role="alert">{error}</div>}
           <button className="button button-primary button-full" disabled={mutation.isPending}>{mutation.isPending ? t('auth.wait') : isRegister ? t('auth.create') : t('auth.signIn')} <ArrowRight size={16} /></button>
         </form>}
         {otpMessage&&<p role="status">{otpMessage}</p>}
-        {!isRegister&&!recovery&&!verifyPhone&&<div className="auth-switch"><button className="button button-outline button-small" onClick={()=>setRecovery(true)}>{t('auth.forgot')}</button><button className="button button-outline button-small" onClick={()=>setVerifyPhone("+880")}>{t('auth.verify')}</button></div>}
+        {!isRegister&&!recovery&&!verifying&&<div className="auth-switch"><button className="button button-outline button-small" onClick={()=>setRecovery(true)}>{t('auth.forgot')}</button><button className="button button-outline button-small" onClick={()=>{setVerifying(true);setVerifyPhone("")}}>{t('auth.verify')}</button></div>}
         <div className="auth-switch">{isRegister ? t('auth.existing') : t('auth.first')} <Link to={isRegister ? '/login' : '/register'}>{isRegister ? t('auth.signIn') : t('auth.open')}</Link></div>
         <div className="auth-disclaimer"><ShieldCheck size={15} /> {t('auth.sms')}</div>
       </div>
@@ -342,11 +372,18 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const user = useQuery({ queryKey: ['me'], queryFn: () => api<User>('/users/me'), retry: false })
-  const transactions = useQuery({ queryKey: ['transactions'], queryFn: () => api<Transaction[]>('/transactions'), enabled: Boolean(user.data && user.data.role !== 'authority') })
+  const profile = useQuery({queryKey:['profile'], queryFn:() => api<{district_id?:string}>('/me'), enabled: !!user.data})
+  const district = profile.data?.district_id
+  const transactions = useQuery({ refetchInterval:30000, queryKey: ['transactions'], queryFn: () => api<Transaction[]>('/transactions'), enabled: Boolean(user.data && !['authority', 'consumer'].includes(user.data.role)) })
   const buyers = useQuery({ queryKey: ['buyers'], queryFn: () => api<Buyer[]>('/buyers'), enabled: user.data?.role === 'farmer' })
-  const lots = useQuery({ queryKey: ['lots'], queryFn: () => api<Lot[]>('/inventory/lots'), enabled: user.data?.role === 'buyer' })
+  const lots = useQuery({ refetchInterval:30000, queryKey: ['lots'], queryFn: () => api<Lot[]>('/inventory/lots'), enabled: user.data?.role === 'buyer' })
   const [notice, setNotice] = useState('')
-  const logout = async () => { try { await api('/auth/logout', {method:'POST'}) } catch { /* clear local credentials even if server unavailable */ } finally { onSignOut(); navigate('/') } }
+  const leave = () => { onSignOut(); navigate('/') }
+  async function logout() {
+    if ((await pending(accountId()).catch(()=>[])).length && !confirm(t('offline.warn'))) return
+    try { await api('/auth/logout', {method:'POST'}); leave() }
+    catch (error) { setNotice(error instanceof Error ? error.message : t('dashboard.failed')) }
+  }
   if (user.isPending) return <div className="state-card dashboard-loading">{t('dashboard.checking')}</div>
   if (user.isError) return <Navigate to="/login" replace />
   const reload = async () => { await queryClient.invalidateQueries() }
@@ -361,16 +398,20 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
   }
   return (
     <div className="dashboard-page">
-      <header className="dash-header"><div className="container dash-header-inner"><Brand /><div className="dash-user"><span className="user-avatar">{user.data.name.slice(0, 1)}</span><span><strong>{user.data.name}</strong><small>{user.data.role === 'farmer' ? t('auth.farmer') : user.data.role === 'buyer' ? t('dashboard.buyer') : user.data.role}</small></span><button className="icon-button" onClick={logout} title={t('dashboard.logout')}><LogOut size={18} /></button></div></div></header>
+      <header className="dash-header"><div className="container dash-header-inner"><Brand /><div className="dash-user"><span className="user-avatar">{user.data.name.slice(0, 1)}</span><span><strong>{user.data.name}</strong><small>{user.data.role === 'farmer' ? t('auth.farmer') : user.data.role === 'buyer' ? t('dashboard.buyer') : user.data.role === 'consumer' ? t('auth.consumer') : user.data.role}</small></span><button className="icon-button" onClick={logout} title={t('dashboard.logout')}><LogOut size={18} /></button></div></div></header>
       <main className="container dashboard-main">
-        <div className="welcome-row"><div><span className="eyebrow plain">{user.data.role === 'farmer' ? t('dashboard.farmerHome') : user.data.role === 'buyer' ? t('dashboard.buyerHome') : user.data.role + ' '+ t('dashboard.portal')} {t('dashboard.district')}</span><h1>{t('dashboard.welcome')} {user.data.name.split(' ')[0]} <span>👋</span></h1><p>{t('dashboard.summary')}</p></div><Link to="/market" className="button button-outline">{t('dashboard.price')} <ArrowUpRight size={15} /></Link></div>
+        <div className="welcome-row"><div><span className="eyebrow plain">{user.data.role === 'farmer' ? t('dashboard.farmerHome') : user.data.role === 'buyer' ? t('dashboard.buyerHome') : (user.data.role === 'consumer' ? t('auth.consumer') : user.data.role) + ' '+ t('dashboard.portal')} {district === 'Faridpur' ? t('dashboard.district') : district ? '· '+district : ''}</span><h1>{t('dashboard.welcome')} {user.data.name.split(' ')[0]} <span>👋</span></h1><p>{t('dashboard.summary')}</p></div><Link to="/market" className="button button-outline">{t('dashboard.price')} <ArrowUpRight size={15} /></Link></div>
         {notice && <div className="notice-banner" role="status"><Check size={17} />{notice}<button onClick={() => setNotice('')} aria-label={t('dashboard.dismiss')}><X size={16} /></button></div>}
-        <section className="dash-metrics">
+        {communityEnabled && <Link className="button button-outline community-link" to="/community">{t('nav.community')}</Link>}
+        <NextAction/>
+        <Account role={user.data.role} leave={leave} />
+        {user.data.role !== 'consumer' && <section className="dash-metrics">
           <div className="dash-metric"><span className="dash-metric-icon green"><ClipboardCheck size={19} /></span><div><small>{t('dashboard.total')}</small><strong>{transactions.data?.length ?? '—'}</strong></div><span className="metric-note">{t('dashboard.records')}</span></div>
           <div className="dash-metric"><span className="dash-metric-icon amber"><Bell size={19} /></span><div><small>{t('dashboard.pending')}</small><strong>{transactions.data?.filter((item) => item.status === 'pending').length ?? '—'}</strong></div><span className="metric-note">{t('dashboard.waiting')}</span></div>
           <div className="dash-metric"><span className="dash-metric-icon blue"><PackageCheck size={19} /></span><div><small>{t('dashboard.lots')}</small><strong>{lots.data?.length ?? (user.data.role === 'farmer' ? '—' : '0')}</strong></div><span className="metric-note">{t('dashboard.after')}</span></div>
-        </section>
-        {user.data.role === 'farmer' ? <FarmerWorkspace buyers={buyers.data ?? []} transactions={transactions.data ?? []} onDone={reload} onError={setNotice} /> :
+        </section>}
+        {user.data.role === 'consumer' ? <PublicTools api={api} /> : user.data.role === 'farmer' ? <FarmerWorkspace buyers={buyers.data ?? []} transactions={transactions.data ?? []} onDone={reload} onError={setNotice} /> :
+          user.data.role === 'buyer' && user.data.buyer_status !== 'approved' ? <BuyerStatus status={user.data.buyer_status} /> :
           user.data.role === 'buyer' ? <BuyerWorkspace transactions={transactions.data ?? []} lots={lots.data ?? []} onRespond={respond} onDone={reload} onError={setNotice} /> :
             <StaffWorkspace api={api} role={user.data.role} />}
         {(user.data.role === "farmer" || user.data.role === "buyer") && <ParticipantTools api={api} />}
@@ -382,8 +423,9 @@ function DashboardPage({ onSignOut }: { onSignOut: () => void }) {
 function FarmerWorkspace({ buyers, transactions, onDone, onError }: { buyers: Buyer[]; transactions: Transaction[]; onDone: () => Promise<void>; onError: (message: string) => void }) {
   const form = useRef<HTMLFormElement>(null)
   const mutation = useMutation({
-    mutationFn: (values: Record<string, string>) => api('/sales', { method: 'POST', body: JSON.stringify(values) }),
-    onSuccess: async () => { form.current?.reset(); onError(t('sale.sent')); await onDone() },
+    networkMode:'always',
+    mutationFn: (values: Record<string, string>) => api<{queued?:boolean}>('/sales', { method: 'POST', body: JSON.stringify(values) }),
+    onSuccess: async result => { form.current?.reset(); onError(result.queued?t('offline.queued'):t('sale.sent')); if(!result.queued)await onDone() },
     onError: (error) => onError(error instanceof Error ? error.message : t('sale.failure')),
   })
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -396,6 +438,7 @@ function FarmerWorkspace({ buyers, transactions, onDone, onError }: { buyers: Bu
     <section className="content-card">
       <div className="card-title-row"><div><h2>{t('sale.title')}</h2><p>{t('sale.hint')}</p></div><span className="card-title-icon"><Wheat size={19} /></span></div>
       {!buyers.length && <div className="inline-warning">{t('sale.noBuyer')}</div>}
+      <button className="button button-outline guided-sale" onClick={()=>window.dispatchEvent(new Event('start-sale'))}>{language()==='bn'?'ধাপে ধাপে বিক্রি লিখুন':'Guided sale'}</button>
       <form ref={form} className="form-stack compact-form" onSubmit={submit}>
         <label>{t('dashboard.buyer')}<select name="buyer_id" required defaultValue=""><option value="" disabled>{t('sale.choose')}</option>{buyers.map((buyer) => <option value={buyer.id} key={buyer.id}>{buyer.name}</option>)}</select></label>
         <div className="form-row"><label>{t('sale.quantity')}<input name="quantity_kg" type="number" step="0.001" min="0.001" required /></label><label>{t('sale.price')}<input name="price_per_kg" type="number" step="0.01" min="0.01" required /></label></div>
@@ -412,7 +455,7 @@ function BuyerWorkspace({ transactions, lots, onRespond, onDone, onError }: { tr
   return <div className="buyer-sections">
     <section className="content-card">
       <div className="card-title-row"><div><h2>{t('buyer.review')}</h2><p>{t('buyer.check')}</p></div><span className="card-title-icon"><ClipboardCheck size={19} /></span></div>
-      <div className="confirm-list">{transactions.filter((item) => item.status === 'pending').map((item) => <div className="confirm-card" key={item.id}><div className="confirm-info"><span className="crop-icon"><Wheat size={19} /></span><div><strong>{Number(item.quantity_kg).toLocaleString(language() + '-BD')} {t('buyer.kg')} {item.crop === 'onion' ? t('buyer.onion') : item.crop}</strong><small>৳{Number(item.price_per_kg).toFixed(2)}{t('buyer.rate')} {item.upazila}, {item.district}</small></div></div><div className="confirm-actions"><button className="button button-outline button-small" onClick={() => onRespond(item.id, false)}>{t('buyer.dispute')}</button><button className="button button-primary button-small" onClick={() => onRespond(item.id, true)}><Check size={15} /> {t('buyer.confirm')}</button></div></div>)}
+      <div className="confirm-list">{transactions.filter((item) => item.status === 'pending').map((item) => <div className="confirm-card" id={'confirm_sale-'+item.id} key={item.id}><div className="confirm-info"><span className="crop-icon"><Wheat size={19} /></span><div><strong>{Number(item.quantity_kg).toLocaleString(language() + '-BD')} {t('buyer.kg')} {item.crop === 'onion' ? t('buyer.onion') : item.crop}</strong><small>৳{money(item.price_per_kg)}{t('buyer.rate')} {item.upazila}, {item.district}</small></div></div><div className="confirm-actions"><button className="button button-outline button-small" onClick={() => onRespond(item.id, false)}>{t('buyer.dispute')}</button><button className="button button-primary button-small" onClick={() => onRespond(item.id, true)}><Check size={15} /> {t('buyer.confirm')}</button></div></div>)}
       {!transactions.some((item) => item.status === 'pending') && <p className="empty-note">{t('buyer.empty')}</p>}</div>
     </section>
     <section className="content-card">
@@ -445,7 +488,7 @@ function LotCard({ lot, onDone, onError }: { lot: Lot; onDone: () => Promise<voi
       await onDone()
     } catch (error) { onError(error instanceof Error ? error.message : t('lot.releaseFailure')) }
   }
-  return <article className="lot-card"><div className="lot-top"><span className="crop-icon"><PackageCheck size={18} /></span><div><strong>{t('dashboard.lots')}</strong><small>{lot.id.slice(0, 8)}… · {lot.crop}</small></div><span className="lot-quantity">{Number(lot.remaining_quantity_kg).toLocaleString(language() + '-BD')} {t('buyer.kg')}</span></div>
+  return <article className="lot-card" id={(lot.purpose?'review_stock-':'declare_stock-')+lot.id}><div className="lot-top"><span className="crop-icon"><PackageCheck size={18} /></span><div><strong>{t('dashboard.lots')}</strong><small>{lot.id.slice(0, 8)}… · {lot.crop}</small></div><span className="lot-quantity">{Number(lot.remaining_quantity_kg).toLocaleString(language() + '-BD')} {t('buyer.kg')}</span></div>
     {!lot.purpose ? <form className="declaration-form" onSubmit={declare}><strong>{t('lot.required')}</strong><div className="form-row"><label>{t('lot.purpose')}<select value={purpose} onChange={(event) => setPurpose(event.target.value)}><option value="storage">{t('lot.storage')}</option><option value="resale">{t('lot.resale')}</option><option value="wholesale">{t('lot.wholesale')}</option><option value="processing">{t('lot.processing')}</option><option value="other">{t('lot.other')}</option></select></label><label>{t('lot.date')}<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required min={TODAY} /></label></div><label>{t('lot.location')}<input value={location} onChange={(event) => setLocation(event.target.value)} required minLength={2} /></label><button className="button button-primary button-small">{t('lot.save')} <ArrowRight size={14} /></button></form>
       : <div className="lot-declared"><span><Check size={14} /> {lot.purpose} · {lot.storage_location}</span><small>{t('lot.expected')} {lot.expected_release_date?.slice(0, 10)}</small><div className="release-row"><input type="number" min="0.001" max={lot.remaining_quantity_kg} step="0.001" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t('lot.amount')} /><button className="button button-outline button-small" disabled={!amount} onClick={release}>{t('lot.release')}</button></div></div>}
   </article>
@@ -454,12 +497,12 @@ function LotCard({ lot, onDone, onError }: { lot: Lot; onDone: () => Promise<voi
 function TransactionList({ transactions }: { transactions: Transaction[] }) {
   const statusLabel: Record<string, string> = { pending: t('history.pending'), confirmed: t('history.confirmed'), disputed: t('history.disputed'), unconfirmed: t('history.unconfirmed') }
   return <section className="content-card transaction-card"><div className="card-title-row"><div><h2>{t('history.recent')}</h2><p>{t('history.activity')}</p></div><span className="card-title-icon"><ClipboardCheck size={19} /></span></div>
-    {!transactions.length ? <p className="empty-note">{t('history.none')}</p> : <div className="table-scroll"><table><thead><tr><th>{t('history.crop')}</th><th>{t('history.quantity')}</th><th>{t('history.price')}</th><th>{t('history.status')}</th></tr></thead><tbody>{transactions.map((item) => <tr key={item.id}><td><strong>{item.crop === 'onion' ? t('buyer.onion') : item.crop}</strong><small>{new Date(item.sale_date).toLocaleDateString(language() + '-BD', { timeZone: 'Asia/Dhaka' })}</small></td><td>{Number(item.quantity_kg).toLocaleString(language() + '-BD')} {t('buyer.kg')}</td><td>৳{Number(item.price_per_kg).toFixed(2)}</td><td><span className={`status-pill status-${item.status}`}>{statusLabel[item.status] ?? item.status}</span></td></tr>)}</tbody></table></div>}
+    {!transactions.length ? <p className="empty-note">{t('history.none')}</p> : <div className="table-scroll"><table><thead><tr><th>{t('history.crop')}</th><th>{t('history.quantity')}</th><th>{t('history.price')}</th><th>{t('history.status')}</th></tr></thead><tbody>{transactions.map((item) => <tr key={item.id} id={'nudge_buyer-'+item.id}><td><strong>{item.crop === 'onion' ? t('buyer.onion') : item.crop}</strong><small>{new Date(item.sale_date).toLocaleDateString(language() + '-BD', { timeZone: 'Asia/Dhaka' })}</small></td><td>{Number(item.quantity_kg).toLocaleString(language() + '-BD')} {t('buyer.kg')}</td><td>৳{money(item.price_per_kg)}</td><td><span className={`status-pill status-${item.status}`}>{statusLabel[item.status] ?? item.status}</span><Timeline id={item.id}/></td></tr>)}</tbody></table></div>}
   </section>
 }
 
 function SiteFooter() {
-  return <footer className="site-footer"><div className="container footer-inner"><Brand inverse /><span>{t('footer.tagline')}</span>{brand.support_email && <a href={'mailto:' + brand.support_email}>{brand.support_email}</a>}<span>{t('footer.copyright')}</span></div></footer>
+  return <footer className="site-footer"><InformationLinks/><div className="container footer-inner"><Brand inverse /><span>{t('footer.tagline')}</span>{brand.support_email && <a href={'mailto:' + brand.support_email}>{brand.support_email}</a>}<span>{t('footer.copyright')}</span></div></footer>
 }
 
 function Root() {

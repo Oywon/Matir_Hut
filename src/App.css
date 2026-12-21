@@ -1,4 +1,8 @@
 #root { min-height: 100vh; }
+.connection{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 5%;background:#fff2ce;color:#583a0b;font-size:15px}
+.connection button{margin-left:10px;min-height:44px;border:1px solid currentColor;border-radius:8px;color:inherit;background:white;padding:6px 14px}
+.state-card.state-card { color:#425447 }
+.community-link { margin-bottom:14px }
 .site-tools { display: flex; align-items: center; justify-content: flex-end; padding-inline: max(5%, (100vw - 1120px) / 2); background: var(--green-950); color: white; }
 .site-tools strong { flex: 1; color: #ffdc83; font-size: 14px; }
 .site-tools button { min-width: 72px; min-height: 48px; background: transparent; border: none; color: inherit; font-weight: 600; }
@@ -332,3 +336,30 @@ td small { margin-top: 3px; color: #535f50; font-size: 9px; }
 .staff-workspace .content-card h2 { color:var(--brand-forest); }
 .staff-workspace .content-card { min-width:0; }
 .auth-switch button { margin:4px; }
+
+.staff-code summary{min-height:44px;cursor:pointer;color:#26482c;padding-block:10px}
+.info-page{max-width:780px;min-height:66vh;padding-block:clamp(32px,6vw,68px);color:#263e30}
+.info-page h1{font-size:clamp(30px,4vw,48px);margin:10px 0 26px}
+.info-page p{font-size:17px;line-height:1.8;margin:12px 0 20px}
+.info-page .draft{background:#fff1cc;color:#593e1a;border-radius:10px;padding:14px}
+.info-page ol{list-style:none;padding:0}
+.info-page li{display:flex;gap:22px;padding:20px 0;border-top:1px solid #dae5da}
+.info-page li>span{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:4px;color:#26643d;font-weight:700}
+.info-page h2{font-size:21px}
+.info-links{display:flex;flex-wrap:wrap;gap:10px 22px;padding-top:20px;color:#ebf4e9;font-size:14px}
+.info-links a{display:flex;align-items:center;min-height:44px}
+.info-links a:hover{text-decoration:underline}
+
+.market-main .price-loading {min-height:85vh}
+@media(max-width:520px){.platform-tools{min-height:64px}.community{min-height:85vh}}
+
+.action-tip{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;background:#e9efd9;color:#314329;border-inline-start:4px solid #58804f;border-radius:10px;padding:14px 18px;margin:18px 0}
+.action-tip a,.action-tip button,.sale-steps summary{color:#244b29;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.action-tip button{background:none;border:0;padding:0}
+.guided-sale{margin-bottom:16px}
+.sale-steps{white-space:normal;min-width:86px}
+.sale-steps summary{padding:10px 0}
+.sale-steps[open]{min-width:180px;max-width:224px}
+.sale-steps ol{padding-inline-start:18px}
+.sale-steps li{padding:5px 0;color:#53574c}
+.sale-steps .recorded,.sale-steps b{color:#25572b;font-weight:600}

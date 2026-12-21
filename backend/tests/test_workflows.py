@@ -12,6 +12,9 @@ from app.security import hash_password
 from app.services.audit import verify_entity_chain
 
 
+pytestmark = pytest.mark.usefixtures("preapproved_buyers")
+
+
 def register(client, name, phone, role):
     response = client.post(
         "/api/v1/auth/register",

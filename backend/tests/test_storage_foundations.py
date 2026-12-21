@@ -1,3 +1,4 @@
+import pytest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from threading import Barrier
@@ -11,6 +12,9 @@ from app.models import (
 )
 from app.services.flags import get_flags
 from tests.test_workflows import auth, register
+
+
+pytestmark = pytest.mark.usefixtures("preapproved_buyers")
 
 
 def test_cached_flags_are_allowlisted_and_expire(client):

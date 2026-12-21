@@ -1,3 +1,4 @@
+import pytest
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -6,6 +7,9 @@ from sqlalchemy import select
 from app.core.db import SessionLocal
 from app.models import InventoryLot, ProductionCost, SaleTransaction, User
 from app.security import hash_password
+
+
+pytestmark = pytest.mark.usefixtures("preapproved_buyers")
 
 
 def _register(client, name, phone, role):

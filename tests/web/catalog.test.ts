@@ -8,7 +8,7 @@ const source = readdirSync('src', { recursive: true })
   .filter(name => /\.(tsx?|json|css)$/.test(String(name)))
   .map(name => readFileSync('src/' + name, 'utf8'))
   .join('\n')
-const views = ['src/App.tsx', 'src/Workspaces.tsx', 'src/pages/public/PublicDashboardPage.tsx',
+const views = ['src/App.tsx', 'src/Account.tsx', 'src/Workspaces.tsx', 'src/pages/public/PublicDashboardPage.tsx',
   'src/pages/docs/DocsPage.tsx', 'src/pages/docs/docsLoader.ts'].map(name => readFileSync(name, 'utf8')).join('\n')
 
 describe('public copy', () => {

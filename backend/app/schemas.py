@@ -2,14 +2,26 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from app.identity import contact, normalize
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 
-class RegisterRequest(BaseModel):
+class IdentityInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    phone: str = Field(min_length=7, max_length=254, validation_alias=AliasChoices("identity", "phone"))
+
+    @field_validator("phone")
+    @classmethod
+    def normalized(cls, value):
+        return normalize(value)
+
+
+class RegisterRequest(IdentityInput):
     name: str = Field(min_length=2, max_length=120)
-    phone: str = Field(min_length=7, max_length=32)
     password: str = Field(min_length=10, max_length=128)
-    role: Literal["farmer", "buyer"]
+    role: Literal["farmer", "buyer", "consumer"]
+    district_id: str = Field(default="Faridpur", min_length=2, max_length=60)
+    language: Literal["bn", "en"] = "bn"
 
     model_config = ConfigDict(json_schema_extra={"examples": [{
         "name": "Example farmer",
@@ -19,8 +31,8 @@ class RegisterRequest(BaseModel):
     }]})
 
 
-class LoginRequest(BaseModel):
-    phone: str = Field(min_length=7, max_length=32)
+class LoginRequest(IdentityInput):
+    second_factor: str | None = Field(default=None, max_length=32)
     password: str = Field(min_length=1, max_length=128)
 
     model_config = ConfigDict(json_schema_extra={"examples": [{
@@ -29,12 +41,11 @@ class LoginRequest(BaseModel):
     }]})
 
 
-class PhoneVerificationRequest(BaseModel):
-    phone: str = Field(min_length=7, max_length=32)
+class PhoneVerificationRequest(IdentityInput):
+    purpose: Literal["register"] = "register"
 
 
-class PhoneVerificationConfirm(BaseModel):
-    phone: str = Field(min_length=7, max_length=32)
+class PhoneVerificationConfirm(PhoneVerificationRequest):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
@@ -44,12 +55,11 @@ class RegistrationPendingResponse(BaseModel):
     message: str = "Verify this phone number before signing in."
 
 
-class PasswordResetRequest(BaseModel):
-    phone: str = Field(min_length=7, max_length=32)
+class PasswordResetRequest(IdentityInput):
+    pass
 
 
-class PasswordResetConfirm(BaseModel):
-    phone: str = Field(min_length=7, max_length=32)
+class PasswordResetConfirm(IdentityInput):
     code: str = Field(pattern=r"^[0-9]{6}$")
     new_password: str = Field(min_length=10, max_length=128)
 
@@ -64,6 +74,12 @@ class UserResponse(BaseModel):
     phone: str
     role: str
     phone_verified: bool = False
+    buyer_status: str | None = None
+    language: str | None = None
+
+    @classmethod
+    def for_owner(cls, user):
+        return cls.model_validate(user).model_copy(update={"phone": contact(user)})
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -78,7 +94,7 @@ class BuyerOption(BaseModel):
 
 class AuthResponse(BaseModel):
     access_token: str
-    refresh_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     expires_in: int
     user: UserResponse

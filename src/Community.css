@@ -1,0 +1,29 @@
+.community{padding-block:clamp(24px,5vw,58px);min-height:72vh;color:#253729}
+.community-head,.community nav button,.post-meta,.category-row,.post-controls,.post-controls button,.community summary,.community .attach-price{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.community-head{justify-content:space-between;margin-bottom:28px}
+.community-head h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.03em;margin:6px 0}
+.community-layout{display:grid;grid-template-columns:minmax(165px,1fr) minmax(0,3fr);max-width:1000px;gap:clamp(20px,4vw,52px)}
+.community nav button,.category-row button,.post-controls button:not(.button),.community summary{background:transparent;min-height:44px;font-weight:600;color:#2b5539;border:0;padding:6px 12px;cursor:pointer;border-radius:9px}
+.community nav button{width:100%;font-size:16px}
+.community [aria-pressed=true]{color:#1b482c!important;background:#e0eddc!important}
+.community aside>a{display:block;border-top:1px solid #dbe3da;margin-top:12px;padding:15px;color:#426446;text-decoration:underline}
+.category-row{gap:6px;margin-bottom:20px}
+.category-row button{background:white;border:1px solid #dbe3da;border-radius:24px}
+.post-card,.composer,.empty-community{margin-bottom:20px;padding:clamp(16px,3vw,28px);overflow-wrap:anywhere}
+.post-meta,.post-card small,.community p,.community .form-stack label{font-size:15px;line-height:1.65;color:#435948}
+.post-meta span,.chip-band,.review-state{background:#edf5e9;color:#2a502f;border-radius:6px;padding:5px 10px}
+.post-meta span{margin-left:auto}
+.post-card h2{font-size:24px;margin:16px 0 8px}
+.post-body{margin:12px 0 18px}
+.post-body p{font-size:17px;white-space:pre-wrap;line-height:1.8;color:#20362a}
+.post-controls,.comments>div{border-top:1px solid #e2e9dc;padding:10px 0 0;margin-top:12px;gap:4px}
+.post-controls form{width:100%}
+.community select,.community textarea,.community input:not([type=checkbox]){font:inherit;max-width:100%;width:100%;min-height:44px;padding:10px;border:1px solid #cddacb;border-radius:8px;background:white}
+.community .attach-price{flex-direction:row}.community .attach-price input{width:20px;height:20px;min-height:0}
+.post-photos{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}
+.post-photos img{max-width:100%;width:290px;max-height:320px;object-fit:cover;border-radius:10px}
+.comments .reply{margin-left:26px;border-left:3px solid #bfd1bc;padding-left:12px}
+.empty-community{text-align:center;padding-block:60px}
+.empty-community h2{margin-block:16px 8px}
+.community [role=alert]{color:#912723}
+@media(max-width:740px){.community-layout{display:block}.community nav{display:flex;flex-wrap:wrap}.community nav button{width:auto;font-size:14px}.community aside>a{padding:10px 0;margin-top:6px}.community-head{margin-bottom:14px}.post-controls button:not(.button),.community summary{padding-inline:6px}.community .button{max-width:100%}}

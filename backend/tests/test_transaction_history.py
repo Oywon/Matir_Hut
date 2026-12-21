@@ -1,4 +1,8 @@
+import pytest
 from datetime import date
+
+
+pytestmark = pytest.mark.usefixtures("preapproved_buyers")
 
 
 def _register(client, name: str, phone: str, role: str) -> dict:

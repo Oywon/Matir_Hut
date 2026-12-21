@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
-from app.models import User
+from app.models import User, RefreshSession
+from app.identity import expired, utc
+from sqlalchemy import select
 
 
 password_hasher = PasswordHasher()
@@ -31,10 +33,11 @@ def verify_password(password: str, password_hash: str | None) -> bool:
         return False
 
 
-def create_access_token(user: User) -> str:
+def create_access_token(user: User, sid: str | None = None) -> str:
     expires = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     return jwt.encode(
-        {"sub": user.id, "role": user.role, "ver": user.token_version, "exp": expires},
+        {"sub": user.id, "role": user.role, "ver": user.token_version, "exp": expires,
+         "sid": sid, "iat": datetime.now(timezone.utc), "buyer_status": user.buyer_status},
         settings.secret_key,
         algorithm="HS256",
     )
@@ -59,8 +62,26 @@ def current_user(
     except jwt.InvalidTokenError:
         raise unauthorized from None
     user = db.get(User, user_id)
-    if user is None or payload.get("ver", 0) != user.token_version:
+    if user is None or expired(user) or payload.get("ver", 0) != user.token_version:
         raise unauthorized
+    from app.mfa import required
+    if required(user) and not user.staff_totp:
+        raise unauthorized
+    sid = payload.get("sid")
+    request.state.sid = sid
+    if sid:
+        now = datetime.now(timezone.utc)
+        session = db.scalar(select(RefreshSession).where(
+            RefreshSession.family_id == sid, RefreshSession.user_id == user.id,
+            RefreshSession.revoked_at.is_(None), RefreshSession.expires_at > now))
+        if not session:
+            raise unauthorized
+        seen = utc(session.last_seen_at or session.created_at)
+        if user.role in {"moderator", "authority", "admin"} and now - seen > timedelta(minutes=30):
+            raise unauthorized
+        if now - seen > timedelta(minutes=1):
+            session.last_seen_at = now
+            db.commit()
     request.state.role = user.role
     return user
 

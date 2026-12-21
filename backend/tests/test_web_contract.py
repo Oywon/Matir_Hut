@@ -46,6 +46,8 @@ def test_problem_and_retry_contract(client):
         assert key["required"] is (path != "/transactions")
         assert "application/problem+json" in operation["responses"]["422"]["content"]
     assert "PublicConfig" in schema["components"]["schemas"]
-    upload = next(model for name, model in schema["components"]["schemas"].items()
-                  if name.startswith("Body_upload_case_evidence_file_"))
-    assert upload["properties"]["file"]["format"] == "binary"
+    for path in ("/me/avatar", "/media/photos", "/moderation/cases/{case_id}/evidence-files"):
+        body = schema["paths"]["/api/v1" + path]["post"]["requestBody"]
+        ref = body["content"]["multipart/form-data"]["schema"]["$ref"]
+        upload = schema["components"]["schemas"][ref.rsplit("/", 1)[-1]]
+        assert upload["properties"]["file"]["format"] == "binary"

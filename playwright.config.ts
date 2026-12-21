@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'e2e',
+  testMatch: process.env.TEST_INBOX ? '**/verification.spec.ts' : '**/*.spec.ts',
+  testIgnore: process.env.TEST_INBOX ? [] : ['**/verification.spec.ts'],
   workers: 2,
   timeout: 60000,
   use: {

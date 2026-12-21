@@ -11,6 +11,8 @@ export const brand: components['schemas']['PublicBrand'] = {
   support_email: import.meta.env.VITE_SUPPORT_EMAIL || brandDefaults.SUPPORT_EMAIL,
 }
 
+export let communityEnabled = false
+
 export async function loadBrand() {
   const result = await fetch(apiBase + '/config', { cache: 'no-store', signal: AbortSignal.timeout(4000) })
   if (!result.ok) throw new Error()
@@ -19,5 +21,6 @@ export async function loadBrand() {
     const value = config.brand?.[key]
     if (typeof value === 'string' && value.trim()) brand[key] = value
   }
+  communityEnabled = config.flags?.COMMUNITY_ENABLED === true
   return config.demo_mode === true
 }
