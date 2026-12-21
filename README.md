@@ -1,6 +1,12 @@
 # Matir Hat (মাটির হাট)
 
-[WP-0 verification and limitations](docs/agent/WP-0.md) · [Baseline audit](docs/agent/AUDIT.md) · [Runtime flags](docs/flags.md) · [Data map](docs/privacy/DATA_MAP.md)
+## Run the local demo
+
+On this Windows checkout, open **Start Matir Hat.cmd** and visit [the local app](http://127.0.0.1:4185/). If the demo is already running, use the link directly. Register with fictional details or use the temporary accounts printed by the launcher. Demo buyers are pre-approved. No SMS, external email or production database is used. Stopping the server discards these records.
+
+For a fresh checkout use Python 3.11 and Node 24. Install `python -m pip install -r backend/requirements.txt`, run `npm ci` and `npm run build`, then `python tools/local_app.py`. Rebuild after changing the frontend. The developer server below is separate from the disposable demo.
+
+[Account verification and remaining work](docs/agent/WP-A.md) · [Session and identity configuration](docs/security/SESSIONS.md) · [WP-0 verification and limitations](docs/agent/WP-0.md) · [Baseline audit](docs/agent/AUDIT.md) · [Runtime flags](docs/flags.md) · [Data map](docs/privacy/DATA_MAP.md)
 
 This branch is under review. Apply migrations with `python -m alembic upgrade head` from `backend` before starting the API. For local development run `python -m uvicorn app.main:app` there and `npm run dev` at the repository root. Configure BRAND_NAME_BN, BRAND_NAME_EN, BRAND_TAGLINE_BN, BRAND_TAGLINE_EN and SUPPORT_EMAIL on the server. The interface reads public settings from `/api/v1/config`.
 

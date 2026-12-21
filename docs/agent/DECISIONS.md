@@ -29,3 +29,15 @@ The role matrix grants moderators case decisions and admins read access. Until e
 ## D-0007 · 2026-12-21 · WP-0 · Accepted
 
 The owner delegated the review choice. GitHub reports no mandatory reviewer or branch rule on develop or the two intermediate targets. Use implementation review and successful checks on each current head. No independent approval is claimed. Squash #28 into #27, then #27 into #26, then #26 into develop. This keeps the client and API together and avoids publishing intermediate contracts on develop. Verify the resulting file tree at each step. Respect any later rules or requested changes.
+
+## D-0008 · 2026-12-21 · WP-A
+
+Continue the isolated checkout and gate order. Record G1 at 7565ed0. Keep hosted staging and production unchanged during local implementation. The signed loopback inbox exercises delivery using a synthetic recipient. Physical phone verification remains a separate G2 requirement.
+
+## D-0009 · 2026-12-21 · WP-A
+
+Use nullable additions on users for one identity, a private thumbnail, buyer state, deletion deadline and a random pseudonym. Reuse refresh families for device sessions, existing challenge tables for distinct purposes and the audit chain for review history. Preserve old event digests, include the new actor fields in new digests and erase the mapping on deletion. Keep both old and new auth paths. Document the no-downgrade boundary after encrypted writes. Block automatic staff promotion from any active trading role.
+
+## D-0010 · 2026-12-21 · WP-A
+
+Use pre-approved fixtures only for earlier trading tests and the disposable demo. Keep ordinary signups pending by default. Exercise pending and suspended buyers separately. Use SQL counters and a worker-backed delivery option for persistent deployments. No public messaging provider or real recipient was used.

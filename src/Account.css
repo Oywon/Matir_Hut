@@ -1,0 +1,23 @@
+.account-bar, .device-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:18px }
+.account-bar button, .account-panel button { min-height:44px }
+.account-bar button[aria-expanded=true] { background:#e6f4e9; color:#18452d; border-color:#9ec4a5 }
+.account-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:clamp(24px,5vw,72px) }
+.account-panel, .account-note { margin-bottom:22px; color:#244637; overflow-wrap:anywhere }
+.account-panel h2, .account-note h2 { font-size:20px; margin:0 0 18px }
+.account-panel p, .account-note p { color:#465d4f; font-size:14px; line-height:1.65; margin:8px 0 14px }
+.account-panel [role=alert], .danger summary, .danger button { color:#922e20 }
+.account-panel [role=status] { background:#eaf5ec; padding:12px; border-radius:8px }
+.account-panel .form-stack label { font-size:14px; color:#324a38 }
+.account-panel .form-stack input, .account-panel .form-stack select { font-size:16px; min-width:0 }
+.account-panel label.check { flex-direction:row; align-items:center; gap:10px; cursor:pointer }
+.account-panel label.check input { width:20px; height:20px; min-height:20px; accent-color:#21623e }
+.account-panel img { border-radius:50%; object-fit:cover }
+.photo-form, .review-form, .danger { border-top:1px solid #dce6df; padding-top:20px; margin-top:22px }
+.photo-form input[type=file] { padding:8px; font-size:13px }
+.device-row { padding:14px; border-radius:8px; background:#f4f8f4; font-size:14px }
+.device-row div { flex:1 }
+.device-row small { display:block; color:#486555 }
+.danger summary { font-weight:600; cursor:pointer; padding-block:12px }
+.review-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:end }
+.account-columns > div, .review-form > label { min-width:0 }
+.dash-user strong { max-width:24ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
