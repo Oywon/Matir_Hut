@@ -163,6 +163,9 @@
 .auth-card h1 { margin: 8px 0 5px; color: var(--green-950); font-size: 26px; }
 .auth-card > p { margin-bottom: 22px; color: #535f50; font-size: 12px; }
 .form-stack { display: flex; flex-direction: column; gap: 14px; }
+.showcase-fields { display: grid; gap: 14px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.showcase-fields label { font-size: 14px; color: var(--green-950); }
+.form-stack .showcase-fields input { font-size: 16px; }
 .form-stack label, .declaration-form label { display: flex; flex-direction: column; gap: 6px; color: #637065; font-size: 11px; font-weight: 500; }
 .form-stack input, .form-stack select, .declaration-form input, .declaration-form select, .release-row input { width: 100%; min-height: 43px; padding: 0 11px; outline: none; border: 1px solid #e2e8df; border-radius: 7px; color: #35473a; background: white; font-size: 12px; transition: border-color .16s, box-shadow .16s; }
 .form-stack input:focus, .form-stack select:focus, .declaration-form input:focus, .declaration-form select:focus, .release-row input:focus { border-color: #74a27a; box-shadow: 0 0 0 3px rgba(116,162,122,.12); }
