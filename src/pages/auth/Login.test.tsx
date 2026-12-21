@@ -128,6 +128,41 @@ describe('Login OTP authentication', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('অনেকবার চেষ্টা করা হয়েছে')
   })
 
+  it('opens the farmer demo without an API call or tokens, survives reload and signs out', async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const first = renderAt()
+    await user.click(screen.getByRole('tab', { name: 'পাসওয়ার্ড দিয়ে প্রবেশ' }))
+    await user.click(screen.getByRole('button', { name: 'ডেমো তথ্য বসান' }))
+    expect(screen.getByLabelText('মোবাইল নম্বর')).toHaveValue('01700000001')
+    expect(screen.getByLabelText('পাসওয়ার্ড')).toHaveValue('12345')
+    await user.click(screen.getByRole('button', { name: /লগইন করুন/ }))
+    expect(await screen.findByText('স্বাগতম, ডেমো কৃষক!')).toBeVisible()
+    expect(window.location.search).toBe('?demo=1')
+    expect(sessionStorage.getItem('access_token')).toBeNull()
+    expect(sessionStorage.getItem('refresh_token')).toBeNull()
+    first.unmount()
+    renderAt('/market?demo=1')
+    expect(screen.getByText('স্বাগতম, ডেমো কৃষক!')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /ডেমো কৃষক/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'লগআউট' }))
+    expect(window.location.pathname).toBe('/login')
+    expect(screen.queryByRole('button', { name: /ডেমো কৃষক/ })).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('accepts Bengali digits for the demo phone but never authorizes private pages', async () => {
+    const user = userEvent.setup()
+    const first = renderAt('/login?method=password')
+    await user.type(screen.getByLabelText('মোবাইল নম্বর'), '০১৭০০০০০০০১')
+    await user.type(screen.getByLabelText('পাসওয়ার্ড'), '12345')
+    await user.click(screen.getByRole('button', { name: /লগইন করুন/ }))
+    expect(await screen.findByText('স্বাগতম, ডেমো কৃষক!')).toBeVisible()
+    first.unmount()
+    renderAt('/farmer/lots')
+    await waitFor(() => expect(window.location.pathname).toBe('/login'))
+  })
+
   it('supports password login tab, redirects by role, and sanitizes raw backend errors', async () => {
     const user = userEvent.setup()
     server.use(

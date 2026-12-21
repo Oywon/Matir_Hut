@@ -8,6 +8,7 @@ import { useAuth } from '../auth/useAuth'
 import { useLowBandwidth } from '../app/useLowBandwidth'
 import { useToast } from '../app/useToast'
 import { TourContext } from '../demo/TourContext'
+import { demoMarketUrl } from '../demo/districts'
 
 export function Brand() {
   return (
@@ -74,7 +75,9 @@ export function AppShell({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { user, isAuthenticated, isDevMockSession, logout } = useAuth()
+  const { user, isShowcase, isDevMockSession, logout } = useAuth()
+  // Only the menu shows a demo profile. Protected routes still require a real user.
+  const profile = user ?? (isShowcase ? { name: t('auth.demoFarmer'), role: 'farmer' } : null)
   const { isLowBandwidth, setLowBandwidth } = useLowBandwidth()
   const toast = useToast()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -147,7 +150,7 @@ export function AppShell({
             <LowBandwidthToggle />
             <LanguageToggle />
 
-            {isAuthenticated && user ? (
+            {profile ? (
               <div
                 className="user-menu-wrapper"
                 ref={userMenuWrapperRef}
@@ -159,15 +162,15 @@ export function AppShell({
                   className="user-menu-trigger"
                   aria-expanded={userMenuOpen}
                   aria-haspopup="menu"
-                  aria-label={`${user.name} (${t(`roles.${user.role}`, { defaultValue: user.role })})`}
+                  aria-label={`${profile.name} (${t(`roles.${profile.role}`, { defaultValue: profile.role })})`}
                   onClick={() => setUserMenuOpen((prev) => !prev)}
                 >
                   <span className="user-avatar" aria-hidden="true">
-                    {user.name.slice(0, 1)}
+                    {profile.name.slice(0, 1)}
                   </span>
                   <span className="user-menu-meta">
-                    <strong>{user.name}</strong>
-                    <small>{t(`roles.${user.role}`, { defaultValue: user.role })}</small>
+                    <strong>{profile.name}</strong>
+                    <small>{t(`roles.${profile.role}`, { defaultValue: profile.role })}</small>
                   </span>
                   <ChevronDown size={14} aria-hidden="true" />
                 </button>
@@ -175,7 +178,7 @@ export function AppShell({
                 {userMenuOpen && (
                   <div className="user-menu-dropdown" role="menu">
                     <Link
-                      to={getHomeRouteForRole(user.role)}
+                      to={isShowcase ? demoMarketUrl() : getHomeRouteForRole(profile.role)}
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
                     >
@@ -232,7 +235,7 @@ export function AppShell({
                 <LowBandwidthToggle />
                 <LanguageToggle />
               </div>
-              {isAuthenticated && user ? (
+              {profile ? (
                 <button
                   type="button"
                   className="button button-outline button-small"
