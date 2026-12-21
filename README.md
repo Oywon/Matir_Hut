@@ -2,7 +2,11 @@
 
 ## Run the local demo
 
-On this Windows checkout, open **Start Matir Hat.cmd** and visit [the local app](http://127.0.0.1:4187/). If the demo is already running, use the link directly. Register with fictional details or use the temporary accounts printed by the launcher. Demo buyers are pre-approved. No SMS, external email or production database is used. Stopping the server discards these records.
+Open **Start Showcase.cmd** on Windows and visit [demo sign-in](http://127.0.0.1:4187/login). Click **Sign in** with the prefilled username and password, both `123456`. Any new fictional username with that password opens a farmer dashboard. Use [demo signup](http://127.0.0.1:4187/register) to choose a buyer or consumer role. Reuse the same username to return to that account.
+
+All demo users share access to these fictional accounts. Closing the server discards the data. Demo buyers are pre-approved. The launcher uses no SMS, external email or production database. To use the separate sample staff accounts printed in the terminal, select **Use phone or email**. The regular API does not expose the showcase endpoint.
+
+With the local demo running and Playwright Chromium installed, run `node tools/test_showcase.mjs` to check the login and signup screens, session refresh and sign-out. It creates fictional test accounts on the disposable server.
 
 For a fresh checkout use Python 3.11 and Node 24. Install `python -m pip install -r backend/requirements.txt`, run `npm ci` and `npm run build`, then `python tools/local_app.py`. Rebuild after changing the frontend. The developer server below is separate from the disposable demo.
 

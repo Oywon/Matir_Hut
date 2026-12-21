@@ -1,5 +1,5 @@
 import { language, setLanguage, t } from './i18n'
-import { brand, loadBrand, communityEnabled } from './config/brand'
+import { apiBase, brand, loadBrand, communityEnabled } from './config/brand'
 import type { components } from './api.generated'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -33,7 +33,7 @@ import {sections} from './infoRoutes'
 import {NextAction,Timeline} from './Progress'
 import Voice from './Voice'
 import { Connectivity } from './Connectivity'
-import { pending } from './offline'
+import { ApiFailure, pending } from './offline'
 import { api, changeAccount, accountId, signedIn } from './session'
 import { Account, BuyerStatus } from './Account'
 import Community from './Community'
@@ -297,11 +297,16 @@ function MarketPage() {
   )
 }
 
+const localShowcase = typeof document !== 'undefined' && apiBase === '/api/v1' &&
+  !!document.querySelector('meta[name="local-showcase"][content="enabled"]')
+
 function AuthPage({ mode, chooseLanguage }: { mode: 'login' | 'register'; chooseLanguage: (value: 'bn' | 'en') => void }) {
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const cache = useQueryClient()
   const isRegister = mode === 'register'
+  const [showcase, setShowcase] = useState(localShowcase)
+  const [sampleName] = useState(() => 'demo-' + Math.floor(10000 + Math.random() * 90000))
   const [verifying, setVerifying] = useState(false)
   const [verifyPhone,setVerifyPhone] = useState('')
   const [recovery,setRecovery] = useState(false)
@@ -318,7 +323,7 @@ function AuthPage({ mode, chooseLanguage }: { mode: 'login' | 'register'; choose
     try {await api(recovery ? '/auth/password-reset/request' : '/auth/phone-verification/request',{method:'POST',body:JSON.stringify({phone})});setOtpMessage(t('auth.requested'))} catch(e){setOtpMessage(String(e))}
   }
   const mutation = useMutation({
-    mutationFn: (values: Record<string, string>) => api<{ access_token?: string; user?: User; verification_required?: boolean; phone?: string }>(`/auth/${mode === 'login' ? 'login' : 'register'}`, {
+    mutationFn: (values: Record<string, string>) => api<{ access_token?: string; user?: User; verification_required?: boolean; phone?: string }>(showcase ? '/auth/showcase' : `/auth/${mode}`, {
       method: 'POST',
       body: JSON.stringify(values),
     }),
@@ -331,11 +336,17 @@ function AuthPage({ mode, chooseLanguage }: { mode: 'login' | 'register'; choose
       setError('')
       navigate('/app')
     },
-    onError: (reason) => setError(reason.message),
+    onError: (reason) => setError(showcase && reason instanceof ApiFailure && reason.status === 409
+      ? t('auth.roleConflict') : reason.message),
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
+    if (showcase && (!String(formData.get('username') ?? '').trim() || formData.get('password') !== '123456')) {
+      setError(t('auth.quickError'))
+      return
+    }
+    setError('')
     mutation.mutate(Object.fromEntries(formData.entries()) as Record<string, string>)
   }
   return (
@@ -343,26 +354,41 @@ function AuthPage({ mode, chooseLanguage }: { mode: 'login' | 'register'; choose
       <div className="auth-brand"><Brand /><Link to="/">{t('auth.home')}</Link></div>
       <div className="auth-card">
         <span className="auth-icon"><Sprout size={22} /></span>
-        <span className="eyebrow plain">{isRegister ? t('auth.new') : t('auth.account')}</span>
+        <span className="eyebrow plain">{showcase ? t('auth.showcase') : isRegister ? t('auth.new') : t('auth.account')}</span>
         <h1>{isRegister ? t('auth.join') : t('auth.welcome')}</h1>
-        <p>{isRegister ? t('auth.registerHint') : t('auth.loginHint')}</p>
+        <p>{showcase
+          ? (isRegister ? t('auth.quickRegister') : t('auth.quickLogin'))
+          : (isRegister ? t('auth.registerHint') : t('auth.loginHint'))}</p>
         {verifying || recovery ? <form className="form-stack" onSubmit={otpSubmit}><label>{t('auth.phone')}<input name="phone" value={verifyPhone} onChange={e=>setVerifyPhone(e.target.value)} required /></label><button type="button" className="button button-outline" disabled={!verifyPhone} onClick={()=>void requestCode(verifyPhone)}>{t('auth.request')}</button><label>{t('auth.otp')}<input name="code" inputMode="numeric" pattern="[0-9]{6}" required autoComplete="one-time-code"/></label>{recovery&&<label>{t('auth.newPassword')}<input name="new_password" type="password" minLength={10} required/></label>}<button className="button button-primary">{t('auth.confirm')}</button><button type="button" className="button button-outline" onClick={()=>{setVerifyPhone("");setVerifying(false);setRecovery(false);setOtpMessage("")}}>{t('auth.back')}</button></form> : <form className="form-stack" onSubmit={submit}>
+          {showcase ? <fieldset className="showcase-fields" key={mode}>
+            <label>{t('auth.username')}<input name="username" required maxLength={40} autoComplete="off" defaultValue={isRegister ? sampleName : '123456'} /></label>
+            <label>{t('auth.password')}<input name="password" type="password" required autoComplete="off" defaultValue="123456" /></label>
+            <input name="language" type="hidden" value={language()} />
+          </fieldset> : <>
           {isRegister && <label>{t('auth.name')}<input name="name" required minLength={2} maxLength={120} placeholder={t('auth.nameHint')} /></label>}
           <label>{t('auth.mobile')}<input name="phone" required minLength={7} maxLength={254} placeholder={t('auth.example')} autoComplete="username" /></label>
           <label>{t('auth.password')}<input name="password" type="password" required minLength={isRegister ? 10 : 1} maxLength={128} placeholder={isRegister ? t('auth.length') : t('auth.passwordHint')} autoComplete={isRegister ? 'new-password' : 'current-password'} /></label>
           {isRegister && <><input name="language" type="hidden" value={language()} />
           <label>{t('sale.district')}<input name="district_id" required minLength={2} maxLength={60} defaultValue="Faridpur" /></label></>}
+          </>}
           {isRegister && <label>{t('auth.role')}<select name="role" required defaultValue="farmer"><option value="farmer">{t('auth.farmer')}</option><option value="buyer">{t('auth.buyer')}</option><option value="consumer">{t('auth.consumer')}</option></select></label>}
-          {!isRegister && <details className="staff-code"><summary>{t('auth.staff')}</summary>
+          {!showcase && !isRegister && <details className="staff-code"><summary>{t('auth.staff')}</summary>
             <label>{t('auth.factor')}<input name="second_factor" autoComplete="one-time-code" maxLength={32}/></label>
           </details>}
           {error && <div className="form-error" role="alert">{error}</div>}
           <button className="button button-primary button-full" disabled={mutation.isPending}>{mutation.isPending ? t('auth.wait') : isRegister ? t('auth.create') : t('auth.signIn')} <ArrowRight size={16} /></button>
         </form>}
         {otpMessage&&<p role="status">{otpMessage}</p>}
-        {!isRegister&&!recovery&&!verifying&&<div className="auth-switch"><button className="button button-outline button-small" onClick={()=>setRecovery(true)}>{t('auth.forgot')}</button><button className="button button-outline button-small" onClick={()=>{setVerifying(true);setVerifyPhone("")}}>{t('auth.verify')}</button></div>}
+        {!showcase&&!isRegister&&!recovery&&!verifying&&<div className="auth-switch"><button className="button button-outline button-small" onClick={()=>setRecovery(true)}>{t('auth.forgot')}</button><button className="button button-outline button-small" onClick={()=>{setVerifying(true);setVerifyPhone("")}}>{t('auth.verify')}</button></div>}
         <div className="auth-switch">{isRegister ? t('auth.existing') : t('auth.first')} <Link to={isRegister ? '/login' : '/register'}>{isRegister ? t('auth.signIn') : t('auth.open')}</Link></div>
-        <div className="auth-disclaimer"><ShieldCheck size={15} /> {t('auth.sms')}</div>
+        {localShowcase && !verifying && !recovery && <div className="auth-switch">
+          <button className="button button-outline button-small" disabled={mutation.isPending} onClick={() => {
+            setShowcase(!showcase)
+            setError('')
+            setOtpMessage('')
+          }}>{showcase ? t('auth.otherLogin') : t('auth.useDemo')}</button>
+        </div>}
+        <div className="auth-disclaimer"><ShieldCheck size={15} /> {showcase ? t('auth.temporary') : t('auth.sms')}</div>
       </div>
     </div>
   )

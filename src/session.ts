@@ -97,7 +97,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   let response = await send()
   if(original && active!==generation)throw new Error(apiError(null))
-  if (response.status === 401 && original && !['/auth/login', '/auth/register'].includes(path)) {
+  if (response.status === 401 && original && !['/auth/login', '/auth/register', '/auth/showcase'].includes(path)) {
     if (original === token) await renew()
     response = await send()
   }
