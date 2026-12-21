@@ -9,6 +9,7 @@ from app.core.db import Base, SessionLocal, engine
 from app.core.config import settings
 from app.models import MarketObservation, ProductionCost, User
 from app.security import hash_password
+from app.identity import lookup, protect
 
 
 def seed() -> None:
@@ -29,9 +30,13 @@ def seed() -> None:
         users: dict[str, User] = {}
         newly_created: list[str] = []
         for name, phone, role in demo_accounts:
-            user = db.scalar(select(User).where(User.phone == phone))
+            user = lookup(db, phone)
             if user is None:
                 user = User(name=name, phone=phone, role=role, password_hash=hash_password(demo_password))
+                protect(user, phone)
+                user.phone_verified = True
+                if role == "buyer":
+                    user.buyer_status = "approved"
                 db.add(user)
                 db.flush()
                 newly_created.append(phone)

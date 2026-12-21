@@ -10,4 +10,4 @@ Public metadata is available from GET /api/v1/config. The server reads allowlist
 | BUYER_APPROVAL_REQUIRED | BUYER_APPROVAL_REQUIRED | on | Trust | 2027-06-30 |
 | DEMO_MODE | DEMO_MODE | off, on in demo | Operations | permanent |
 
-These defaults advertise intended capabilities. Accounts, community and voice gates still require their work packages. Existing verification webhooks retain their own configuration. A flag cannot grant an API permission. Production and staging reject demo mode.
+Hosted signups require OTP and buyer review. FEATURE_SMS enables the verification path in development. The development demo explicitly pre-approves buyers using BUYER_APPROVAL_REQUIRED=false. Changing it never changes a saved decision. OTP_OUTBOX requires the worker. Community and voice remain planned. Production and staging reject demo mode.

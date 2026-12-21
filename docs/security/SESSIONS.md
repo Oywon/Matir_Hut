@@ -1,0 +1,24 @@
+# Account operations and abuse cases
+
+## Deployment
+
+Apply Alembic revision 97ad13ea281b after 78b4f0c963ea. It adds nullable columns to users, audit_events and refresh_sessions. Grants already cover these tables. Check for conflicting legacy phone spellings and resolve duplicates before switching writers. Existing users migrate their login identity on successful sign-in. The old app cannot read encrypted identities. Drain old writers before enabling registration. After the first encrypted write, roll forward. Downgrade refuses to destroy signed fields or credentials. Back up the database and identity keys separately.
+
+Set independent random SECRET_KEY, FIELD_ENCRYPTION_KEY and PEPPER_KEY values of at least 32 bytes. Keep them stable across replicas and restarts. The application uses Fernet for the contact value and a separate HMAC for lookup. Legacy display names remain private database fields. The SQLite fallback writes an ignored adjacent key file when no persistent secret is configured. Use only disposable data there. Do not switch fallback keys on a populated development database.
+
+Use an exact HTTPS CORS_ORIGINS allowlist. Supply SMS_WEBHOOK_URL, SMS_WEBHOOK_SECRET and a positive SMS_DAILY_BUDGET. Email uses separate EMAIL_WEBHOOK_URL and EMAIL_WEBHOOK_SECRET. Use signed HTTPS receivers with independent secrets and idempotent request IDs. Set OTP_OUTBOX=true with a continuously running worker. The non-worker path performs synchronous webhook delivery. Hosted phone and email signup require verification. A Vercel function alone cannot process erasures or queued messages. A successful readiness probe checks platform dependencies only.
+
+On a trusted host, run `python -m app.cli create-admin` after independently confirming control of the supplied identity. Credentials are prompted for. Noninteractive operation requires `--allow-script` and protected stdin. Only the first administrator can be bootstrapped. The administrator can promote a verified consumer to moderator or authority. Role changes invalidate that account's sessions. No API permits changing an admin's role or deleting the last admin. Administrative succession and staff MFA still require deployment work.
+
+## Sessions
+
+Browser calls use X-Requested-With set to matirhat and credentials enabled. The API checks Origin against CORS_ORIGINS for cookie issuance and renewal. Hosted refresh cookies are Secure, HttpOnly, SameSite Strict and limited to /api/v1/auth. The in-memory JWT lasts 15 minutes by default. Web Locks serialize refresh across supporting tabs. One rotation replaces the previous refresh token, with 30 days of sliding validity and an absolute family limit of 90 days. Reuse revokes that device's family. Password reset and logout-all invalidate every session. Staff requests must occur within 30 minutes of the last recorded activity. Browser storage retains language and a dashboard link hint.
+
+Legacy non-browser clients can exchange a refresh token in a JSON body. Every protected browser request requires a bearer token. Session lists expose only a coarse device type, timestamp and random family ID. The server resolves identity, role and approval from the database. Responses to authenticated requests are marked private and no-store.
+
+## Abuse cases
+
+- Role escalation through signup or profile edits is rejected by strict request schemas. A buyer needs approval before sale selection, confirmation or stock writes. The first 20 approved buyers per district require two distinct staff reviewers by default. Suspension stops writes on existing sessions. A rejected or suspended buyer has one appeal. Review reasons are codes. Human verification occurs outside the application.
+- OTPs expire after five minutes or five incorrect attempts. Hosted sends enforce a 60-second cooldown per purpose, an identity limit of five requests per day, hourly limits and an SMS budget with an 80 percent warning. Counters include unknown identities. The worker processes encrypted codes, retries with the same idempotency key and discards ciphertext at terminal states. Delivery failures, response timing, short-lived abuse counters and distributed quotas require monitoring.
+- Deletion requires a password and starts a seven-day grace period. Successful password login or explicit cancellation stops it. After the deadline, access is denied even if the worker is delayed. The worker removes user secrets, sessions, challenges, profile fields, avatar, notifications, owned retry rows and pseudonym mapping. It retains a tombstone, lots and audit hashes. Historical identifiers and free text can still link records. Retention and privacy review remain required.
+- Avatars are private, limited to 5 MiB and 16 million decoded pixels and re-encoded as WebP up to 400 pixels wide. The service discards metadata and refuses animations. This applies to profile photos only. No evidence-file malware scanning or community-media integration is claimed.

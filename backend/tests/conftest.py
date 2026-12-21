@@ -20,6 +20,13 @@ from app.main import app
 
 
 @pytest.fixture()
+def preapproved_buyers(monkeypatch):
+    """Legacy sale fixtures represent buyers who already passed review."""
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "buyer_approval_required", False)
+
+
+@pytest.fixture()
 def client():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)

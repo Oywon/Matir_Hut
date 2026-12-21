@@ -3,6 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import hmac
 import json
+import logging
 import re
 import secrets
 
@@ -13,6 +14,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import accounts
+from app.identity import lookup, protect, contact, expired, utc
 from app.core.db import get_db
 from app.core.readiness import ready
 from app.core.config import settings
@@ -20,6 +23,7 @@ from app.core.provenance import reject_simulation
 from app.core.brand import PublicConfig, public_brand
 from app.core.policy import roles_for
 from app.services.flags import get_flags
+from app.services.otp import send_or_queue
 from app.services.idempotency import finish, request_key, reserve
 from app.models import (
     CaseAppeal,
@@ -91,6 +95,7 @@ from app.services.workflows import expire_pending_transactions
 
 
 router = APIRouter()
+router.include_router(accounts.router)
 
 PRICE_OUTLIER_LOW_RATIO = Decimal("0.5")
 PRICE_OUTLIER_HIGH_RATIO = Decimal("2")
@@ -122,14 +127,14 @@ def _login_bucket_hash(scope: str, value: str) -> str:
     ).hexdigest()
 
 
-def _login_buckets(phone: str, client_ip: str) -> tuple[str, str]:
+def _login_buckets(phone: str, client_ip: str) -> tuple[str, str, str]:
     normalized_phone = phone.strip().casefold()
     ip_hash = _login_bucket_hash("ip", client_ip)
     pair_hash = _login_bucket_hash("ip-phone", f"{client_ip}\0{normalized_phone}")
-    return ip_hash, pair_hash
+    return ip_hash, pair_hash, _login_bucket_hash("identity", normalized_phone)
 
 
-def _login_is_throttled(db: Session, buckets: tuple[str, str], now: datetime) -> bool:
+def _login_is_throttled(db: Session, buckets: tuple[str, str, str], now: datetime) -> bool:
     window_start = now - timedelta(minutes=15)
     counts = db.execute(
         select(LoginAttempt.bucket_hash, func.count(LoginAttempt.id))
@@ -137,10 +142,21 @@ def _login_is_throttled(db: Session, buckets: tuple[str, str], now: datetime) ->
         .group_by(LoginAttempt.bucket_hash)
     ).all()
     attempts = dict(counts)
+    if settings.app_env in {"staging", "production"} or settings.feature_sms:
+        failures = db.scalars(select(LoginAttempt.attempted_at).where(
+            LoginAttempt.bucket_hash == buckets[2], LoginAttempt.attempted_at >= now - timedelta(minutes=30))
+            .order_by(LoginAttempt.attempted_at.desc()).limit(9)).all()
+        if len(failures) >= 5:
+            delay = min(900, 60 * 2 ** (len(failures) - 5))
+            remaining = delay - int((now - utc(failures[0])).total_seconds())
+            if remaining > 0:
+                raise HTTPException(429, headers={"Retry-After":str(remaining)})
+        if attempts.get(buckets[0], 0) >= 10:
+            return True
     return attempts.get(buckets[0], 0) >= 120 or attempts.get(buckets[1], 0) >= 10
 
 
-def _record_login_failure(db: Session, buckets: tuple[str, str], now: datetime) -> None:
+def _record_login_failure(db: Session, buckets: tuple[str, str, str], now: datetime) -> None:
     db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
     db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
     db.commit()
@@ -151,7 +167,38 @@ def _enforce_otp_request_limit(
 ) -> str:
     phone_hash = _login_bucket_hash(f"{scope}-phone", phone.strip().casefold())
     ip_hash = _login_bucket_hash(f"{scope}-ip", client_ip)
-    buckets = (phone_hash, ip_hash)
+    guarded = settings.app_env in {"staging", "production"} or settings.feature_sms
+    if guarded:
+        # Serialize OTP quotas, including concurrent sends for the same identity.
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(select(func.pg_advisory_xact_lock(1781452)))
+        else:
+            db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
+        recent = db.scalars(select(LoginAttempt.attempted_at).where(
+            LoginAttempt.bucket_hash == phone_hash, LoginAttempt.attempted_at > now - timedelta(days=1))
+            .order_by(LoginAttempt.attempted_at.desc()).limit(5)).all()
+        if len(recent) >= 5 or (recent and now - utc(recent[0]) < timedelta(seconds=60)):
+            raise HTTPException(429, headers={"Retry-After": "60"})
+    buckets = [phone_hash, ip_hash]
+    if guarded:
+        shared = _login_bucket_hash("otp-identity", phone)
+        same = db.scalar(select(func.count()).select_from(LoginAttempt).where(
+            LoginAttempt.bucket_hash == shared, LoginAttempt.attempted_at > now - timedelta(days=1)))
+        if same >= 5:
+            raise HTTPException(429, headers={"Retry-After": "86400"})
+        buckets.append(shared)
+        if "@" not in phone and settings.env in {"staging", "production"}:
+            budget = settings.sms_daily_budget
+            daily = _login_bucket_hash("sms-budget", "all")
+            used = db.scalar(select(func.count()).select_from(LoginAttempt).where(
+                LoginAttempt.bucket_hash == daily, LoginAttempt.attempted_at > now - timedelta(days=1)))
+            if budget <= 0:
+                raise HTTPException(503)
+            if used >= budget:
+                raise HTTPException(429, headers={"Retry-After": "86400"})
+            if used * 5 < budget * 4 <= (used + 1) * 5:
+                logging.getLogger(__name__).warning("sms_budget_80_percent")
+            buckets.append(daily)
     attempts = dict(db.execute(
         select(LoginAttempt.bucket_hash, func.count(LoginAttempt.id))
         .where(LoginAttempt.bucket_hash.in_(buckets),
@@ -167,7 +214,7 @@ def _enforce_otp_request_limit(
 
 
 def _issue_auth_response(
-    db: Session, user: User, *, family_id: str | None = None,
+    db: Session, user: User, request: Request, response: Response, *, family_id: str | None = None,
     family_expires_at: datetime | None = None,
 ) -> AuthResponse:
     refresh_token = secrets.token_urlsafe(48)
@@ -176,19 +223,25 @@ def _issue_auth_response(
     family_expires_at = family_expires_at or now + timedelta(days=REFRESH_FAMILY_TTL_DAYS)
     if family_expires_at.tzinfo is None:
         family_expires_at = family_expires_at.replace(tzinfo=timezone.utc)
+    agent = request.headers.get("user-agent", "")
+    device = next((x for x in ("Android", "iPhone", "iPad", "Windows", "Linux", "Macintosh") if x in agent), "Browser")
     db.add(RefreshSession(
+        device=device, last_seen_at=now,
         user_id=user.id,
         family_id=family_id,
         token_hash=hashlib.sha256(refresh_token.encode("utf-8")).hexdigest(),
         expires_at=min(now + timedelta(days=REFRESH_TOKEN_TTL_DAYS), family_expires_at),
         family_expires_at=family_expires_at,
     ))
-    return AuthResponse(
-        access_token=create_access_token(user),
+    result = AuthResponse(
+        access_token=create_access_token(user, family_id),
         refresh_token=refresh_token,
         expires_in=settings.access_token_expire_minutes * 60,
-        user=UserResponse.model_validate(user),
+        user=UserResponse.for_owner(user),
     )
+    if accounts.browser_request(request):
+        accounts.issue_cookie(response, result)
+    return result
 
 
 def _expire_pending(db: Session, user: User) -> None:
@@ -223,21 +276,35 @@ def readiness(db: Session = Depends(get_db)):
         "description": "Phone verification is required before login.",
     }},
 )
-def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(payload: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     phone = payload.phone.strip()
-    if db.scalar(select(User).where(User.phone == phone)):
-        raise HTTPException(status_code=409, detail="A user with this phone number already exists")
-    production_registration = settings.app_env == "production"
+    accounts.browser_request(request)
+    production_registration = settings.app_env in {"staging", "production"} or settings.feature_sms
+    if lookup(db, phone):
+        if production_registration:
+            return JSONResponse(status_code=202, content=RegistrationPendingResponse(phone=phone).model_dump())
+        raise HTTPException(status_code=409)
     if production_registration:
         now = datetime.now(timezone.utc)
         client_ip = request.client.host if request.client else "unknown"
         phone_hash = _enforce_otp_request_limit(
             db, phone=phone, client_ip=client_ip, scope="verify-phone", now=now,
         )
-    user = User(name=payload.name.strip(), phone=phone, password_hash=hash_password(payload.password),
-                role=payload.role, phone_verified=not production_registration)
+    user = User(name=payload.name.strip(), password_hash=hash_password(payload.password),
+                role=payload.role, phone_verified=not production_registration,
+                district_id=payload.district_id.strip(), language=payload.language)
+    protect(user, phone)
+    if user.role == "buyer":
+        requires_review = production_registration or get_flags(db)["BUYER_APPROVAL_REQUIRED"]
+        user.buyer_status = "pending" if requires_review else "approved"
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if production_registration:
+            return JSONResponse(status_code=202, content=RegistrationPendingResponse(phone=phone).model_dump())
+        raise HTTPException(409) from None
     verification_challenge = None
     verification_code = None
     if production_registration:
@@ -247,15 +314,14 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
             phone_hash=phone_hash,
             user_id=user.id,
             code_hash="",
-            expires_at=now + timedelta(minutes=10),
+            expires_at=now + timedelta(minutes=5),
         )
         verification_challenge.code_hash = _phone_verification_code_hash(
             verification_challenge.id, verification_code,
         )
         try:
-            deliver_phone_verification_code(
-                phone=phone, code=verification_code, request_id=verification_challenge.id,
-            )
+            send_or_queue(db, deliver_phone_verification_code, phone, verification_code,
+                          verification_challenge.id, "phone_verification")
         except SmsDeliveryUnavailable:
             db.rollback()
             raise HTTPException(status_code=503, detail="Phone verification delivery is unavailable") from None
@@ -272,13 +338,13 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         db.commit()
         pending = RegistrationPendingResponse(phone=phone)
         return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
-    auth_response = _issue_auth_response(db, user)
+    auth_response = _issue_auth_response(db, user, request, response)
     db.commit()
     return auth_response
 
 
 @router.post("/auth/login", response_model=AuthResponse)
-def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     client_ip = request.client.host if request.client else "unknown"
     buckets = _login_buckets(payload.phone, client_ip)
@@ -288,14 +354,19 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
             detail="Too many failed login attempts. Try again after the 15-minute window.",
             headers={"Retry-After": "900"},
         )
-    user = db.scalar(select(User).where(User.phone == payload.phone.strip()))
+    accounts.browser_request(request)
+    user = lookup(db, payload.phone, lock=True)
     password_valid = verify_password(payload.password, user.password_hash if user is not None else None)
-    if user is None or not password_valid:
+    if user is None or not password_valid or expired(user):
         _record_login_failure(db, buckets, now)
         raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
-    if settings.app_env == "production" and not user.phone_verified:
+    if (settings.app_env in {"production", "staging"} or settings.feature_sms) and not user.phone_verified:
         raise HTTPException(status_code=403, detail="Phone verification is required before sign-in")
-    auth_response = _issue_auth_response(db, user)
+    if not user.identity_hash:
+        protect(user, payload.phone)
+    accounts.cancel_deletion(db, user)
+    db.execute(delete(LoginAttempt).where(LoginAttempt.bucket_hash.in_(buckets[1:])))
+    auth_response = _issue_auth_response(db, user, request, response)
     db.commit()
     return auth_response
 
@@ -305,6 +376,7 @@ def _phone_verification_code_hash(challenge_id: str, code: str) -> str:
                     f"phone-verification:{challenge_id}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
 
 
+@router.post("/auth/otp/resend", status_code=202)
 @router.post("/auth/phone-verification/request", status_code=status.HTTP_202_ACCEPTED)
 def request_phone_verification(payload: PhoneVerificationRequest, request: Request,
                                db: Session = Depends(get_db)):
@@ -315,12 +387,12 @@ def request_phone_verification(payload: PhoneVerificationRequest, request: Reque
         db, phone=phone, client_ip=request.client.host if request.client else "unknown",
         scope="verify-phone", now=now,
     )
-    user = db.scalar(select(User).where(User.phone == phone).with_for_update())
-    if settings.app_env == "production" and user is not None and not user.phone_verified:
+    user = lookup(db, phone, lock=True)
+    if user is not None and not user.phone_verified and not expired(user):
         code = f"{secrets.randbelow(1_000_000):06d}"
         challenge_id = new_id()
         try:
-            deliver_phone_verification_code(phone=phone, code=code, request_id=challenge_id)
+            send_or_queue(db, deliver_phone_verification_code, phone, code, challenge_id, "phone_verification")
         except SmsDeliveryUnavailable:
             return {"message": "If verification is needed, a code will be sent."}
         db.execute(update(PhoneVerificationChallenge).where(
@@ -332,12 +404,13 @@ def request_phone_verification(payload: PhoneVerificationRequest, request: Reque
             phone_hash=phone_hash,
             user_id=user.id,
             code_hash=_phone_verification_code_hash(challenge_id, code),
-            expires_at=now + timedelta(minutes=10),
+            expires_at=now + timedelta(minutes=5),
         ))
         db.commit()
     return {"message": "If verification is needed, a code will be sent."}
 
 
+@router.post("/auth/otp/verify")
 @router.post("/auth/phone-verification/confirm")
 def confirm_phone_verification(payload: PhoneVerificationConfirm, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
@@ -371,7 +444,7 @@ def confirm_phone_verification(payload: PhoneVerificationConfirm, db: Session = 
         db.rollback()
         raise invalid
     user = db.get(User, challenge.user_id)
-    if user is None or user.phone != payload.phone.strip():
+    if user is None or expired(user) or contact(user) != payload.phone:
         db.rollback()
         raise invalid
     user.phone_verified = True
@@ -386,34 +459,23 @@ def _password_reset_code_hash(challenge_id: str, code: str) -> str:
                     f"password-reset:{challenge_id}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
 
 
+@router.post("/auth/password/forgot", status_code=202)
 @router.post("/auth/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
 def request_password_reset(payload: PasswordResetRequest, request: Request,
                            db: Session = Depends(get_db)):
     """Send a recovery OTP without disclosing whether a phone is registered."""
     now = datetime.now(timezone.utc)
     phone = payload.phone.strip()
-    phone_hash = _login_bucket_hash("reset-phone", phone.casefold())
-    ip = request.client.host if request.client else "unknown"
-    ip_hash = _login_bucket_hash("reset-ip", ip)
-    window = now - timedelta(hours=1)
-    buckets = (phone_hash, ip_hash)
-    counts = db.execute(
-        select(LoginAttempt.bucket_hash, func.count(LoginAttempt.id))
-        .where(LoginAttempt.bucket_hash.in_(buckets), LoginAttempt.attempted_at >= window)
-        .group_by(LoginAttempt.bucket_hash)
-    ).all()
-    attempts = dict(counts)
-    if attempts.get(phone_hash, 0) >= 3 or attempts.get(ip_hash, 0) >= 20:
-        raise HTTPException(status_code=429, detail="Recovery requests are temporarily limited",
-                            headers={"Retry-After": "3600"})
-    db.add_all(LoginAttempt(bucket_hash=bucket, attempted_at=now) for bucket in buckets)
-    db.commit()
-    user = db.scalar(select(User).where(User.phone == phone).with_for_update())
-    if user is not None and user.phone_verified:
+    phone_hash = _enforce_otp_request_limit(
+        db, phone=phone, client_ip=request.client.host if request.client else "unknown",
+        scope="reset", now=now,
+    )
+    user = lookup(db, phone, lock=True)
+    if user is not None and user.phone_verified and not expired(user):
         code = f"{secrets.randbelow(1_000_000):06d}"
         challenge_id = new_id()
         try:
-            deliver_password_reset_code(phone=phone, code=code, request_id=challenge_id)
+            send_or_queue(db, deliver_password_reset_code, phone, code, challenge_id, "password_reset")
         except SmsDeliveryUnavailable:
             # Keep the same response for configured delivery failures and unknown accounts.
             return {"message": "If the account exists, recovery instructions will be sent."}
@@ -426,12 +488,13 @@ def request_password_reset(payload: PasswordResetRequest, request: Request,
             phone_hash=phone_hash,
             user_id=user.id,
             code_hash=_password_reset_code_hash(challenge_id, code),
-            expires_at=now + timedelta(minutes=10),
+            expires_at=now + timedelta(minutes=5),
         ))
         db.commit()
     return {"message": "If the account exists, recovery instructions will be sent."}
 
 
+@router.post("/auth/password/reset")
 @router.post("/auth/password-reset/confirm")
 def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
@@ -465,7 +528,7 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
         db.rollback()
         raise invalid
     user = db.get(User, challenge.user_id)
-    if user is None:
+    if user is None or expired(user) or contact(user) != payload.phone:
         db.rollback()
         raise invalid
     user.password_hash = hash_password(payload.new_password)
@@ -481,13 +544,9 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    """Revoke all access tokens issued before this logout."""
-    user.token_version += 1
-    db.execute(update(RefreshSession).where(
-        RefreshSession.user_id == user.id,
-        RefreshSession.revoked_at.is_(None),
-    ).values(revoked_at=datetime.now(timezone.utc)).execution_options(synchronize_session=False))
+def logout(request: Request, response: Response, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    accounts.revoke(db, user, request.state.sid)
+    response.delete_cookie(accounts.COOKIE, path=accounts.COOKIE_PATH)
     record_event(
         db,
         entity_type="user",
@@ -500,8 +559,15 @@ def logout(db: Session = Depends(get_db), user: User = Depends(current_user)):
 
 
 @router.post("/auth/refresh", response_model=AuthResponse)
-def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db)):
-    token_hash = hashlib.sha256(payload.refresh_token.encode("utf-8")).hexdigest()
+def refresh_authentication(request: Request, response: Response, payload: RefreshRequest | None = None,
+                           db: Session = Depends(get_db)):
+    web = accounts.browser_request(request)
+    if payload is None and not web:
+        raise HTTPException(403)
+    token = request.cookies.get(accounts.COOKIE) if web else payload.refresh_token
+    if not token:
+        raise HTTPException(401)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     session = db.scalar(select(RefreshSession).where(
         RefreshSession.token_hash == token_hash,
     ).with_for_update())
@@ -513,16 +579,14 @@ def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db
     if expiry.tzinfo is None:
         expiry = expiry.replace(tzinfo=timezone.utc)
     if session.revoked_at is not None:
-        user = db.get(User, session.user_id)
-        if user is not None:
-            db.execute(update(RefreshSession).where(
-                RefreshSession.user_id == user.id,
-                RefreshSession.revoked_at.is_(None),
-            ).values(revoked_at=now).execution_options(synchronize_session=False))
-            user.token_version += 1
-            record_event(db, entity_type="user", entity_id=user.id, actor_id=user.id,
-                         event_type="refresh_token_reuse_detected",
-                         payload={"token_version": user.token_version})
+        user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
+        if user is not None and accounts.revoke(db, user, session.family_id):
+            # Only legacy, session-less tokens rely on the global version.
+            other = db.scalar(select(RefreshSession).where(RefreshSession.user_id == user.id,
+                              RefreshSession.revoked_at.is_(None)))
+            if not other:
+                user.token_version += 1
+            accounts.log(db, user, user, "refresh_token_reuse_detected")
         db.commit()
         raise unauthorized
     if expiry <= now:
@@ -540,7 +604,9 @@ def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db
         db.commit()
         raise unauthorized
     user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
-    if user is None or (settings.app_env == "production" and not user.phone_verified):
+    if (user is None or expired(user)
+            or ((settings.app_env in {"staging", "production"} or settings.feature_sms) and not user.phone_verified)
+            or (user.role in accounts.STAFF and now - utc(session.last_seen_at or session.created_at) > timedelta(minutes=30))):
         session.revoked_at = now
         db.commit()
         raise unauthorized
@@ -553,7 +619,7 @@ def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db
         db.rollback()
         raise unauthorized
     auth_response = _issue_auth_response(
-        db, user, family_id=session.family_id, family_expires_at=session.family_expires_at,
+        db, user, request, response, family_id=session.family_id, family_expires_at=session.family_expires_at,
     )
     db.commit()
     return auth_response
@@ -561,12 +627,16 @@ def refresh_authentication(payload: RefreshRequest, db: Session = Depends(get_db
 
 @router.get("/users/me", response_model=UserResponse)
 def me(user: User = Depends(current_user)):
-    return user
+    return UserResponse.for_owner(user)
 
 
 @router.get("/buyers", response_model=list[BuyerOption])
 def buyers(db: Session = Depends(get_db), _user: User = Depends(current_user)):
-    return db.scalars(select(User).where(User.role == "buyer").order_by(User.name)).all()
+    if _user.role != "farmer":
+        raise HTTPException(403)
+    return [{"id": u.id, "role": u.role, "name": u.handle or "Buyer"} for u in db.scalars(
+        select(User).where(User.role == "buyer", User.buyer_status == "approved", User.phone_verified.is_(True),
+                           User.deleted_at.is_(None)).order_by(User.handle)) if not expired(u)]
 
 
 @router.get("/prices/fair-range", response_model=PriceRangeResponse)
@@ -726,7 +796,7 @@ def create_transaction(
     if isinstance(record, JSONResponse):
         return record
     buyer = db.get(User, payload.buyer_id)
-    if buyer is None or buyer.role != "buyer":
+    if buyer is None or buyer.role != "buyer" or expired(buyer) or not buyer.phone_verified or buyer.buyer_status != "approved":
         raise HTTPException(status_code=404, detail="Buyer account not found")
     transaction = SaleTransaction(
         farmer_id=user.id,
@@ -814,7 +884,7 @@ def confirm_transaction(
     transaction_id: str,
     payload: ConfirmationRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles("buyer")),
+    user: User = Depends(accounts.approved_buyer),
     key=Depends(request_key),
 ):
     record = reserve(db, user.id, key, f"confirm:{transaction_id}", payload)
@@ -877,7 +947,7 @@ def declare_lot(
     lot_id: str,
     payload: DeclarationCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles("buyer")),
+    user: User = Depends(accounts.approved_buyer),
     key=Depends(request_key),
 ):
     record = reserve(db, user.id, key, f"declare:{lot_id}", payload)
@@ -915,7 +985,7 @@ def create_movement(
     lot_id: str,
     payload: MovementCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles("buyer")),
+    user: User = Depends(accounts.approved_buyer),
 ):
     lot = db.scalar(select(InventoryLot).where(InventoryLot.id == lot_id).with_for_update())
     if lot is None:
@@ -1300,7 +1370,7 @@ def case_evidence_package(
                 payload_valid = False
             serialized.append({
                 "id": event.id,
-                "actor_id": event.actor_id,
+                "actor_id": event.actor_id, "actor_pseudonym": event.actor_pseudonym, "actor_role": event.actor_role,
                 "event_type": event.event_type,
                 "occurred_at": event.occurred_at,
                 "payload": payload,

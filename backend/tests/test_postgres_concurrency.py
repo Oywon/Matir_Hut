@@ -12,6 +12,9 @@ from app.services.audit import record_event, verify_entity_chain
 from app.services.workflows import expire_pending_transactions
 
 
+pytestmark = pytest.mark.usefixtures("preapproved_buyers")
+
+
 def _register(client, name: str, phone: str, role: str) -> dict:
     response = client.post("/api/v1/auth/register", json={
         "name": name, "phone": phone, "password": "ConcurrencyTest!123", "role": role,
@@ -77,7 +80,7 @@ def test_concurrent_refresh_rotation_allows_one_use_and_revokes_on_replay(client
     }).status_code == 401
     with SessionLocal() as db:
         sessions = db.query(RefreshSession).all()
-        user = db.scalar(select(User).where(User.phone == "+8801700000311"))
+        user = db.get(User, account["user"]["id"])
         assert len(sessions) == 2
         assert all(session.revoked_at is not None for session in sessions)
         assert user.token_version == 1

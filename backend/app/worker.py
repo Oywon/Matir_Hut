@@ -4,6 +4,8 @@ from pathlib import Path
 import signal
 from threading import Event
 
+from app.accounts import erase_due
+from app.services.otp import dispatch
 from app.services.notifications import dispatch_pending_notifications
 from sqlalchemy import func, select
 
@@ -19,9 +21,15 @@ def pending_count() -> int:
 def watch(stop: Event, heartbeat: Path) -> None:
     while not stop.is_set():
         pending_count()
+        with SessionLocal() as db:
+            erase_due(db)
+            for _ in range(10):
+                if stop.is_set() or not dispatch(db):
+                    break
+                heartbeat.touch()
         dispatch_pending_notifications()
         heartbeat.touch()
-        stop.wait(30)
+        stop.wait(5)
 
 
 if __name__ == "__main__":

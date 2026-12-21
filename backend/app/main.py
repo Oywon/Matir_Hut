@@ -62,6 +62,8 @@ async def request_observability(request, call_next):
         response = await call_next(request)
     except Exception:
         response = problem(request, 500)
+    if request.headers.get("Authorization") or request.url.path.startswith("/api/v1/auth/"):
+        response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Request-ID"] = request.state.request_id
     level = logging.ERROR if response.status_code >= 500 else logging.INFO
     request_logger.log(level, json.dumps({
