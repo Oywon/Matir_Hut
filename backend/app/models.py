@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import LargeBinary, JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -21,6 +21,22 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), index=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    identity_cipher: Mapped[str | None] = mapped_column(Text)
+    identity_hash: Mapped[str | None] = mapped_column(String(64), index=True, unique=True)
+    pseudonym: Mapped[str | None] = mapped_column(String(36), index=True, unique=True, default=new_id)
+    handle: Mapped[str | None] = mapped_column(String(24), index=True, unique=True)
+    handle_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    district_id: Mapped[str | None] = mapped_column(String(60))
+    language: Mapped[str | None] = mapped_column(String(2), default="bn")
+    show_district: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    show_role: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    verified_replies: Mapped[bool | None] = mapped_column(Boolean, default=True)
+    avatar: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    buyer_status: Mapped[str | None] = mapped_column(String(20))
+    first_reviewer: Mapped[str | None] = mapped_column(String(36))
+    appealed: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    delete_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     token_version: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
 
@@ -167,6 +183,8 @@ class AuditEvent(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     entity_type: Mapped[str] = mapped_column(String(40))
     entity_id: Mapped[str] = mapped_column(String(36))
+    actor_pseudonym: Mapped[str | None] = mapped_column(String(36))
+    actor_role: Mapped[str | None] = mapped_column(String(20))
     actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     event_type: Mapped[str] = mapped_column(String(80))
     occurred_at: Mapped[str] = mapped_column(String(40))
@@ -291,6 +309,8 @@ class RefreshSession(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    device: Mapped[str | None] = mapped_column(String(32))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     family_id: Mapped[str] = mapped_column(String(36), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

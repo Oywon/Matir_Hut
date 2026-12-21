@@ -21,3 +21,6 @@
 **/.env*
 **/__pycache__
 **/*.pyc
+
+*.db.identity-key
+**/*.db.identity-key
